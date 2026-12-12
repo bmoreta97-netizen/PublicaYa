@@ -17,9 +17,14 @@ function msg(e){const m=String((e&&e.message)||e||'');
  if(/rate limit|too many|seconds/i.test(m))return'Demasiados intentos. Espera un minuto e inténtalo de nuevo.';
  if(/password should be|at least \d+ char|weak/i.test(m))return'La contraseña es muy débil. Usa al menos 6 caracteres.';
  if(/signups? (not allowed|disabled)/i.test(m))return'El registro está desactivado en este momento.';
+ if(/expired|otp_expired|invalid or has expired/i.test(m))return'El enlace venció o ya se usó. Inicia sesión; si no puedes, regístrate de nuevo.';
  if(/failed to fetch|networkerror|load failed|network request/i.test(m))return'Sin conexión. Revisa tu internet e inténtalo otra vez.';
  return m||'No se pudo completar. Inténtalo otra vez.'}
 
+const native=()=>{try{return !!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())}catch{return false}};
+/* a dónde vuelve el cliente al pulsar el enlace del correo: la app (APK) o la página web */
+const redirect=()=>native()?'publicaya://auth':location.href.split('#')[0].split('?')[0];
+const landing={hash:'',error:''};
 function setUser(u){user=u?{id:u.id,email:u.email||''}:null;if(user)LS.set('py_uid',user.id)}
 function wipeLocal(){KEYS.forEach(k=>LS.del(k));LS.del('py_dirty');LS.del('py_plan_override');LS.del('py_uid');dirty=new Set();clearTimeout(timer)}
 
@@ -62,6 +67,9 @@ const Cloud={
  /* Al abrir la app: recupera la sesión guardada y descarga los datos. Nunca bloquea más de unos segundos. */
  async init(){
   if(!enabled)return null;
+  try{const h=location.hash||'';
+   if(/access_token=/.test(h)&&/type=(signup|email|magiclink|recovery|invite)/.test(h))landing.hash=h;
+   else if(/error_description=/.test(h))landing.error=msg(decodeURIComponent((h.match(/error_description=([^&]+)/)||[])[1]||'').replace(/\+/g,' '))}catch{}
   sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}});
   sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'&&user){user=null;onChange('out')}});
   try{
@@ -82,12 +90,26 @@ const Cloud={
 
  /* devuelve {confirm:true} si Supabase exige confirmar el correo antes de entrar */
  async signUp(email,pw){
-  const r=await sb.auth.signUp({email,password:pw});
+  const r=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:redirect()}});
   if(r.error)throw new Error(msg(r.error));
   const u=r.data&&r.data.user;
   if(u&&Array.isArray(u.identities)&&u.identities.length===0)throw new Error(msg('User already registered'));
   if(!r.data.session)return{confirm:true};
   if(LS.get('py_uid')!==r.data.user.id)wipeLocal();setUser(r.data.user);await load();return{confirm:false}},
+
+ /* la app Android recibe el enlace publicaya://auth#access_token=... del correo de confirmación */
+ async handleUrl(url){
+  if(!enabled||!sb||!url)return null;
+  const i=url.indexOf('#'),q=url.indexOf('?'),frag=i>=0?url.slice(i+1):q>=0?url.slice(q+1):'',p=new URLSearchParams(frag);
+  if(p.get('error_description'))throw new Error(msg(p.get('error_description')));
+  const at=p.get('access_token'),rt=p.get('refresh_token');if(!at||!rt)return null;
+  const r=await sb.auth.setSession({access_token:at,refresh_token:rt});
+  if(r.error)throw new Error(msg(r.error));
+  const u=r.data.user||(r.data.session&&r.data.session.user);if(!u)return null;
+  if(LS.get('py_uid')!==u.id)wipeLocal();setUser(u);await load();return{user,type:p.get('type')||''}},
+ landing:()=>landing,
+ native,
+ redirect,
 
  /* cierra sesión al instante en la pantalla; la red se avisa en segundo plano */
  signOut(){
