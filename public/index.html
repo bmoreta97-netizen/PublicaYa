@@ -168,7 +168,7 @@ function viewStudio(){const pro=plan()==='pro',left=Math.max(3-used(),0),mx=maxS
  const body=st===0?modeSwitch()+mediaPanel():st===1?tiles()+(pro?'':`<div class="tip">${I('info','sm')}<span>Free: 3 publicaciones de prueba en todas tus redes. Pro: ilimitadas.</span></div>`):st===2?textCard():
   `<div class="sum"><div><span>Contenido</span><b>${nm}</b></div><div><span>Redes</span><b>${S.sel.size?esc(nets):'Ninguna'}</b></div><div><span>Cuándo</span><b>${S.when==='sched'?(S.at?fmtDate(new Date(S.at)):'Sin fecha'):'Ahora'}</b></div>${pro?'':`<div><span>Pruebas</span><b>${left}/3</b></div>`}</div>${whenCard()}<div class="mt-6">${procCard()}</div>`;
  const q=S.jobs?`<div class="card mb-4"><div class="flex items-center justify-between gap-2 flex-wrap"><b>${S.busy?'Subiendo a tus redes…':'No se pudo publicar en estas redes'}</b>${S.busy?'<span class="pill ac"><span class="dot"></span> En curso</span>':`<button class="btn sm" onclick="S.jobs=null;render()">Descartar</button>`}</div><div id="queue" class="grid gap-3 mt-3">${queueHTML()}</div></div>`:'';
- return`<div class="max-w-xl mx-auto">${q}<div class="steps">${info.map((x,i)=>`<button class="sp ${i===st?'on':''} ${done[i]&&i!==st?'ok':''} ${i>mx?'lock':''}" aria-disabled="${i>mx}" onclick="go(${i})"><i>${done[i]&&i!==st?I('check'):i+1}</i>${x[0]}</button>`).join('')}</div>
+ return`<div class="max-w-xl mx-auto">${q}<div class="steps">${info.map((x,i)=>`<button class="sp ${i===st?'on':''} ${done[i]&&i!==st?'ok':''} ${i>mx?'locked':''}" aria-disabled="${i>mx}" onclick="go(${i})"><i>${done[i]&&i!==st?I('check'):i+1}</i>${x[0]}</button>`).join('')}</div>
  <div class="card"><div class="flex items-start justify-between gap-3 mb-5"><div><div class="sec-label" style="margin-bottom:4px">Paso ${st+1} de 4</div><h2 class="stt">${info[st][0]}</h2><p class="text-sm t2 mt-1">${info[st][1]}</p></div></div>${body}</div>
  <div class="abar"><div class="max-w-xl mx-auto flex gap-3">${st>0?`<button class="btn bk" onclick="go(${st-1})" aria-label="Atrás">${I('arrowL')}</button>`:''}${st<3?`<button class="cta" onclick="nextStep()">Siguiente ${I('arrowR')}</button>`:`<button class="cta" ${S.busy?'disabled':''} onclick="publish()">${S.busy?'Publicando…':S.when==='sched'?`${I('calendar')} Programar publicación`:`${I('send')} Publicar ahora`}</button>`}</div></div></div>`}
 /* Pasos: no se puede avanzar sin completar los anteriores; sí se puede volver atrás */
@@ -307,18 +307,23 @@ function rmImgs(){S.imgs.forEach(m=>window.URL.revokeObjectURL(m.url));S.imgs=[]
 
 /* ---- Selector de fecha y hora propio: Borrar · Hoy · Guardar ---- */
 let PK=null;const p2=n=>String(n).padStart(2,'0');
-function pkOpen(){const b=S.at?new Date(S.at):new Date(Date.now()+36e5);PK={y:b.getFullYear(),m:b.getMonth(),d:b.getDate(),h:b.getHours(),i:b.getMinutes(),vy:b.getFullYear(),vm:b.getMonth()};pkDraw()}
-function pkDraw(){modal(pkHTML());document.querySelectorAll('#pk .pk-col').forEach(c=>{const x=c.querySelector('.sel');if(x)c.scrollTop=x.offsetTop-c.clientHeight/2+x.clientHeight/2})}
+function pkOpen(){const b=S.at?new Date(S.at):new Date(Date.now()+36e5);PK={y:b.getFullYear(),m:b.getMonth(),d:b.getDate(),h:b.getHours(),i:b.getMinutes(),vy:b.getFullYear(),vm:b.getMonth()};pkDraw(1)}
+function pkScroll(){document.querySelectorAll('#pk .pk-col').forEach(c=>{const x=c.querySelector('.sel');if(x)c.scrollTop=x.offsetTop-c.clientHeight/2+x.clientHeight/2})}
+function pkDraw(first){ /* primera vez crea el modal; después solo actualiza lo que cambió (sin animación ni saltos) */
+ if(first||!$('#pk')){modal(pkHTML());pkScroll();return}
+ const t=document.createElement('div');t.innerHTML=pkHTML();
+ $('#pk-cal').replaceWith(t.querySelector('#pk-cal'));$('#pk-sum').innerHTML=t.querySelector('#pk-sum').innerHTML;
+ document.querySelectorAll('#pk .pk-col').forEach((c,n)=>c.querySelectorAll('.pk-i').forEach((b,x)=>b.classList.toggle('sel',x===PK[n?'i':'h'])))}
 function pkHTML(){const{vy,vm}=PK,t=new Date(),off=(new Date(vy,vm,1).getDay()+6)%7,cells=[];
  for(let k=0;k<42;k++){const c=new Date(vy,vm,1-off+k),sel=c.getFullYear()===PK.y&&c.getMonth()===PK.m&&c.getDate()===PK.d;cells.push(`<button class="pk-d ${c.getMonth()!==vm?'dim':''} ${sel?'sel':''} ${c.toDateString()===t.toDateString()?'today':''}" onclick="pkDay(${c.getFullYear()},${c.getMonth()},${c.getDate()})">${c.getDate()}</button>`)}
  const col=(max,k)=>`<div class="pk-col">${Array.from({length:max},(_,x)=>`<button class="pk-i ${x===PK[k]?'sel':''}" onclick="PK.${k}=${x};pkDraw()">${p2(x)}</button>`).join('')}</div>`;
- return`<div id="pk"><div class="grab"></div><div class="flex flex-wrap gap-3"><div style="flex:1;min-width:230px"><div class="flex items-center justify-between mb-2"><b class="text-sm pk-m">${new Date(vy,vm,1).toLocaleDateString('es',{month:'long',year:'numeric'})}</b><span class="flex gap-2"><button class="iconbtn" style="width:38px;height:38px;border-radius:11px" aria-label="Mes anterior" onclick="pkMonth(-1)">${I('chevL','sm')}</button><button class="iconbtn" style="width:38px;height:38px;border-radius:11px" aria-label="Mes siguiente" onclick="pkMonth(1)">${I('chevR','sm')}</button></span></div>
+ return`<div id="pk"><div class="grab"></div><div class="flex flex-wrap gap-3"><div id="pk-cal" style="flex:1;min-width:230px"><div class="flex items-center justify-between mb-2"><b class="text-sm pk-m">${new Date(vy,vm,1).toLocaleDateString('es',{month:'long',year:'numeric'})}</b><span class="flex gap-2"><button class="iconbtn" style="width:38px;height:38px;border-radius:11px" aria-label="Mes anterior" onclick="pkMonth(-1)">${I('chevL','sm')}</button><button class="iconbtn" style="width:38px;height:38px;border-radius:11px" aria-label="Mes siguiente" onclick="pkMonth(1)">${I('chevR','sm')}</button></span></div>
  <div class="pk-g">${['L','M','X','J','V','S','D'].map(x=>`<span class="t2 text-xs">${x}</span>`).join('')}${cells.join('')}</div></div><div class="pk-cols flex gap-1">${col(24,'h')}${col(60,'i')}</div></div>
- <div class="text-sm t2 mt-4 text-center">Seleccionado: <b style="color:var(--tx)">${p2(PK.d)}/${p2(PK.m+1)}/${PK.y} ${p2(PK.h)}:${p2(PK.i)}</b></div>
+ <div id="pk-sum" class="text-sm t2 mt-4 text-center">Seleccionado: <b style="color:var(--tx)">${p2(PK.d)}/${p2(PK.m+1)}/${PK.y} ${p2(PK.h)}:${p2(PK.i)}</b></div>
  <div class="grid grid-cols-3 gap-2 mt-3"><button class="btn" style="min-height:50px" onclick="pkClear()">Borrar</button><button class="btn" style="min-height:50px" onclick="pkToday()">Hoy</button><button class="cta" style="padding:12px;font-size:15px" onclick="pkSave()">Guardar</button></div></div>`}
 function pkMonth(n){const d=new Date(PK.vy,PK.vm+n,1);PK.vy=d.getFullYear();PK.vm=d.getMonth();pkDraw()}
 function pkDay(y,m,d){Object.assign(PK,{y,m,d,vy:y,vm:m});pkDraw()}
-function pkToday(){const n=new Date(Date.now()+3e5);Object.assign(PK,{y:n.getFullYear(),m:n.getMonth(),d:n.getDate(),h:n.getHours(),i:n.getMinutes(),vy:n.getFullYear(),vm:n.getMonth()});pkDraw()}
+function pkToday(){const n=new Date(Date.now()+3e5);Object.assign(PK,{y:n.getFullYear(),m:n.getMonth(),d:n.getDate(),h:n.getHours(),i:n.getMinutes(),vy:n.getFullYear(),vm:n.getMonth()});pkDraw();pkScroll()}
 function pkClear(){S.at='';closeModal();toast('Fecha borrada');render()}
 function pkSave(){const iso=`${PK.y}-${p2(PK.m+1)}-${p2(PK.d)}T${p2(PK.h)}:${p2(PK.i)}`,ts=new Date(iso).getTime();
  if(ts<Date.now()+6e4)return toast('Esa fecha y hora ya pasó. Elige al menos 1 minuto más adelante.','err');
@@ -348,7 +353,7 @@ function viewHist(){const h=social.history(),pro=plan()==='pro';
  :`<div class="card mb-4"><div class="flex items-center gap-3"><span class="ico" style="color:var(--gold);background:var(--golds);border-color:rgba(228,190,122,.35)">${I('lock')}</span><div class="flex-1"><b>Vistas y retención por red</b><div class="text-xs t2 mt-1">Las métricas son una función exclusiva del plan Pro.</div></div></div><button class="cta gold mt-4" onclick="upgrade('Las métricas de vistas y retención son del plan Pro.')">${I('crown','sm')} Desbloquear con Pro</button></div>`):''}
  <div class="sec-label mt-6">Publicaciones</div><div class="grid gap-3">
  ${h.map(e=>`<div class="card hist-item"><div class="hist-head"><div class="truncate font-semibold">${esc(e.name)}</div><div class="text-xs t2 mt-1">${e.date}${e.sched?` · programada ${fmtDate(e.sched.ts)}`:''}</div></div>
- ${e.nets.map((n,ni)=>`<div class="hist-net"><span class="ico">${PL(n.pid).l}</span><div class="min-w-0 flex-1"><div class="text-sm font-medium">${PL(n.pid).name}</div><div class="text-xs t2 truncate">${esc(n.h)}${n.removed||!pro?'':` · ${n.views.toLocaleString('es')} vistas`}</div></div><span class="pill ${n.removed?'mu':'ok'}"><span class="dot"></span>${n.removed?'Eliminado':'Publicado'}</span>${n.removed?'':`<button class="iconbtn" style="width:38px;height:38px;border-radius:11px;color:var(--er)" aria-label="Eliminar de ${PL(n.pid).name}" onclick="netDelModal(${e.id},${ni})">${I('trash','sm')}</button>`}</div>`).join('')}
+ ${e.nets.map((n,ni)=>`<div class="hist-net"><span class="ico">${PL(n.pid).l}</span><div class="min-w-0 flex-1"><div class="text-sm font-medium">${PL(n.pid).name}</div><div class="text-xs t2 truncate">${esc(n.h)}</div></div><span class="pill ${n.removed?'mu':'ok'}"><span class="dot"></span>${n.removed?'Eliminado':'Publicado'}</span>${n.removed?'':`<button class="iconbtn" style="width:38px;height:38px;border-radius:11px;color:var(--er)" aria-label="Eliminar de ${PL(n.pid).name}" onclick="netDelModal(${e.id},${ni})">${I('trash','sm')}</button>`}</div>`).join('')}
  <div class="flex gap-2 p-3" style="border-top:1px solid var(--bd)">${e.nets.some(n=>!n.removed)?`<button class="btn sm danger flex-1" onclick="delModal(${e.id})">${I('trash','sm')} Eliminar de redes</button>`:''}<button class="btn sm flex-1" onclick="confirmModal('Quitar del historial','Se quita este registro de la app. Si sigue publicado en las redes, no se borra de ellas.','rmHist(${e.id})')">Quitar registro</button></div></div>`).join('')}</div>
  <p class="text-xs t3 mt-4">Métricas simuladas. TODO: APIs de analítica de cada red.</p>`}
 function resetStudio(){if(S.url)URL.revokeObjectURL(S.url);S.imgs.forEach(i=>URL.revokeObjectURL(i.url));Object.assign(S,{file:null,url:null,meta:null,seek:0,cover:null,at:'',step:0,imgs:[],text:{title:'',desc:'',tags:''},nets:{},sel:new Set(),when:'now'})}
@@ -417,7 +422,8 @@ const PS=[
   b:[],art:()=>{const rows=[['Publicaciones','3 de prueba','Ilimitadas'],['Programar','✓','✓'],['Calidad FFmpeg','—','✓'],['Subtítulos IA','—','✓'],['Textos con IA','—','✓'],['Workspaces','—','✓'],['Métricas y CSV','—','✓']];
    return`<div class="s9"><div class="pt"><div class="pr hd"><span></span><b>Free</b><b class="g">${I('crown','sm')} Pro</b></div>${rows.map((r,i)=>`<div class="pr" style="animation-delay:${(i*.12+.1).toFixed(2)}s"><span>${r[0]}</span><b class="${r[1]==='—'?'no':''}">${r[1]}</b><b class="g">${r[2]}</b></div>`).join('')}</div></div>`}}];
 let INTRO=0,IX=null,IDIR=1;
-function proIntro(i=0){INTRO=i;let el=$('#intro');if(!el){el=document.createElement('div');el.id='intro';document.body.append(el);
+const introSeen=()=>{try{return localStorage.getItem('py_intro_seen')==='1'}catch{return false}};
+function proIntro(i=0){try{localStorage.setItem('py_intro_seen','1')}catch{}INTRO=i;let el=$('#intro');if(!el){el=document.createElement('div');el.id='intro';document.body.append(el);
   el.addEventListener('touchstart',e=>{IX=e.touches[0].clientX},{passive:true});
   el.addEventListener('touchend',e=>{if(IX==null)return;const d=e.changedTouches[0].clientX-IX;IX=null;if(Math.abs(d)>55)introGo(INTRO+(d<0?1:-1))},{passive:true});
   addEventListener('resize',fitStage)}
@@ -446,7 +452,7 @@ function paintIntro(){const el=$('#intro'),p=PS[INTRO],last=p.k==='plan',[tl,tk]
  document.addEventListener('focusout',()=>{tm=setTimeout(()=>{if(!isT(document.activeElement)){b.classList.remove('typing');fit()}},200)});})();
 
 render();
-if(!session()||plan()!=='pro')proIntro();
+if(!introSeen())proIntro();
 </script>
 <script>setTimeout(()=>{const e=document.getElementById('splash');if(e){e.classList.add('out');setTimeout(()=>e.remove(),500)}},900)</script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
