@@ -20,14 +20,40 @@ jobs:
         run: npm install
       - name: Crear proyecto Android
         run: npx cap add android
+      - name: Poner el logo de PublicaYa (icono y pantalla de carga de Android)
+        run: |
+          if [ ! -d android-res/mipmap-xxxhdpi ] && [ -f android-res.zip ]; then unzip -oq android-res.zip -d android-res; fi
+          test -d android-res/mipmap-xxxhdpi || { echo "::error::Falta el archivo android-res.zip (el logo de Android). Sube el proyecto completo al repositorio."; exit 1; }
+          cp -r android-res/. android/app/src/main/res/
+          python3 scripts/brand-android.py
+          echo "Iconos aplicados:"; ls -la android/app/src/main/res/mipmap-xxxhdpi/
+      - name: Enlace del correo de confirmación (abre la app)
+        run: python3 scripts/deeplink-android.py
       - name: Copiar la web al proyecto
         run: npx cap sync android
-      - name: Compilar APK
+      - name: Comprobar que el APK lleva el logo, el enlace del correo y la web nueva
+        run: |
+          grep -q 'android:scheme="publicaya"' android/app/src/main/AndroidManifest.xml || { echo "::error::Falta el enlace publicaya:// en el APK (revisa el paso del enlace del correo)."; exit 1; }
+          grep -q "publicaya://auth" android/app/src/main/assets/public/cloud.js || { echo "::error::La web que lleva el APK es vieja: falta public/cloud.js nuevo."; exit 1; }
+          grep -o "const APP_V='[0-9]*'" android/app/src/main/assets/public/index.html
+          echo "Icono aplicado:"; md5sum android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png android-res/mipmap-xxxhdpi/ic_launcher.png
+      - name: Cache de Gradle (descargas más rápidas y menos errores)
+        uses: gradle/actions/setup-gradle@v4
+      - name: Compilar APK (reintenta si Maven limita las descargas)
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          for intento in 1 2 3 4; do
+            ./gradlew assembleDebug --no-daemon && exit 0
+            echo "Intento $intento falló (probable límite 429 de Maven). Reintentando en $((intento*45)) s..."
+            sleep $((intento*45))
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: PublicaYa-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Iconos-aplicados
+          path: android/app/src/main/res/mipmap-xxxhdpi/
