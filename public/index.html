@@ -3,83 +3,19 @@
 <head>
 <meta charset="utf-8">
 <title>PublicaYa · Publicador de video en 1 clic</title>
-<meta name="claude:search" content="Panel SaaS oscuro y monocromático, estilo editor de video, para publicar videos e imágenes en TikTok, Instagram, YouTube, Facebook y X con un clic. Incluye programación, portada, zonas seguras 9:16, IA para textos, subtítulos, workspaces, cola con reintentos y métricas.">
+<meta name="claude:search" content="Panel SaaS oscuro en azul marino, elegante y pensado para móvil, para publicar videos e imágenes en TikTok, Instagram, YouTube, Facebook y X con un clic. Incluye programación, portada, zonas seguras 9:16, IA para textos, subtítulos, workspaces, cola con reintentos y métricas.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0A0B0D">
+<meta name="theme-color" content="#080C18">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="PublicaYa">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
 <link rel="stylesheet" href="tailwind.css">
-<style>
-:root{color-scheme:dark;--bg:#0A0B0D;--pn:#111215;--bx:#18191D;--bd:#272930;--tx:#F4F4F6;--t2:#9CA0AB;--bl:#3B82F6;--ok:#10B981;--er:#EF4444;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html,body{background:var(--bg);color:var(--tx);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30}
-header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);border-bottom:1px solid var(--bd);z-index:20}
-.card{background:var(--pn);border:1px solid var(--bd);border-radius:14px;padding:16px}
-.inp,.btn,.tile{background:var(--bx);border:1px solid var(--bd);border-radius:10px;color:var(--tx)}
-.inp{width:100%;padding:8px 12px;font-size:14px;outline:none}.inp:focus{border-color:#52555f}
-.btn{padding:7px 12px;font-size:13px;font-weight:500;transition:.15s}.btn:hover{border-color:#41444e}
-.cta{background:#F5F5F7;color:#0A0B0D;font-weight:600;border-radius:10px;padding:12px;font-size:15px;width:100%;box-shadow:0 0 24px -6px #ffffff55}.cta:hover{background:#fff}.cta:disabled{opacity:.5}
-.t2{color:var(--t2)}
-.tab{padding:10px 12px;font-size:14px;color:var(--t2);border-bottom:2px solid transparent}.tab.on{color:var(--tx);border-color:var(--tx)}
-.seg{display:flex;background:var(--bx);border:1px solid var(--bd);border-radius:10px;padding:2px}.seg button{flex:1;padding:6px 8px;font-size:12px;border-radius:8px;color:var(--t2)}.seg button.on{background:#272930;color:var(--tx)}
-.tile{display:flex;align-items:center;gap:8px;padding:8px}.tile.on{border-color:var(--tx);background:#202228}
-.ico{width:28px;height:28px;border-radius:8px;background:#272930;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex:none}
-.bar{height:5px;border-radius:9px;background:var(--bd);overflow:hidden}.bar>i{display:block;height:100%;width:0;background:var(--bl);transition:width .3s}.bar.ok>i{background:var(--ok)}.bar.er>i{background:var(--er)}
-.pro{font-size:10px;background:#272930;border-radius:5px;padding:1px 5px;margin-left:4px;color:var(--t2)}
-.ov{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
-#toasts{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;z-index:60}
-.toast{background:var(--bx);border:1px solid var(--bd);border-left:3px solid var(--bl);border-radius:10px;padding:10px 14px;font-size:13px;max-width:320px}
-.toast.ok{border-left-color:var(--ok)}.toast.err{border-left-color:var(--er)}
-.row{display:flex;justify-content:space-between;align-items:center;cursor:pointer}
-.ico svg{width:18px;height:18px}.wrap{overflow-x:auto}input[type=range]{accent-color:#F5F5F7}select.inp{padding:6px 8px}
-.pk-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}.pk-g>span{padding:4px 0}
-.pk-d{padding:7px 0;font-size:13px;border-radius:6px;border:1px solid transparent}@media(hover:hover){.pk-d:hover,.pk-i:hover{background:#272930}}.pk-d.dim{color:#5b5f6a}.pk-d.today{border-color:#6b6f7a}
-.pk-col{height:230px;overflow-y:auto;position:relative;width:50px;scrollbar-width:thin}.pk-i{display:block;width:100%;padding:8px 0;font-size:13px;border-radius:6px}
-.pkb{display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 14px;font-size:15px;background:var(--bx);border:1px solid var(--bd);border-radius:10px;color:var(--tx);cursor:pointer;transition:.15s}.pkb:hover{border-color:#52555f}.pkb.ok{border-color:var(--ok)}
-.pkt{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#202228;border:1px solid var(--bd);border-radius:12px;cursor:pointer;transition:.15s}.pkt:hover{border-color:#52555f}.pkt.ok{border-color:var(--ok)}.pkt-i{width:32px;height:32px;border-radius:8px;background:#272930;display:flex;align-items:center;justify-content:center;flex:none}
-.pk-d.sel,.pk-i.sel{background:#7cc4ff;color:#0A0B0D;font-weight:600}
-*{-webkit-tap-highlight-color:transparent}body{overscroll-behavior-y:contain}
-.bnav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--pn);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px);z-index:25}
-.bnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 0 8px;font-size:11px;color:var(--t2);position:relative}.bnav button.on{color:var(--tx)}.bnav button.on::before{content:"";position:absolute;top:0;width:28px;height:2px;background:var(--tx);border-radius:2px}.bnav .bi{font-size:19px;line-height:1.2}
-.cnt{position:absolute;top:3px;left:calc(50% + 8px);background:var(--bl);color:#fff;border-radius:9px;font-size:10px;padding:0 5px;line-height:15px}
-.pk-m:first-letter{text-transform:uppercase}
-@media(min-width:768px){.bnav{display:none}}
-@media(max-width:767px){
- .inp{font-size:16px}.btn{min-height:40px}.seg button{padding:9px 8px}
- main{padding-bottom:96px!important}.card{padding:14px}
- .cta{padding:14px}.cta-fix{position:sticky;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:15}
- #toasts{left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom,0px))}.toast{max-width:none}
- .pk-cols{width:100%}.pk-cols .pk-col{width:50%;height:132px}.pk-d{padding:9px 0}.pk-d:active{background:#272930}
- h1.text-2xl{font-size:1.3rem}.ov{align-items:flex-end;padding:0}.ov>.card{max-width:100%!important;border-radius:18px 18px 0 0;max-height:92%}
-}
-/* ===== Rediseño v3 ===== */
-:root{--bg:#0B0C10;--pn:#12141A;--bx:#191C24;--bd:#272B36;--bl:#4F8CFF}
-.card{border-radius:18px;padding:18px}
-.inp{padding:12px 14px;border-radius:12px;font-size:16px;min-height:48px}
-.btn{border-radius:12px;min-height:44px;padding:8px 16px;font-size:15px}
-.cta{background:linear-gradient(135deg,#4F8CFF,#7C5CFF);color:#fff;border-radius:14px;padding:15px;font-size:17px;box-shadow:0 10px 26px -10px #4f8cffcc}.cta:hover{background:linear-gradient(135deg,#6199ff,#8c6dff)}
-.tile{padding:12px;border-radius:14px}.tile.on{border-color:var(--bl);background:#4F8CFF1a}
-.seg{border-radius:14px;padding:3px}.seg button{border-radius:11px;font-size:14.5px;padding:10px 8px}.seg button.on{background:#2a2f3c}
-.pro{font-size:12px;padding:2px 7px}
-.text-xs{font-size:13.5px}.text-sm{font-size:15.5px}.text-\[11px\]{font-size:13px}.text-\[10px\]{font-size:12px}
-.bnav button{font-size:12px}.ico{width:34px;height:34px;border-radius:10px}.ico svg{width:20px;height:20px}
-.steps{display:flex;gap:6px;margin-bottom:14px}
-.sp{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:13px;color:var(--t2);padding:4px 0}
-.sp i{font-style:normal;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--bx);border:1px solid var(--bd);font-weight:600;font-size:14px}
-.sp.on{color:var(--tx)}.sp.on i{background:var(--bl);border-color:var(--bl);color:#fff}.sp.ok i{background:#10B98122;border-color:var(--ok);color:var(--ok)}
-.stt{font-size:21px;font-weight:700;line-height:1.2}
-.abar{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));padding:24px 16px 10px;background:linear-gradient(transparent,var(--bg) 40%);z-index:20}
-.abar .bk{width:56px;flex:none;padding:0;font-size:20px}
-.sum{background:var(--bx);border:1px solid var(--bd);border-radius:14px;padding:2px 14px;margin-bottom:18px}
-.sum>div{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-top:1px solid var(--bd);font-size:15px}.sum>div:first-child{border-top:0}.sum span{color:var(--t2);flex:none}.sum b{font-weight:600;text-align:right;min-width:0}
-@media(min-width:768px){.abar{bottom:0}}
-@media(max-width:767px){main{padding-bottom:170px!important}#app:empty+#modal .ov{align-items:center;padding:16px}#app:empty+#modal .ov>.card{border-radius:18px;max-width:28rem!important}}
-</style>
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
 <div id="app"></div><div id="modal"></div><div id="toasts"></div>
@@ -92,7 +28,32 @@ const fmtSize=b=>b>1e9?(b/1e9).toFixed(2)+' GB':(b/1e6).toFixed(1)+' MB', fmtDur
 const localISO=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16), fmtDate=t=>new Date(t).toLocaleString('es',{dateStyle:'medium',timeStyle:'short'});
 const sv=b=>`<svg viewBox="0 0 24 24" aria-hidden="true">${b}</svg>`;
 const LOGO={tiktok:sv('<path fill="#fff" d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/>'),instagram:sv('<rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="#E1306C" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="#E1306C" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.2" fill="#E1306C"/>'),youtube:sv('<rect x="1" y="5" width="22" height="14" rx="4" fill="#FF0000"/><path d="M10 9l5 3-5 3z" fill="#fff"/>'),facebook:sv('<circle cx="12" cy="12" r="11" fill="#1877F2"/><path fill="#fff" d="M13.4 21v-7.6h2.5l.4-3h-2.9V8.5c0-.9.3-1.4 1.5-1.4h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.3H8v3h2.5V21z"/>'),x:sv('<path fill="#fff" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>')};
-const BRAND=`<span class="flex items-center gap-2"><img src="data:image/png;base64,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" alt="PublicaYa" style="height:28px"><b class="text-lg">PublicaYa</b></span>`;
+const BRAND=`<span class="brand"><img class="brand-logo" src="icons/logo-mark.png" alt="" width="34" height="34"><span class="brand-name">Publica<em>Ya</em></span></span>`;
+const IC={video:'<path d="m16 13 5.2 3.1a.5.5 0 0 0 .8-.4V8.3a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="3"/>',
+ calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+ link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+ chart:'<path d="M3 3v18h18"/><path d="M8 16v-4M13 16V8M18 16v-6"/>',
+ menu:'<path d="M4 7h16M4 12h16M4 17h10"/>',check:'<path d="m5 12.5 4.5 4.5L19 7"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',
+ arrowL:'<path d="M19 12H5M11 6l-6 6 6 6"/>',arrowR:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+ upload:'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v2a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-2"/>',
+ download:'<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 16v2a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-2"/>',
+ image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/>',
+ send:'<path d="m22 2-11 11M22 2l-7 20-4-9-9-4z"/>',
+ sparkles:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+ trash:'<path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14M10 11v6M14 11v6"/>',
+ refresh:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',plus:'<path d="M12 5v14M5 12h14"/>',
+ lock:'<rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>',
+ alert:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.01"/>',
+ crown:'<path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
+ logout:'<path d="M9 21H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h3M16 17l5-5-5-5M21 12H9"/>',
+ captions:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 11h3M7 15h6M14 11h3"/>',
+ bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ chevL:'<path d="m15 6-6 6 6 6"/>',chevR:'<path d="m9 6 6 6-6 6"/>',
+ frame:'<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>'};
+const I=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 const PLATFORMS=[
  {id:'tiktok',name:'TikTok',l:LOGO.tiktok,img:35,cap:2200,fps:60,mbps:16,tip:'Gancho en la primera línea, 3–5 hashtags y tendencias'},
  {id:'instagram',name:'Instagram Reels',l:LOGO.instagram,img:10,cap:2200,fps:30,mbps:8,tip:'Primera línea clave, hasta 5 hashtags de nicho'},
@@ -152,46 +113,48 @@ const session=()=>authService.session(),plan=()=>session().plan,used=()=>store.g
 
 /* ================= UI BASE ================= */
 function toast(m,t=''){const e=document.createElement('div');e.className='toast '+t;e.textContent=m;$('#toasts').append(e);setTimeout(()=>e.remove(),3800)}
-const modal=h=>{$('#modal').innerHTML=h?`<div class="ov" onclick="if(event.target===this)closeModal()"><div class="card w-full max-w-md max-h-full overflow-auto" style="padding:24px">${h}</div></div>`:''},closeModal=()=>modal('');
+const modal=(h,c)=>{$('#modal').innerHTML=h?`<div class="ov ${c?'center':''}" onclick="if(event.target===this)closeModal()"><div class="card w-full max-w-md max-h-full overflow-auto" style="padding:24px">${h}</div></div>`:''},closeModal=()=>modal('');
 
 function render(){
- const s=session();if(!s){renderAuth();$('#app').innerHTML='';return}
+ const s=session();if(!s){renderAuth();return}
  const pro=s.plan==='pro',ws=social.wsList();if(!ws.find(w=>w.id===S.ws))S.ws=ws[0].id;
- const nS=social.sched().length;
- $('#app').innerHTML=`<header><div class="max-w-6xl mx-auto px-4 flex items-center gap-x-4">
-  <div class="flex items-center gap-2 py-2 min-w-0">${BRAND}<span class="pro" style="font-size:11px">Plan ${pro?'Pro':'Free'}</span></div>
-  <nav class="hidden md:flex">${[['studio','Estudio'],['sched','Programadas'+(nS?` (${nS})`:'')],['acc','Cuentas'],['hist','Historial y Métricas']].map(([k,l])=>`<button class="tab ${S.tab===k?'on':''}" onclick="S.tab='${k}';render()">${l}</button>`).join('')}</nav>
-  <div class="ml-auto flex items-center gap-2 py-2 text-sm">
-   <span class="hidden md:flex items-center gap-2">${pro?`<select class="inp" style="width:auto" onchange="S.ws=this.value;S.sel=new Set();render()">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button class="btn" onclick="wsModal()" title="Nuevo workspace">＋</button>`:`<span class="btn" title="Workspaces múltiples en Pro">Personal</span>`}
-   <div class="seg" style="width:120px"><button class="${!pro?'on':''}" onclick="setPlan('free')">Free</button><button class="${pro?'on':''}" onclick="setPlan('pro')">Pro</button></div>
-   ${pro?'':'<button class="btn" onclick="upgrade()">Actualizar a Pro</button>'}
-   <button class="btn" onclick="authService.signOut();render()">Salir</button></span>
-   <button class="btn md:hidden" style="font-size:18px;padding:4px 14px" aria-label="Menú" onclick="menuModal()">☰</button></div></div></header>
-  <main class="max-w-6xl mx-auto px-4 py-5"><div id="notifs">${notifBar()}</div>${{studio:viewStudio,sched:viewSched,acc:viewAcc,hist:viewHist}[S.tab]()}</main>
-  <nav class="bnav">${[['studio','Estudio','🎬'],['sched','Programadas','📅'],['acc','Cuentas','👤'],['hist','Historial','📊']].map(([k,l,i])=>`<button class="${S.tab===k?'on':''}" onclick="S.tab='${k}';window.scrollTo(0,0);render()"><span class="bi">${i}</span>${l}${k==='sched'&&nS?`<span class="cnt">${nS}</span>`:''}</button>`).join('')}</nav>`;
+ const nS=social.sched().length,TABS=[['studio','Estudio','video'],['sched','Programadas','calendar'],['acc','Cuentas','link'],['hist','Historial','chart']];
+ $('#app').innerHTML=`<header><div class="max-w-6xl mx-auto px-4 flex items-center gap-x-4" style="min-height:62px">
+  <div class="py-2 min-w-0">${BRAND}</div>
+  <nav class="hidden md:flex ml-4">${TABS.map(([k,l])=>`<button class="tab ${S.tab===k?'on':''}" onclick="S.tab='${k}';render()">${l+(k==='sched'&&nS?` (${nS})`:'')}</button>`).join('')}</nav>
+  <div class="ml-auto flex items-center gap-2 py-2">
+   <span class="badge ${pro?'pro':''}">${pro?I('crown','sm'):''}${pro?'Pro':'Free'}</span>
+   <span class="hidden md:flex items-center gap-2">${pro?`<select class="inp s" style="width:auto;min-height:40px;font-size:14px" onchange="S.ws=this.value;S.sel=new Set();render()">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button class="btn sm" onclick="wsModal()" title="Nuevo workspace">${I('plus','sm')}</button>`:''}
+   <div class="seg" style="width:130px"><button style="padding:6px" class="${!pro?'on':''}" onclick="setPlan('free')">Free</button><button style="padding:6px" class="${pro?'on':''}" onclick="setPlan('pro')">Pro</button></div>
+   ${pro?'':'<button class="btn sm" onclick="upgrade()">Actualizar</button>'}
+   <button class="btn sm" onclick="authService.signOut();render()">Salir</button></span>
+   <button class="iconbtn md:hidden" aria-label="Menú" onclick="menuModal()">${I('menu')}</button></div></div></header>
+  <main class="max-w-6xl mx-auto px-4 py-5 ${S.tab==='studio'?'':'nobar'}"><div id="notifs">${notifBar()}</div>${{studio:viewStudio,sched:viewSched,acc:viewAcc,hist:viewHist}[S.tab]()}</main>
+  <nav class="bnav">${TABS.map(([k,l,ic])=>`<button class="${S.tab===k?'on':''}" onclick="S.tab='${k}';window.scrollTo(0,0);render()"><span class="pillnav">${I(ic)}</span>${l}${k==='sched'&&nS?`<span class="cnt">${nS}</span>`:''}</button>`).join('')}</nav>`;
  const v=$('#vid');if(v&&S.seek)v.addEventListener('loadedmetadata',()=>{v.currentTime=S.seek},{once:true});
 }
 let authMode='login';
-function renderAuth(){modal(`${BRAND}<h2 class="text-xl font-bold mt-3">${authMode==='login'?'Iniciar sesión':'Crear cuenta'}</h2>
- <p class="text-sm t2 mb-4">Publica en todas tus redes con un solo clic.</p>
- <input id="em" type="email" placeholder="correo@ejemplo.com" class="inp mb-2"><input id="pw" type="password" placeholder="Contraseña (mín. 6)" class="inp mb-2">
- <p id="aerr" class="text-xs mb-2" style="color:var(--er);min-height:1em"></p>
- <button class="cta mb-2" onclick="doAuth()">${authMode==='login'?'Entrar':'Registrarme'}</button><button class="btn w-full mb-3" onclick="authService.demo().then(()=>{closeModal();render()})">Entrar en modo Demo</button>
- <button class="text-sm t2" onclick="authMode=authMode==='login'?'register':'login';renderAuth()">${authMode==='login'?'¿Sin cuenta? Regístrate':'¿Ya tienes cuenta? Entra'}</button>`)}
+function renderAuth(){$('#modal').innerHTML='';const lg=authMode==='login';
+ $('#app').innerHTML=`<div class="auth"><div class="auth-hero">${BRAND}<h1>Publica en todas tus redes <em>con un clic</em></h1><p>Sube tu video una vez y envíalo a TikTok, Instagram, YouTube, Facebook y X.</p><div class="auth-nets">${PLATFORMS.map(p=>`<span class="ico">${p.l}</span>`).join('')}</div></div>
+ <div class="card auth-card"><h2 class="m-title">${lg?'Iniciar sesión':'Crear cuenta'}</h2><p class="text-sm t2 mb-4 mt-1">${lg?'Qué bueno verte de nuevo.':'Empieza gratis en menos de un minuto.'}</p>
+ <label class="fld">Correo</label><input id="em" type="email" autocomplete="email" placeholder="correo@ejemplo.com" class="inp"><label class="fld">Contraseña</label><input id="pw" type="password" autocomplete="${lg?'current-password':'new-password'}" placeholder="Mínimo 6 caracteres" class="inp" onkeydown="if(event.key==='Enter')doAuth()">
+ <p id="aerr" class="text-xs mt-2" style="color:var(--er);min-height:1.2em"></p>
+ <button class="cta mt-2" onclick="doAuth()">${lg?'Entrar':'Registrarme'}</button><div class="or">o</div><button class="btn w-full" style="min-height:50px" onclick="authService.demo().then(render)">${I('bolt','sm')} Probar en modo Demo</button>
+ <div class="text-center mt-4"><button class="link" onclick="authMode=authMode==='login'?'register':'login';renderAuth()">${lg?'¿Sin cuenta? Regístrate':'¿Ya tienes cuenta? Entra'}</button></div></div></div>`}
 async function doAuth(){const e=$('#em').value.trim(),p=$('#pw').value;if(!/^\S+@\S+\.\S+$/.test(e))return $('#aerr').textContent='Correo no válido.';if(p.length<6)return $('#aerr').textContent='Mínimo 6 caracteres.';
  await(authMode==='login'?authService.signIn(e,p):authService.signUp(e,p));closeModal();render()}
 function setPlan(p){billingService.setPlan(p);if(p==='free'){S.ff=false;S.subs=false;S.ws=social.wsList()[0].id;S.sel=new Set()}render()}
-function upgrade(why){modal(`<h2 class="text-lg font-bold">Actualizar a Pro · $12/mes</h2>${why?`<p class="text-sm mt-1" style="color:#fbbf24">${why}</p>`:''}
- <ul class="text-sm my-4 space-y-1 t2"><li>✓ Publicaciones ilimitadas (Free: 3 de prueba)</li><li>✓ FFmpeg de máxima calidad y subtítulos automáticos</li><li>✓ IA para títulos, descripciones y hashtags</li><li>✓ Workspaces y varias cuentas por red</li><li>✓ Gráficas comparativas y exportar CSV</li></ul>
- <p class="text-xs t2 mb-4">Simulación. En producción llama a tu backend para crear el checkout de Lemon Squeezy o Stripe; el Webhook activa el plan.</p>
- <button id="pay" class="cta mb-2" onclick="pay()">Pagar $12/mes</button><button class="btn w-full" onclick="closeModal()">Cancelar</button>`)}
+function upgrade(why){modal(`<div class="grab"></div><div class="flex items-center gap-3 mb-1"><span class="ico" style="width:44px;height:44px;border-radius:14px;background:var(--golds);border-color:rgba(228,190,122,.35);color:var(--gold)">${I('crown','lg')}</span><div><h2 class="m-title">PublicaYa Pro</h2><div class="text-sm t2">$12 / mes · cancela cuando quieras</div></div></div>${why?`<div class="tip" style="margin-top:14px">${I('info','sm')}<span>${why}</span></div>`:''}
+ <ul class="perks"><li>${I('check','sm')}Publicaciones ilimitadas (Free: 3 de prueba)</li><li>${I('check','sm')}FFmpeg de máxima calidad y subtítulos automáticos</li><li>${I('check','sm')}IA para títulos, descripciones y hashtags</li><li>${I('check','sm')}Workspaces y varias cuentas por red</li><li>${I('check','sm')}Gráficas comparativas y exportar CSV</li></ul>
+ <p class="text-xs t3 mb-4">Simulación. En producción llama a tu backend para crear el checkout de Lemon Squeezy o Stripe; el Webhook activa el plan.</p>
+ <button id="pay" class="cta mb-3" onclick="pay()">Pagar $12/mes</button><button class="btn w-full" style="min-height:50px" onclick="closeModal()">Ahora no</button>`)}
 async function pay(){$('#pay').textContent='Procesando pago…';await billingService.checkout();closeModal();toast('Ahora eres Pro 🎉','ok');render()}
-function menuModal(){const pro=plan()==='pro',ws=social.wsList();
- modal(`<div class="flex items-center justify-between mb-3"><h2 class="text-lg font-bold">Menú</h2><button class="btn" onclick="closeModal()">✕</button></div>
- <div class="text-xs t2 mb-1">Plan (demo)</div><div class="seg mb-4"><button class="${!pro?'on':''}" onclick="closeModal();setPlan('free')">Free</button><button class="${pro?'on':''}" onclick="closeModal();setPlan('pro')">Pro</button></div>
- ${pro?`<div class="text-xs t2 mb-1">Workspace</div><div class="flex gap-2 mb-4"><select class="inp" onchange="S.ws=this.value;S.sel=new Set();closeModal();render()">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button class="btn" onclick="wsModal()">＋</button></div>`:'<button class="cta mb-3" style="box-shadow:none" onclick="upgrade()">Actualizar a Pro</button>'}
- <button class="btn w-full" onclick="closeModal();authService.signOut();render()">Salir</button>`)}
-function wsModal(){modal(`<h2 class="text-lg font-bold mb-3">Nuevo workspace</h2><input id="wsn" class="inp mb-3" placeholder="Nombre de la marca o perfil"><button class="cta" onclick="addWs()">Crear</button>`)}
+function menuModal(){const pro=plan()==='pro',ws=social.wsList(),em=(session().email||'');
+ modal(`<div class="grab"></div><div class="flex items-center justify-between mb-4"><div class="flex items-center gap-3 min-w-0"><span class="ico" style="width:44px;height:44px;border-radius:14px;color:var(--ac)">${I('user','lg')}</span><div class="min-w-0"><div class="font-semibold truncate">${esc(em)}</div><span class="badge ${pro?'pro':''} mt-1">${pro?I('crown','sm'):''}Plan ${pro?'Pro':'Free'}</span></div></div><button class="iconbtn" aria-label="Cerrar" onclick="closeModal()">${I('x')}</button></div>
+ <div class="sec-label">Plan (demo)</div><div class="seg mb-5"><button class="${!pro?'on':''}" onclick="closeModal();setPlan('free')">Free</button><button class="${pro?'on':''}" onclick="closeModal();setPlan('pro')">${I('crown','sm')} Pro</button></div>
+ ${pro?`<div class="sec-label">Workspace</div><div class="flex gap-2 mb-5"><select class="inp" onchange="S.ws=this.value;S.sel=new Set();closeModal();render()">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button class="btn" style="min-height:48px" aria-label="Nuevo workspace" onclick="wsModal()">${I('plus')}</button></div>`:`<button class="cta mb-4" onclick="upgrade()">${I('crown')} Actualizar a Pro</button>`}
+ <button class="btn w-full" style="min-height:50px" onclick="closeModal();authService.signOut();render()">${I('logout','sm')} Cerrar sesión</button>`)}
+function wsModal(){modal(`<div class="grab"></div><h2 class="m-title mb-4">Nuevo workspace</h2><label class="fld">Nombre</label><input id="wsn" class="inp mb-4" placeholder="Nombre de la marca o perfil"><button class="cta" onclick="addWs()">Crear workspace</button>`)}
 function addWs(){const n=$('#wsn').value.trim();if(!n)return toast('Escribe un nombre.','err');S.ws=social.addWs(n).id;S.sel=new Set();closeModal();render()}
 
 /* ================= ESTUDIO ================= */
@@ -201,29 +164,32 @@ function viewStudio(){const pro=plan()==='pro',left=Math.max(3-used(),0),st=S.st
  const done=[vid?!!S.file:S.imgs.length>0,S.sel.size>0,!!(S.text.title||S.text.desc),S.when==='sched'&&!!S.at],
  info=[['Contenido','Elige el video o las imágenes'],['Redes','¿Dónde quieres publicar?'],['Texto','Título, descripción y hashtags'],['Publicar','Revisa y publica o programa']],
  nm=vid?(S.file?esc(S.file.name.slice(0,26)):'Sin video'):S.imgs.length+' imagen(es)',nets=pids().map(i=>PL(i).name).join(', ');
- const body=st===0?modeSwitch()+mediaPanel():st===1?tiles()+(pro?'':'<p class="text-xs t2 mt-3">Free: 3 publicaciones de prueba en todas tus redes. Pro: ilimitadas.</p>'):st===2?textCard():
-  `<div class="sum"><div><span>Contenido</span><b>${nm}</b></div><div><span>Redes</span><b>${S.sel.size?esc(nets):'Ninguna'}</b></div><div><span>Cuándo</span><b>${S.when==='sched'?(S.at?fmtDate(new Date(S.at)):'Sin fecha'):'Ahora'}</b></div>${pro?'':`<div><span>Pruebas</span><b>${left}/3</b></div>`}</div>${whenCard()}<div class="mt-5">${procCard()}</div>`;
- const q=S.jobs?`<div class="card mb-4"><div class="flex items-center justify-between gap-2 flex-wrap"><b class="text-sm">Subida en vivo</b>${S.busy?'':`<span class="flex gap-2">${S.eid&&S.jobs.some(j=>j.st==='ok')?`<button class="btn text-xs" onclick="delModal(S.eid)">🗑 Eliminar de las redes</button>`:''}<button class="btn text-xs" onclick="S.jobs=null;render()">Cerrar</button></span>`}</div><div id="queue" class="grid gap-3 mt-3">${queueHTML()}</div></div>`:'';
- return`<div class="max-w-xl mx-auto">${q}<div class="steps">${info.map((x,i)=>`<button class="sp ${i===st?'on':''} ${done[i]&&i!==st?'ok':''}" onclick="go(${i})"><i>${done[i]&&i!==st?'✓':i+1}</i>${x[0]}</button>`).join('')}</div>
- <div class="card"><div class="flex items-start justify-between gap-3 mb-4"><div><h2 class="stt">${info[st][0]}</h2><p class="text-sm t2 mt-1">${info[st][1]}</p></div><button class="text-sm t2 underline shrink-0 py-1" onclick="resetStudio();render()">Nueva</button></div>${body}</div>
- <div class="abar"><div class="max-w-xl mx-auto flex gap-3">${st>0?`<button class="btn bk" onclick="go(${st-1})" aria-label="Atrás">←</button>`:''}${st<3?'<button class="cta" onclick="nextStep()">Siguiente →</button>':`<button class="cta" ${S.busy?'disabled':''} onclick="publish()">${S.busy?'Publicando…':S.when==='sched'?'📅 Programar publicación':'🚀 Publicar ahora'}</button>`}</div></div></div>`}
+ const body=st===0?modeSwitch()+mediaPanel():st===1?tiles()+(pro?'':`<div class="tip">${I('info','sm')}<span>Free: 3 publicaciones de prueba en todas tus redes. Pro: ilimitadas.</span></div>`):st===2?textCard():
+  `<div class="sum"><div><span>Contenido</span><b>${nm}</b></div><div><span>Redes</span><b>${S.sel.size?esc(nets):'Ninguna'}</b></div><div><span>Cuándo</span><b>${S.when==='sched'?(S.at?fmtDate(new Date(S.at)):'Sin fecha'):'Ahora'}</b></div>${pro?'':`<div><span>Pruebas</span><b>${left}/3</b></div>`}</div>${whenCard()}<div class="mt-6">${procCard()}</div>`;
+ const q=S.jobs?`<div class="card mb-4"><div class="flex items-center justify-between gap-2 flex-wrap"><b>Subida en vivo</b>${S.busy?'<span class="pill ac"><span class="dot"></span> En curso</span>':`<span class="flex gap-2">${S.eid&&S.jobs.some(j=>j.st==='ok')?`<button class="btn sm danger" onclick="delModal(S.eid)">${I('trash','sm')} Eliminar</button>`:''}<button class="btn sm" onclick="S.jobs=null;render()">Cerrar</button></span>`}</div><div id="queue" class="grid gap-3 mt-3">${queueHTML()}</div></div>`:'';
+ return`<div class="max-w-xl mx-auto">${q}<div class="steps">${info.map((x,i)=>`<button class="sp ${i===st?'on':''} ${done[i]&&i!==st?'ok':''}" onclick="go(${i})"><i>${done[i]&&i!==st?I('check'):i+1}</i>${x[0]}</button>`).join('')}</div>
+ <div class="card"><div class="flex items-start justify-between gap-3 mb-5"><div><div class="sec-label" style="margin-bottom:4px">Paso ${st+1} de 4</div><h2 class="stt">${info[st][0]}</h2><p class="text-sm t2 mt-1">${info[st][1]}</p></div><button class="link mut shrink-0" onclick="resetStudio();render()">Nueva</button></div>${body}</div>
+ <div class="abar"><div class="max-w-xl mx-auto flex gap-3">${st>0?`<button class="btn bk" onclick="go(${st-1})" aria-label="Atrás">${I('arrowL')}</button>`:''}${st<3?`<button class="cta" onclick="nextStep()">Siguiente ${I('arrowR')}</button>`:`<button class="cta" ${S.busy?'disabled':''} onclick="publish()">${S.busy?'Publicando…':S.when==='sched'?`${I('calendar')} Programar publicación`:`${I('send')} Publicar ahora`}</button>`}</div></div></div>`}
 function go(n){S.step=n;window.scrollTo(0,0);render()}
 function nextStep(){const st=S.step||0;if(st===0&&(S.mode==='video'?!S.file:!S.imgs.length))return toast(S.mode==='video'?'Sube un video primero.':'Sube al menos una imagen.','err');
  if(st===1&&!S.sel.size)return toast('Selecciona al menos una red.','err');go(st+1)}
-function modeSwitch(){return`<div class="seg mb-3">${[['video','🎬 Video'],['image','🖼 Imágenes']].map(([k,l])=>`<button class="${S.mode===k?'on':''}" onclick="S.mode='${k}';if(S.mode==='image')[...S.sel].filter(x=>x.startsWith('youtube')).forEach(x=>S.sel.delete(x));render()">${l}</button>`).join('')}</div>`}
+function modeSwitch(){return`<div class="seg mb-4">${[['video','Video','video'],['image','Imágenes','image']].map(([k,l,ic])=>`<button class="${S.mode===k?'on':''}" onclick="S.mode='${k}';if(S.mode==='image')[...S.sel].filter(x=>x.startsWith('youtube')).forEach(x=>S.sel.delete(x));render()">${I(ic,'sm')} ${l}</button>`).join('')}</div>`}
 function mediaPanel(){
- if(S.mode==='image')return`${S.imgs.length?`<div class="flex justify-between text-xs t2 mb-2"><span>${S.imgs.length} imagen(es)</span><button class="underline" onclick="rmImgs()">Quitar todas</button></div><div class="grid grid-cols-4 gap-2 mb-3">${S.imgs.map((m,i)=>`<div class="relative"><img src="${m.url}" alt="" class="w-full aspect-square object-cover rounded-lg"><button class="absolute top-1 right-1 rounded" style="background:#000a;padding:4px 9px;font-size:13px" onclick="rmImg(${i})">✕</button></div>`).join('')}</div>`:''}
- <label class="flex flex-col items-center justify-center text-center rounded-lg cursor-pointer ${S.imgs.length?'py-4':'py-14'}" style="border:2px dashed var(--bd)" ondragover="event.preventDefault()" ondrop="event.preventDefault();loadImgs(event.dataTransfer.files)"><div class="text-sm">${S.imgs.length?'Añadir más imágenes':'Toca para elegir imágenes'}</div><div class="text-xs t2">JPG, PNG, WebP · varias = carrusel · máx.: TikTok 35, IG 10, FB 10, X 4</div><input type="file" accept="image/*" multiple class="hidden" onchange="loadImgs(this.files)"></label>`;
- if(!S.url)return`<label class="flex flex-col items-center justify-center text-center rounded-xl cursor-pointer py-14" style="border:2px dashed var(--bd)" ondragover="event.preventDefault()" ondrop="event.preventDefault();loadVideo(event.dataTransfer.files[0])"><div class="text-3xl mb-2">⬆</div><div class="text-sm">Toca para elegir un video</div><div class="text-xs t2">MP4, MOV, WebM</div><input type="file" accept="video/*" class="hidden" onchange="loadVideo(this.files[0])"></label>`;
+ if(S.mode==='image')return`${S.imgs.length?`<div class="flex justify-between items-center mb-3"><span class="chip">${S.imgs.length} imagen(es)</span><button class="link mut" onclick="rmImgs()">Quitar todas</button></div><div class="thumbs">${S.imgs.map((m,i)=>`<div class="th"><img src="${m.url}" alt=""><button aria-label="Quitar" onclick="rmImg(${i})">${I('x')}</button></div>`).join('')}</div>`:''}
+ <label class="drop ${S.imgs.length?'compact':''}" ondragover="event.preventDefault()" ondrop="event.preventDefault();loadImgs(event.dataTransfer.files)">${S.imgs.length?`${I('plus')}<b style="font-size:15px">Añadir más imágenes</b>`:`<div class="dic">${I('image')}</div><b>Toca para elegir imágenes</b><span>JPG, PNG o WebP · varias = carrusel</span><span>Máx.: TikTok 35 · IG 10 · FB 10 · X 4</span>`}<input type="file" accept="image/*" multiple class="hidden" onchange="loadImgs(this.files)"></label>`;
+ if(!S.url)return`<label class="drop" ondragover="event.preventDefault()" ondrop="event.preventDefault();loadVideo(event.dataTransfer.files[0])"><div class="dic">${I('upload')}</div><b>Toca para elegir un video</b><span>MP4, MOV o WebM · vertical 9:16 recomendado</span><input type="file" accept="video/*" class="hidden" onchange="loadVideo(this.files[0])"></label>`;
  const m=S.meta;
- return`<div class="flex items-center gap-2 mb-2 text-xs"><label class="row gap-2"><input type="checkbox" ${S.safe?'checked':''} onchange="S.safe=this.checked?'tiktok':null;render()"> Zonas seguras (9:16)</label>
-   ${S.safe?`<div class="seg ml-auto" style="width:210px">${Object.entries(SZ).map(([k,z])=>`<button class="${S.safe===k?'on':''}" onclick="S.safe='${k}';render()">${z.n}</button>`).join('')}</div>`:''}</div>
-  <div class="relative mx-auto" ondragover="event.preventDefault()" ondrop="event.preventDefault();loadVideo(event.dataTransfer.files[0])" style="height:min(54vh,460px);max-width:100%;aspect-ratio:9/16;background:#050507;border-radius:12px;overflow:hidden">
+ return`<label class="row mb-3"><span class="ot flex items-center gap-2 text-sm font-semibold">${I('frame','sm')} Zonas seguras 9:16</span><input type="checkbox" class="sw" ${S.safe?'checked':''} onchange="S.safe=this.checked?'tiktok':null;render()"></label>
+  ${S.safe?`<div class="seg mb-3">${Object.entries(SZ).map(([k,z])=>`<button class="${S.safe===k?'on':''}" onclick="S.safe='${k}';render()">${z.n}</button>`).join('')}</div>`:''}
+  <div class="preview" ondragover="event.preventDefault()" ondrop="event.preventDefault();loadVideo(event.dataTransfer.files[0])" style="height:min(54vh,460px);max-width:100%;aspect-ratio:9/16">
    <video id="vid" src="${S.url}" controls playsinline class="w-full h-full object-contain" ontimeupdate="subTick()"></video>${S.safe?overlay():''}${S.subs&&plan()==='pro'?subEl():''}</div>
-  <div class="text-center text-xs t2 mt-2">${m?`${m.w}×${m.h} • ${fmtDur(m.d)} • `:''}${fmtSize(S.file.size)} • ${esc(S.file.name.slice(0,24))} · <label class="underline cursor-pointer">Cambiar video<input type="file" accept="video/*" class="hidden" onchange="loadVideo(this.files[0]);this.value=''"></label> · <button class="underline" onclick="rmVideo()">Quitar video</button></div>
-  <div class="mt-3 text-xs t2 mb-1">Portada del video</div>
-  <div class="flex items-center gap-2"><input type="range" class="flex-1" min="0" max="${m?m.d:0}" step="0.1" value="${S.seek}" oninput="S.seek=+this.value;$('#vid').currentTime=S.seek"><button class="btn" onclick="useFrame()">Usar fotograma</button></div>
-  <div class="flex items-center gap-3 mt-2">${S.cover?`<img src="${S.cover}" alt="Portada" class="h-14 rounded" style="border:1px solid var(--ok)">`:'<span class="text-xs t2">Sin portada elegida</span>'}<div class="ml-auto flex gap-2">${S.cover?`<button class="btn" onclick="S.cover=null;toast('Portada quitada');render()">Quitar</button>`:''}<label class="btn cursor-pointer">${S.cover?'Cambiar imagen':'Subir imagen'}<input type="file" accept="image/*" class="hidden" onchange="upCover(this.files[0]);this.value=''"></label></div></div>`}
+  <div class="meta-line">${m?`<span class="chip">${m.w}×${m.h}</span><span class="chip">${I('clock','sm')} ${fmtDur(m.d)}</span>`:''}<span class="chip">${fmtSize(S.file.size)}</span></div>
+  <div class="text-center text-xs t3 mt-2 truncate">${esc(S.file.name.slice(0,40))}</div>
+  <div class="grid grid-cols-2 gap-2 mt-3"><label class="btn cursor-pointer">${I('refresh','sm')} Cambiar<input type="file" accept="video/*" class="hidden" onchange="loadVideo(this.files[0]);this.value=''"></label><button class="btn danger" onclick="rmVideo()">${I('trash','sm')} Quitar</button></div>
+  <div class="divider"></div>
+  <div class="sec-label">Portada del video</div>
+  <div class="flex items-center gap-3"><input type="range" class="flex-1" min="0" max="${m?m.d:0}" step="0.1" value="${S.seek}" oninput="S.seek=+this.value;$('#vid').currentTime=S.seek"><button class="btn sm" onclick="useFrame()">Usar fotograma</button></div>
+  <div class="flex items-center gap-3 mt-3">${S.cover?`<img src="${S.cover}" alt="Portada" class="rounded-lg" style="height:64px;border:1.5px solid var(--ok)">`:'<span class="text-xs t3">Sin portada elegida</span>'}<div class="ml-auto flex gap-2">${S.cover?`<button class="btn sm" onclick="S.cover=null;toast('Portada quitada');render()">Quitar</button>`:''}<label class="btn sm cursor-pointer">${S.cover?'Cambiar':'Subir imagen'}<input type="file" accept="image/*" class="hidden" onchange="upCover(this.files[0]);this.value=''"></label></div></div>`}
 function overlay(){const z=SZ[S.safe];return`<div class="absolute inset-0 pointer-events-none text-[10px]"><div class="absolute top-2 inset-x-0 text-center" style="color:#fffb">${z.n} · Para ti</div>
  <div class="absolute flex flex-col gap-3 items-center" style="right:2%;bottom:${z.b}%">${['♥','💬','↗','⋯'].map(i=>`<span class="w-7 h-7 rounded-full flex items-center justify-center" style="background:#fff3">${i}</span>`).join('')}</div>
  <div class="absolute left-3 bottom-12 right-16 space-y-1"><div class="h-2 w-1/3 rounded" style="background:#fff6"></div><div class="h-2 w-2/3 rounded" style="background:#fff4"></div></div>
@@ -236,40 +202,41 @@ function upCover(f){if(!f)return;const r=new FileReader();r.onload=()=>{S.cover=
 function loadVideo(f){if(!f||!f.type.startsWith('video/'))return toast('Elige un archivo de video.','err');if(S.url)URL.revokeObjectURL(S.url);S.file=f;S.url=URL.createObjectURL(f);S.meta=null;S.seek=0;S.cover=null;render();
  const v=document.createElement('video');v.preload='metadata';v.src=S.url;v.onloadedmetadata=()=>{S.meta={d:v.duration,w:v.videoWidth,h:v.videoHeight};if(S.tab==='studio'&&!S.busy)render()}}
 function loadImgs(fl){for(const f of fl)if(f.type.startsWith('image/'))S.imgs.push({file:f,url:URL.createObjectURL(f)});render()}
-function tiles(){const L=social.list(S.ws);if(!L.length)return`<p class="text-xs t2">Este workspace no tiene cuentas. <button class="underline" onclick="S.tab='acc';render()">Conectar una</button></p>`;
- return`<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${L.map(a=>{const p=PL(a.pid),k=a.pid+'|'+a.h,on=S.sel.has(k),dis=S.mode==='image'&&!p.img;return`<button class="tile ${on?'on':''}" style="${dis?'opacity:.4':''}" onclick="pick('${k}')"><span class="ico">${p.l}</span><span class="min-w-0 flex-1 text-left"><b class="block truncate text-xs">${p.name}</b><span class="block truncate t2 text-[11px]">${esc(a.h)}${dis?' · solo video':''}</span></span><span>${on?'✓':''}</span></button>`}).join('')}</div>`}
+function tiles(){const L=social.list(S.ws);if(!L.length)return`<div class="empty" style="padding:24px 8px"><div class="eic">${I('link')}</div><b>Sin cuentas conectadas</b><span class="text-sm">Este workspace aún no tiene redes.</span><button class="btn mt-3" onclick="S.tab='acc';render()">Conectar una cuenta</button></div>`;
+ return`<div class="tgrid">${L.map(a=>{const p=PL(a.pid),k=a.pid+'|'+a.h,on=S.sel.has(k),dis=S.mode==='image'&&!p.img;return`<button class="tile ${on?'on':''}" style="${dis?'opacity:.4':''}" onclick="pick('${k}')"><span class="ico">${p.l}</span><span class="min-w-0 flex-1"><b class="block truncate text-sm">${p.name}</b><span class="block truncate t2 text-xs">${esc(a.h)}${dis?' · solo video':''}</span></span><span class="chk">${I('check')}</span></button>`}).join('')}</div>`}
 function pick(k){const p=PL(k.split('|')[0]);if(S.mode==='image'&&!p.img)return toast(p.name+' solo admite video.','err');
  if(S.sel.has(k))S.sel.delete(k);else{S.sel.add(k)}render()}
 function textCard(){const pro=plan()==='pro',ps=pids();
- return`<div class="flex gap-2 mb-3"><input id="aitopic" class="inp" placeholder="Tema o palabras clave para la IA"><button class="btn shrink-0" onclick="aiFill()">✨ Generar${pro?'':'<span class="pro">PRO</span>'}</button></div>
- <div class="flex flex-wrap items-center justify-between gap-2 mb-3"><span class="text-xs t2">${S.perNet?'Cada red con su propio texto':'El mismo texto en todas las redes'+(S.sel.size&&pids().includes('x')?' · X admite 280 caracteres':'')}</span>
- <div class="seg" style="width:100%"><button class="${!S.perNet?'on':''}" onclick="S.perNet=false;render()">Misma para todas</button><button class="${S.perNet?'on':''}" onclick="setPer()">Personalizar por red</button></div></div>
+ return`<div class="opt" style="margin-top:0"><div class="ot">${I('sparkles')}Asistente IA${pro?'':'<span class="pro">PRO</span>'}</div><div class="flex gap-2 mt-3"><input id="aitopic" class="inp" placeholder="Tema o palabras clave"><button class="btn shrink-0" style="min-height:48px" onclick="aiFill()">Generar</button></div></div>
+ <div class="mt-4 mb-3"><div class="seg"><button class="${!S.perNet?'on':''}" onclick="S.perNet=false;render()">Mismo texto</button><button class="${S.perNet?'on':''}" onclick="setPer()">Por red</button></div>
+ <div class="text-xs t3 mt-2">${S.perNet?'Cada red con su propio texto':'El mismo texto en todas las redes'+(S.sel.size&&pids().includes('x')?' · X admite 280 caracteres':'')}</div></div>
  ${S.perNet?(ps.map(tf).join('')||'<p class="text-xs t2">Selecciona redes para personalizar.</p>'):tf('all')}`}
-function tf(k){const t=k==='all'?S.text:(S.nets[k]||={...S.text}),p=k==='all'?null:PL(k),e=(n,ph,r)=>r?`<textarea rows="3" class="inp mb-2" placeholder="${ph}" oninput="setT('${k}','${n}',this.value)">${esc(t[n])}</textarea>`:`<input class="inp mb-2" placeholder="${ph}" value="${esc(t[n])}" oninput="setT('${k}','${n}',this.value)">`;
- return`${p?`<div class="text-xs font-medium mt-3 mb-1">${p.name}</div><div class="text-[11px] mb-1" style="color:#fbbf24">💡 ${p.tip} · límite ${p.cap} <span id="cc-${k}"></span></div>`:''}${e('title','Título')}${e('desc','Descripción',1)}${e('tags','#hashtags separados por espacios')}`}
+function tf(k){const t=k==='all'?S.text:(S.nets[k]||={...S.text}),p=k==='all'?null:PL(k),e=(n,lb,ph,r)=>`<label class="fld">${lb}</label>`+(r?`<textarea rows="3" class="inp" placeholder="${ph}" oninput="setT('${k}','${n}',this.value)">${esc(t[n])}</textarea>`:`<input class="inp" placeholder="${ph}" value="${esc(t[n])}" oninput="setT('${k}','${n}',this.value)">`);
+ return`${p?`<div class="flex items-center gap-2 mt-5"><span class="ico" style="width:30px;height:30px;border-radius:9px">${p.l}</span><b>${p.name}</b><span class="text-xs t3 ml-auto">límite ${p.cap} <span id="cc-${k}"></span></span></div><div class="tip">${I('info','sm')}<span>${p.tip}</span></div>`:''}${e('title','Título','Escribe un título')}${e('desc','Descripción','Cuenta de qué trata…',1)}${e('tags','Hashtags','#hashtags separados por espacios')}`}
 function setT(k,n,v){(k==='all'?S.text:S.nets[k])[n]=v;const e=$('#cc-'+k);if(e){const t=S.nets[k],c=(t.desc+' '+t.tags).length,cap=PL(k).cap;e.textContent='· '+c+'/'+cap;e.style.color=c>cap?'var(--er)':''}}
 function setPer(){S.perNet=true;pids().forEach(i=>{const t=S.nets[i]||={...S.text};for(const k in t)if(!t[k])t[k]=S.text[k]});render()}
 async function aiFill(){if(plan()==='free')return upgrade('El generador con IA es exclusivo del plan Pro.');const tp=$('#aitopic').value.trim();if(!tp)return toast('Escribe un tema o palabras clave.','err');
  if(S.perNet&&pids().length)for(const i of pids())S.nets[i]=await aiService.generate(tp,i);else{S.perNet=false;S.text=await aiService.generate(tp,pids()[0]||'instagram')}toast('Texto generado ✨','ok');render()}
-function whenCard(){return`<div class="text-sm font-medium mb-2">Publicación</div><div class="seg"><button class="${S.when==='now'?'on':''}" onclick="S.when='now';render()">Publicar ahora</button><button class="${S.when==='sched'?'on':''}" onclick="S.when='sched';render()">Programar fecha y hora</button></div>
- ${S.when==='sched'?`<button class="pkb mt-2 ${S.at?'ok':''}" onclick="pkOpen()"><span class="${S.at?'':'t2'}">${S.at?S.at.slice(8,10)+'/'+S.at.slice(5,7)+'/'+S.at.slice(0,4)+'  '+S.at.slice(11):'dd/mm/aaaa'}</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></button>${S.at?`<div class="text-[11px] mt-1" style="color:var(--ok)">✓ Guardado · se publicará el ${new Date(S.at).toLocaleString('es',{dateStyle:'long',timeStyle:'short'})} (${Intl.DateTimeFormat().resolvedOptions().timeZone})</div>`:'<div class="text-[11px] mt-1 t2">Aún no hay fecha guardada.</div>'}`:''}`}
+function whenCard(){return`<div class="sec-label">Publicación</div><div class="seg"><button class="${S.when==='now'?'on':''}" onclick="S.when='now';render()">${I('send','sm')} Ahora</button><button class="${S.when==='sched'?'on':''}" onclick="S.when='sched';render()">${I('calendar','sm')} Programar</button></div>
+ ${S.when==='sched'?`<button class="pkb mt-3 ${S.at?'ok':''}" onclick="pkOpen()"><span class="${S.at?'':'t3'}">${S.at?S.at.slice(8,10)+'/'+S.at.slice(5,7)+'/'+S.at.slice(0,4)+'  ·  '+S.at.slice(11):'dd/mm/aaaa'}</span>${I('calendar')}</button>${S.at?`<div class="text-xs mt-2" style="color:var(--ok)">✓ Se publicará el ${new Date(S.at).toLocaleString('es',{dateStyle:'long',timeStyle:'short'})} (${Intl.DateTimeFormat().resolvedOptions().timeZone})</div>`:'<div class="text-xs mt-2 t3">Aún no hay fecha guardada.</div>'}`:''}`}
 function procCard(){const pro=plan()==='pro',st=S.sub;
- return`<label class="row"><span class="text-sm font-medium">🚀 Optimización de Calidad (FFmpeg)${pro?'':'<span class="pro">PRO</span>'}</span><input type="checkbox" ${S.ff&&pro?'checked':''} onchange="gate('ff',this)"></label>
- <div class="text-[11px] t2 mt-1">H.264 High · AAC 192k · 1080p 60fps · bitrate nativo por plataforma</div>
- ${S.ff&&pro?pids().map(i=>`<details class="text-xs mt-2"><summary class="cursor-pointer">${PL(i).name}</summary><ul class="list-disc pl-5 t2 mt-1">${(S.mode==='image'?videoProcessorService.planImg():videoProcessorService.plan(PL(i),S.meta,S.subs)).map(l=>`<li>${l}</li>`).join('')}</ul></details>`).join(''):''}
- ${S.mode==='video'?`<label class="row mt-4"><span class="text-sm font-medium">💬 Subtítulos automáticos${pro?'':'<span class="pro">PRO</span>'}</span><input type="checkbox" ${S.subs&&pro?'checked':''} onchange="gate('subs',this)"></label>
- ${S.subs&&pro?`<div class="grid grid-cols-3 gap-2 mt-2 text-xs"><select class="inp" onchange="S.sub.size=+this.value;render()">${[[14,'Pequeño'],[18,'Medio'],[24,'Grande']].map(([v,l])=>`<option value="${v}" ${st.size===v?'selected':''}>${l}</option>`).join('')}</select>
-  <select class="inp" onchange="S.sub.color=this.value;render()"><option value="#fff" ${st.color==='#fff'?'selected':''}>Blanco</option><option value="#facc15" ${st.color!=='#fff'?'selected':''}>Amarillo</option></select>
-  <select class="inp" onchange="S.sub.pos=this.value;render()">${[['b','Abajo'],['c','Centro'],['t','Arriba']].map(([v,l])=>`<option value="${v}" ${st.pos===v?'selected':''}>${l}</option>`).join('')}</select></div>
- <code class="block text-[10px] t2 mt-2 wrap whitespace-nowrap">subtitles=subs.srt:force_style='FontSize=${st.size},PrimaryColour=${st.color==='#fff'?'&HFFFFFF':'&H15CCFA'},Alignment=${{b:2,c:5,t:8}[st.pos]}' <span>/* Whisper → SRT en backend */</span></code>`:''}`:''}`}
+ return`<div class="sec-label">Mejoras</div><div class="opt"><label class="row"><span class="ot">${I('bolt')}Calidad máxima (FFmpeg)${pro?'':'<span class="pro">PRO</span>'}</span><input type="checkbox" class="sw" ${S.ff&&pro?'checked':''} onchange="gate('ff',this)"></label>
+ <div class="od">H.264 High · AAC 192k · 1080p 60fps · bitrate nativo por plataforma</div>
+ ${S.ff&&pro?pids().map(i=>`<details class="text-xs mt-2"><summary>${PL(i).name}</summary><ul class="list-disc pl-5 t2 mb-2">${(S.mode==='image'?videoProcessorService.planImg():videoProcessorService.plan(PL(i),S.meta,S.subs)).map(l=>`<li>${l}</li>`).join('')}</ul></details>`).join(''):''}</div>
+ ${S.mode==='video'?`<div class="opt"><label class="row"><span class="ot">${I('captions')}Subtítulos automáticos${pro?'':'<span class="pro">PRO</span>'}</span><input type="checkbox" class="sw" ${S.subs&&pro?'checked':''} onchange="gate('subs',this)"></label>
+ <div class="od">Transcripción con IA grabada en el video.</div>
+ ${S.subs&&pro?`<div class="grid gap-2 mt-3"><select class="inp s" onchange="S.sub.size=+this.value;render()">${[[14,'Tamaño pequeño'],[18,'Tamaño medio'],[24,'Tamaño grande']].map(([v,l])=>`<option value="${v}" ${st.size===v?'selected':''}>${l}</option>`).join('')}</select>
+  <select class="inp s" onchange="S.sub.color=this.value;render()"><option value="#fff" ${st.color==='#fff'?'selected':''}>Color blanco</option><option value="#facc15" ${st.color!=='#fff'?'selected':''}>Color amarillo</option></select>
+  <select class="inp s" onchange="S.sub.pos=this.value;render()">${[['b','Posición abajo'],['c','Posición centro'],['t','Posición arriba']].map(([v,l])=>`<option value="${v}" ${st.pos===v?'selected':''}>${l}</option>`).join('')}</select></div>
+ <code class="block t3 mt-3" style="overflow-x:auto;white-space:nowrap">subtitles=subs.srt:force_style='FontSize=${st.size},PrimaryColour=${st.color==='#fff'?'&HFFFFFF':'&H15CCFA'},Alignment=${{b:2,c:5,t:8}[st.pos]}' <span>/* Whisper → SRT en backend */</span></code>`:''}</div>`:''}`}
 function gate(k,el){if(plan()==='free'){el.checked=false;return upgrade(k==='ff'?'La optimización con FFmpeg es exclusiva del plan Pro.':'Los subtítulos automáticos son exclusivos del plan Pro.')}S[k]=el.checked;render()}
 
 /* ================= COLA, REINTENTOS Y PROGRAMACIÓN ================= */
-function queueHTML(){return(S.jobs||[]).map((j,i)=>{const p=PL(j.pid);return`<div class="box p-3" style="background:var(--bx);border:1px solid var(--bd);border-radius:10px">
- <div class="flex items-center gap-2 text-sm"><span class="ico">${p.l}</span><div class="min-w-0"><b class="block truncate">${p.name}</b><span class="t2 text-[11px] truncate block">${esc(j.h)}</span></div><span id="st-${i}" class="text-[11px] ml-auto" style="color:${j.st==='ok'?'var(--ok)':j.st==='err'?'var(--er)':'var(--t2)'}">${j.st==='ok'?'✓ ':''}${j.label}</span></div>
- <div class="bar mt-2 ${j.st==='ok'?'ok':j.st==='err'?'er':''}"><i id="pg-${i}" style="width:${j.pct}%"></i></div>
- ${j.err?`<div class="text-[11px] mt-2" style="color:var(--er)">${esc(j.err)}</div><button class="btn mt-2 text-xs" onclick="retry(${i})">↻ Reintentar solo esta red</button>`:''}
- ${j.url?`<div class="text-[11px] t2 mt-2 truncate">${j.url}</div>`:''}</div>`}).join('')}
+function queueHTML(){return(S.jobs||[]).map((j,i)=>{const p=PL(j.pid);return`<div class="job">
+ <div class="flex items-center gap-3"><span class="ico">${p.l}</span><div class="min-w-0 flex-1"><b class="block truncate text-sm">${p.name}</b><span class="t2 text-xs truncate block">${esc(j.h)}</span></div><span id="st-${i}" class="text-xs font-semibold text-right" style="color:${j.st==='ok'?'var(--ok)':j.st==='err'?'var(--er)':'var(--t2)'}">${j.st==='ok'?'✓ ':''}${j.label}</span></div>
+ <div class="bar mt-3 ${j.st==='ok'?'ok':j.st==='err'?'er':''}"><i id="pg-${i}" style="width:${j.pct}%"></i></div>
+ ${j.err?`<div class="text-xs mt-3" style="color:var(--er)">${esc(j.err)}</div><button class="btn sm mt-2" onclick="retry(${i})">${I('refresh','sm')} Reintentar esta red</button>`:''}
+ ${j.url?`<div class="text-xs t3 mt-2 truncate">${j.url}</div>`:''}</div>`}).join('')}
 const paintQ=()=>{const q=$('#queue');if(q)q.innerHTML=queueHTML()};
 function upd(j,i,pct,label){j.pct=pct;j.label=label;const a=$('#st-'+i),b=$('#pg-'+i);if(a)a.textContent=label;if(b)b.style.width=pct+'%'}
 async function runJob(i,attempt){const j=S.jobs[i],p=PL(j.pid),pro=plan()==='pro';Object.assign(j,{st:'run',err:null,pct:0,label:'Iniciando…'});paintQ();
@@ -297,9 +264,9 @@ async function publish(){const pro=plan()==='pro';
 function finishSched(id){const l=social.sched(),e=l.find(x=>x.id===id);if(!e)return;social.saveSched(l.filter(x=>x.id!==id));const h=social.history();
  h.unshift({id:Date.now(),name:e.name,date:new Date().toLocaleString('es'),nets:e.targets.map(t=>({...t,url:`https://${t.pid}.example.com/v/${Math.random().toString(36).slice(2,9)}`,views:rnd(300,48000),ret:rnd(28,78)}))});social.saveHistory(h);return e}
 function viewSched(){const l=social.sched().sort((a,b)=>a.ts-b.ts);
- return`<h1 class="text-2xl font-bold mb-4">Publicaciones programadas</h1>${l.length?`<div class="space-y-3">${l.map(e=>{const run=RUNNING.has(e.id),bad=e.state==='failed';return`<div class="card flex flex-wrap items-center gap-3"><div class="min-w-0 flex-1"><b class="text-sm block truncate">${esc(e.name)}</b><div class="text-xs t2">📅 ${fmtDate(e.ts)} · ${e.targets.map(t=>PL(t.pid).name+' '+esc(t.h)).join(', ')}</div>
-  ${run?'<div class="text-xs mt-1" style="color:var(--bl)">Publicando…</div>':''}${bad?`<div class="text-xs mt-1" style="color:var(--er)">Falló tras 3 intentos:${e.targets.map(t=>`<br>• ${PL(t.pid).name} (${esc(t.h)}): ${esc((e.errs||{})[t.pid+'|'+t.h]||'error')}`).join('')}</div>`:''}</div>
-  <button class="btn" ${run?'disabled':''} onclick="runSched(${e.id})">${bad?'↻ Reintentar':'Adelantar'}</button><button class="btn" ${run?'disabled':''} onclick="social.saveSched(social.sched().filter(x=>x.id!==${e.id}));toast('Programación cancelada');render()">Cancelar</button></div>`}).join('')}</div><p class="text-xs t2 mt-3">Se publican solas a su hora exacta mientras esta pestaña esté abierta (simulado). Si una red falla se reintenta 3 veces y, si persiste, recibes un aviso con la red afectada.</p>`:'<p class="text-sm t2">No hay publicaciones programadas. Elige “Programar fecha y hora” en el Estudio.</p>'}`}
+ return`<h1 class="h-page mb-4">Programadas</h1>${l.length?`<div class="grid gap-3">${l.map(e=>{const run=RUNNING.has(e.id),bad=e.state==='failed',d=new Date(e.ts);return`<div class="card"><div class="flex gap-3"><div class="sched-date"><b>${d.getDate()}</b><small>${d.toLocaleDateString('es',{month:'short'}).replace('.','')}</small></div><div class="min-w-0 flex-1"><b class="block truncate">${esc(e.name)}</b><div class="text-xs t2 mt-1 flex items-center gap-1">${I('clock','sm')} ${d.toLocaleTimeString('es',{timeStyle:'short'})}</div><div class="flex flex-wrap gap-1 mt-2">${e.targets.map(t=>`<span class="chip">${PL(t.pid).name} · ${esc(t.h)}</span>`).join('')}</div></div></div>
+  ${run?'<div class="pill ac mt-3"><span class="dot"></span> Publicando…</div>':''}${bad?`<div class="text-xs mt-3 p-3" style="color:var(--er);background:var(--ers);border-radius:12px">Falló tras 3 intentos:${e.targets.map(t=>`<br>• ${PL(t.pid).name} (${esc(t.h)}): ${esc((e.errs||{})[t.pid+'|'+t.h]||'error')}`).join('')}</div>`:''}
+  <div class="grid grid-cols-2 gap-2 mt-4"><button class="btn sm" ${run?'disabled':''} onclick="runSched(${e.id})">${bad?`${I('refresh','sm')} Reintentar`:`${I('bolt','sm')} Adelantar`}</button><button class="btn sm danger" ${run?'disabled':''} onclick="social.saveSched(social.sched().filter(x=>x.id!==${e.id}));toast('Programación cancelada');render()">Cancelar</button></div></div>`}).join('')}</div><p class="text-xs t3 mt-4">Se publican solas a su hora exacta mientras esta pestaña esté abierta (simulado). Si una red falla se reintenta 3 veces y, si persiste, recibes un aviso con la red afectada.</p>`:`<div class="card"><div class="empty"><div class="eic">${I('calendar')}</div><b>Nada programado</b><span class="text-sm">Elige “Programar fecha y hora” al publicar desde el Estudio.</span><button class="btn mt-3" onclick="S.tab='studio';render()">Ir al Estudio</button></div></div>`}`}
 
 /* ---- Motor de programación: dispara en la hora exacta, reintenta y avisa ---- */
 const SCHED_MEDIA={},RUNNING=new Set();
@@ -316,7 +283,7 @@ async function runSched(id){if(RUNNING.has(id))return;const e=social.sched().fin
 setInterval(()=>{if(!session())return;const now=Date.now();social.sched().forEach(e=>{if(e.ts<=now&&e.state!=='failed'&&!RUNNING.has(e.id))runSched(e.id)})},1000);
 
 /* ---- Avisos persistentes (hasta que el usuario los cierre) ---- */
-function notifBar(){return store.get('py_notifs',[]).map(n=>`<div class="card mb-2 flex items-start gap-3" style="border-color:var(--er)"><span>⚠️</span><div class="flex-1 text-sm">${esc(n.msg)}<div class="text-[11px] t2">${n.t}</div></div><button class="btn text-xs" onclick="dismissN(${n.id})">✕</button></div>`).join('')}
+function notifBar(){return store.get('py_notifs',[]).map(n=>`<div class="notif">${I('alert')}<div class="flex-1 text-sm">${esc(n.msg)}<div class="text-xs t2 mt-1">${n.t}</div></div><button class="iconbtn" style="width:34px;height:34px;border-radius:10px" aria-label="Cerrar" onclick="dismissN(${n.id})">${I('x','sm')}</button></div>`).join('')}
 const paintN=()=>{const e=$('#notifs');if(e)e.innerHTML=notifBar()};
 function dismissN(id){store.set('py_notifs',store.get('py_notifs',[]).filter(n=>n.id!==id));paintN()}
 function notify(msg){store.set('py_notifs',[{id:Date.now()+rnd(0,999),msg,t:fmtDate(Date.now())},...store.get('py_notifs',[])].slice(0,20));toast('⚠ '+msg,'err');
@@ -334,10 +301,10 @@ function pkDraw(){modal(pkHTML());document.querySelectorAll('#pk .pk-col').forEa
 function pkHTML(){const{vy,vm}=PK,t=new Date(),off=(new Date(vy,vm,1).getDay()+6)%7,cells=[];
  for(let k=0;k<42;k++){const c=new Date(vy,vm,1-off+k),sel=c.getFullYear()===PK.y&&c.getMonth()===PK.m&&c.getDate()===PK.d;cells.push(`<button class="pk-d ${c.getMonth()!==vm?'dim':''} ${sel?'sel':''} ${c.toDateString()===t.toDateString()?'today':''}" onclick="pkDay(${c.getFullYear()},${c.getMonth()},${c.getDate()})">${c.getDate()}</button>`)}
  const col=(max,k)=>`<div class="pk-col">${Array.from({length:max},(_,x)=>`<button class="pk-i ${x===PK[k]?'sel':''}" onclick="PK.${k}=${x};pkDraw()">${p2(x)}</button>`).join('')}</div>`;
- return`<div id="pk"><div class="flex flex-wrap gap-3"><div style="flex:1;min-width:230px"><div class="flex items-center justify-between mb-2"><b class="text-sm pk-m">${new Date(vy,vm,1).toLocaleDateString('es',{month:'long',year:'numeric'})}</b><span class="flex gap-1"><button class="btn" onclick="pkMonth(-1)">↑</button><button class="btn" onclick="pkMonth(1)">↓</button></span></div>
+ return`<div id="pk"><div class="grab"></div><div class="flex flex-wrap gap-3"><div style="flex:1;min-width:230px"><div class="flex items-center justify-between mb-2"><b class="text-sm pk-m">${new Date(vy,vm,1).toLocaleDateString('es',{month:'long',year:'numeric'})}</b><span class="flex gap-2"><button class="iconbtn" style="width:38px;height:38px;border-radius:11px" aria-label="Mes anterior" onclick="pkMonth(-1)">${I('chevL','sm')}</button><button class="iconbtn" style="width:38px;height:38px;border-radius:11px" aria-label="Mes siguiente" onclick="pkMonth(1)">${I('chevR','sm')}</button></span></div>
  <div class="pk-g">${['L','M','X','J','V','S','D'].map(x=>`<span class="t2 text-xs">${x}</span>`).join('')}${cells.join('')}</div></div><div class="pk-cols flex gap-1">${col(24,'h')}${col(60,'i')}</div></div>
- <div class="text-xs t2 mt-3 text-center">Seleccionado: <b style="color:var(--tx)">${p2(PK.d)}/${p2(PK.m+1)}/${PK.y} ${p2(PK.h)}:${p2(PK.i)}</b></div>
- <div class="grid grid-cols-3 gap-2 mt-3"><button class="btn" onclick="pkClear()">Borrar</button><button class="btn" onclick="pkToday()">Hoy</button><button class="cta" style="padding:7px 12px;font-size:13px;box-shadow:none" onclick="pkSave()">Guardar</button></div></div>`}
+ <div class="text-sm t2 mt-4 text-center">Seleccionado: <b style="color:var(--tx)">${p2(PK.d)}/${p2(PK.m+1)}/${PK.y} ${p2(PK.h)}:${p2(PK.i)}</b></div>
+ <div class="grid grid-cols-3 gap-2 mt-3"><button class="btn" style="min-height:50px" onclick="pkClear()">Borrar</button><button class="btn" style="min-height:50px" onclick="pkToday()">Hoy</button><button class="cta" style="padding:12px;font-size:15px" onclick="pkSave()">Guardar</button></div></div>`}
 function pkMonth(n){const d=new Date(PK.vy,PK.vm+n,1);PK.vy=d.getFullYear();PK.vm=d.getMonth();pkDraw()}
 function pkDay(y,m,d){Object.assign(PK,{y,m,d,vy:y,vm:m});pkDraw()}
 function pkToday(){const n=new Date(Date.now()+3e5);Object.assign(PK,{y:n.getFullYear(),m:n.getMonth(),d:n.getDate(),h:n.getHours(),i:n.getMinutes(),vy:n.getFullYear(),vm:n.getMonth()});pkDraw()}
@@ -348,30 +315,33 @@ function pkSave(){const iso=`${PK.y}-${p2(PK.m+1)}-${p2(PK.d)}T${p2(PK.h)}:${p2(
 
 /* ================= CUENTAS ================= */
 function viewAcc(){const pro=plan()==='pro',a=social.acc()[S.ws]||{},n=social.list(S.ws).length;
- return`<h1 class="text-2xl font-bold mb-1">Cuentas conectadas</h1><p class="text-sm t2 mb-4">${pro?`Workspace: <b>${esc(social.wsList().find(w=>w.id===S.ws).name)}</b> · varias cuentas por red`:`Plan Free: ${n}/5 redes · 1 cuenta por red`}</p>
- <div class="grid sm:grid-cols-2 gap-3">${PLATFORMS.map(p=>`<div class="card"><div class="flex items-center gap-2"><span class="ico">${p.l}</span><b class="text-sm">${p.name}</b><span class="text-xs ml-auto" style="color:${(a[p.id]||[]).length?'var(--ok)':'var(--t2)'}">● ${(a[p.id]||[]).length?'Conectada':'Sin conectar'}</span></div>
-  <div class="text-xs t2 mt-2">1080×1920 · ${p.fps} fps · hasta ${p.mbps} Mbps</div>
-  ${(a[p.id]||[]).map(h=>`<div class="flex items-center justify-between text-sm mt-2"><span>${esc(h)}</span><button class="text-xs t2 underline" onclick="social.disconnect('${S.ws}','${p.id}','${esc(h)}');S.sel.delete('${p.id}|${esc(h)}');render()">Desconectar</button></div>`).join('')}
-  <button class="btn mt-3 text-xs" onclick="connectModal('${p.id}')">${(a[p.id]||[]).length?'＋ Otra cuenta':'Conectar'}</button></div>`).join('')}</div>`}
+ return`<h1 class="h-page mb-1">Cuentas conectadas</h1><p class="lead mb-5">${pro?`Workspace: <b style="color:var(--tx)">${esc(social.wsList().find(w=>w.id===S.ws).name)}</b> · varias cuentas por red`:`Plan Free: ${n}/5 redes · 1 cuenta por red`}</p>
+ <div class="grid sm:grid-cols-2 gap-3">${PLATFORMS.map(p=>{const c=(a[p.id]||[]).length;return`<div class="card"><div class="flex items-center gap-3"><span class="ico">${p.l}</span><div class="min-w-0 flex-1"><b class="block">${p.name}</b><span class="text-xs t2">${p.fps} fps · ${p.mbps} Mbps</span></div><span class="pill ${c?'ok':'mu'}"><span class="dot"></span>${c?'Conectada':'Sin conectar'}</span></div>
+  ${(a[p.id]||[]).map(h=>`<div class="acc-row"><span class="truncate">${esc(h)}</span><button class="link mut text-xs" onclick="social.disconnect('${S.ws}','${p.id}','${esc(h)}');S.sel.delete('${p.id}|${esc(h)}');render()">Desconectar</button></div>`).join('')}
+  <button class="btn sm mt-3 w-full" onclick="connectModal('${p.id}')">${I('plus','sm')} ${c?'Otra cuenta':'Conectar'}</button></div>`}).join('')}</div>`}
 function connectModal(pid){if(plan()==='free'&&((social.acc()[S.ws]||{})[pid]||[]).length>=1)return upgrade('Plan Free: 1 cuenta por red. Pro permite varias cuentas por red y workspaces.');
- modal(`<h2 class="text-lg font-bold mb-1">Conectar ${PL(pid).name}</h2><p class="text-xs t2 mb-3">Simulación de OAuth. En producción se abre la pantalla oficial de autorización.</p><input id="hdl" class="inp mb-3" value="@mi_cuenta"><button class="cta" onclick="doConnect('${pid}')">Autorizar</button>`)}
+ modal(`<div class="grab"></div><div class="flex items-center gap-3 mb-3"><span class="ico">${PL(pid).l}</span><h2 class="m-title">Conectar ${PL(pid).name}</h2></div><p class="text-xs t2 mb-4">Simulación de OAuth. En producción se abre la pantalla oficial de autorización.</p><label class="fld">Nombre de la cuenta</label><input id="hdl" class="inp mb-4" value="@mi_cuenta"><button class="cta" onclick="doConnect('${pid}')">Autorizar</button>`)}
 async function doConnect(pid){const h=$('#hdl').value.replace(/[^\w@.\- ]/g,'').trim();if(!h)return toast('Escribe el nombre de la cuenta.','err');await social.connect(S.ws,pid,h);closeModal();toast('Cuenta conectada ✓','ok');render()}
 
 /* ================= HISTORIAL Y MÉTRICAS ================= */
 function viewHist(){const h=social.history(),pro=plan()==='pro';
- if(!h.length)return'<h1 class="text-2xl font-bold mb-2">Historial y métricas</h1><p class="text-sm t2">Aún no hay publicaciones.</p>';
+ if(!h.length)return`<h1 class="h-page mb-4">Historial y métricas</h1><div class="card"><div class="empty"><div class="eic">${I('chart')}</div><b>Aún no hay publicaciones</b><span class="text-sm">Cuando publiques desde el Estudio, verás aquí tus resultados.</span><button class="btn mt-3" onclick="S.tab='studio';render()">Ir al Estudio</button></div></div>`;
  const ag={};h.flatMap(e=>e.nets.filter(n=>!n.removed)).forEach(n=>{const a=ag[n.pid]||={v:0,r:0,c:0};a.v+=n.views;a.r+=n.ret;a.c++});
- const ids=Object.keys(ag),mv=Math.max(1,...ids.map(i=>ag[i].v));
+ const ids=Object.keys(ag),mv=Math.max(1,...ids.map(i=>ag[i].v)),tv=ids.reduce((s,i)=>s+ag[i].v,0),tc=ids.reduce((s,i)=>s+ag[i].c,0),tr=ids.reduce((s,i)=>s+ag[i].r,0);
+ const kf=n=>n>=1e3?(n/1e3).toFixed(n>=1e4?0:1)+'K':n;
  const ch=[['Vistas por red',i=>ag[i].v.toLocaleString('es'),i=>ag[i].v/mv*100],['Retención media por red',i=>Math.round(ag[i].r/ag[i].c)+'%',i=>ag[i].r/ag[i].c]];
- return`<div class="flex flex-wrap items-center justify-between gap-2 mb-4"><h1 class="text-2xl font-bold">Historial y métricas</h1><div class="flex gap-2"><button class="btn" onclick="exportCsv()">⬇ Exportar CSV${pro?'':'<span class="pro">PRO</span>'}</button><button class="btn" onclick="confirmModal('Borrar todo el historial','Se borra el registro de publicaciones de esta app. No elimina lo ya publicado en las redes.','clearHist()')">🗑 Borrar historial</button></div></div>
- ${ids.length?`<div class="relative mb-4"><div class="grid sm:grid-cols-2 gap-3">${ch.map(([t,f,pc])=>`<div class="card"><b class="text-sm">${t}</b>${ids.map(i=>`<div class="mt-3"><div class="flex justify-between text-xs"><span>${PL(i).name}</span><span class="t2">${f(i)}</span></div><div class="bar"><i style="width:${pc(i)}%"></i></div></div>`).join('')}</div>`).join('')}</div>
- ${pro?'':`<div class="absolute inset-0 flex items-center justify-center rounded-xl" style="background:#0A0B0Dd9;backdrop-filter:blur(3px)"><button class="cta" style="width:auto;padding:8px 18px" onclick="upgrade('Las gráficas comparativas son del plan Pro.')">🔒 Desbloquear con Pro</button></div>`}</div>`:''}
- <div class="card wrap" style="padding:0"><table class="w-full text-sm"><thead class="text-xs t2 text-left"><tr><th class="p-3"></th><th>Red</th><th>Estado</th></tr></thead><tbody>
- ${h.map(e=>`<tr style="background:var(--bx)"><td colspan="3" class="p-3"><div class="flex flex-wrap items-center gap-2"><div class="min-w-0 flex-1"><div class="truncate text-sm font-medium">${esc(e.name)}</div><div class="text-xs t2">${e.date}${e.sched?` · 📅 programada ${fmtDate(e.sched.ts)} · ejecutada a las ${new Date(e.sched.at).toLocaleTimeString('es')}`:''}</div></div>${e.nets.some(n=>!n.removed)?`<button class="btn text-xs" onclick="delModal(${e.id})">🗑 Eliminar de todas las redes</button>`:''}<button class="btn text-xs" onclick="confirmModal('Quitar del historial','Se quita este registro de la app. Si sigue publicado en las redes, no se borra de ellas.','rmHist(${e.id})')">Quitar del historial</button></div></td></tr>
- ${e.nets.map(n=>`<tr style="border-top:1px solid var(--bd)"><td class="p-3"></td><td><span class="inline-flex items-center gap-2"><span class="ico" style="width:20px;height:20px">${PL(n.pid).l}</span>${PL(n.pid).name}</span><div class="text-xs t2">${esc(n.h)}</div></td><td style="color:${n.removed?'var(--t2)':'var(--ok)'}">● ${n.removed?'Eliminado de la red':'Publicado'}</td></tr>`).join('')}`).join('')}</tbody></table></div>
- <p class="text-xs t2 mt-2">Métricas simuladas. TODO: APIs de analítica de cada red.</p>`}
+ return`<div class="flex items-center justify-between gap-3 mb-4"><h1 class="h-page">Historial y métricas</h1></div>
+ <div class="stat"><div><b>${h.length}</b><span>Publicaciones</span></div><div><b>${kf(tv)}</b><span>Vistas</span></div><div><b>${tc?Math.round(tr/tc):0}%</b><span>Retención</span></div></div>
+ <div class="grid grid-cols-2 gap-2 mb-4"><button class="btn" onclick="exportCsv()">${I('download','sm')} Exportar CSV${pro?'':'<span class="pro">PRO</span>'}</button><button class="btn danger" onclick="confirmModal('Borrar todo el historial','Se borra el registro de publicaciones de esta app. No elimina lo ya publicado en las redes.','clearHist()')">${I('trash','sm')} Borrar todo</button></div>
+ ${ids.length?`<div class="relative mb-4"><div class="grid sm:grid-cols-2 gap-3">${ch.map(([t,f,pc])=>`<div class="card"><b>${t}</b>${ids.map(i=>`<div class="mt-4"><div class="flex justify-between items-center text-sm mb-2"><span class="inline-flex items-center gap-2"><span class="ico" style="width:24px;height:24px;border-radius:8px"><span style="display:contents">${PL(i).l}</span></span>${PL(i).name}</span><b>${f(i)}</b></div><div class="bar"><i style="width:${pc(i)}%"></i></div></div>`).join('')}</div>`).join('')}</div>
+ ${pro?'':`<div class="lock"><button class="cta" style="width:auto;padding:12px 22px" onclick="upgrade('Las gráficas comparativas son del plan Pro.')">${I('lock','sm')} Desbloquear con Pro</button></div>`}</div>`:''}
+ <div class="sec-label mt-6">Publicaciones</div><div class="grid gap-3">
+ ${h.map(e=>`<div class="card hist-item"><div class="hist-head"><div class="truncate font-semibold">${esc(e.name)}</div><div class="text-xs t2 mt-1">${e.date}${e.sched?` · programada ${fmtDate(e.sched.ts)}`:''}</div></div>
+ ${e.nets.map(n=>`<div class="hist-net"><span class="ico">${PL(n.pid).l}</span><div class="min-w-0 flex-1"><div class="text-sm font-medium">${PL(n.pid).name}</div><div class="text-xs t2 truncate">${esc(n.h)}${n.removed?'':` · ${n.views.toLocaleString('es')} vistas`}</div></div><span class="pill ${n.removed?'mu':'ok'}"><span class="dot"></span>${n.removed?'Eliminado':'Publicado'}</span></div>`).join('')}
+ <div class="flex gap-2 p-3" style="border-top:1px solid var(--bd)">${e.nets.some(n=>!n.removed)?`<button class="btn sm danger flex-1" onclick="delModal(${e.id})">${I('trash','sm')} Eliminar de redes</button>`:''}<button class="btn sm flex-1" onclick="confirmModal('Quitar del historial','Se quita este registro de la app. Si sigue publicado en las redes, no se borra de ellas.','rmHist(${e.id})')">Quitar registro</button></div></div>`).join('')}</div>
+ <p class="text-xs t3 mt-4">Métricas simuladas. TODO: APIs de analítica de cada red.</p>`}
 function resetStudio(){if(S.url)URL.revokeObjectURL(S.url);S.imgs.forEach(i=>URL.revokeObjectURL(i.url));Object.assign(S,{file:null,url:null,meta:null,seek:0,cover:null,at:'',step:0,imgs:[],text:{title:'',desc:'',tags:''},nets:{}})}
-function confirmModal(t,msg,act){modal(`<h2 class="text-lg font-bold mb-2">${t}</h2><p class="text-sm t2 mb-4">${msg}</p><div class="flex gap-2"><button class="btn flex-1" onclick="closeModal()">Cancelar</button><button class="cta flex-1" style="background:var(--er);color:#fff" onclick="${act}">Confirmar</button></div>`)}
+function confirmModal(t,msg,act){modal(`<div class="grab"></div><div class="empty" style="padding:6px 0 18px"><div class="eic" style="color:var(--er);background:var(--ers);border-color:rgba(248,113,113,.3)">${I('alert')}</div><b>${t}</b><span class="text-sm" style="max-width:34ch">${msg}</span></div><div class="grid grid-cols-2 gap-3"><button class="btn" style="min-height:52px" onclick="closeModal()">Cancelar</button><button class="cta dangerbg" style="padding:13px" onclick="${act}">Confirmar</button></div>`,1)}
 function delModal(id){confirmModal('Eliminar de todas las redes','Se borra este contenido en cada red donde se publicó. Úsalo si subiste el video equivocado.',`delRemote(${id})`)}
 async function delRemote(id){closeModal();const h=social.history(),e=h.find(x=>x.id===id);if(!e)return;toast('Eliminando de las redes…');
  for(const n of e.nets.filter(n=>!n.removed)){await social.removeRemote(n);n.removed=true}
@@ -380,7 +350,7 @@ function rmHist(id){social.saveHistory(social.history().filter(e=>e.id!==id));if
 function clearHist(){social.saveHistory([]);S.eid=null;closeModal();toast('Historial borrado');render()}
 function exportCsv(){if(plan()==='free')return upgrade('Exportar CSV es exclusivo del plan Pro.');
  const rows=['contenido,fecha,red,cuenta,vistas,retencion_pct',...social.history().flatMap(e=>e.nets.map(n=>[e.name,e.date,PL(n.pid).name,n.h,n.views,n.ret].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')))].join('\n');
- modal(`<h2 class="text-lg font-bold mb-2">CSV (simulado)</h2><p class="text-xs t2 mb-2">Copia el contenido. TODO: endpoint /api/export que devuelve el archivo descargable.</p><textarea readonly rows="8" class="inp text-xs">${esc(rows)}</textarea><button class="cta mt-3" onclick="closeModal()">Cerrar</button>`)}
+	 modal(`<div class="grab"></div><h2 class="m-title mb-2">Exportar CSV</h2><p class="text-xs t2 mb-3">Simulado. Copia el contenido. TODO: endpoint /api/export que devuelve el archivo descargable.</p><textarea readonly rows="8" class="inp text-xs">${esc(rows)}</textarea><button class="cta mt-4" onclick="closeModal()">Cerrar</button>`)}
 
 render();
 </script>
