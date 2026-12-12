@@ -13,7 +13,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<link rel="stylesheet" href="tailwind.css">
 <style>
 :root{color-scheme:dark;--bg:#0A0B0D;--pn:#111215;--bx:#18191D;--bd:#272930;--tx:#F4F4F6;--t2:#9CA0AB;--bl:#3B82F6;--ok:#10B981;--er:#EF4444;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html,body{background:var(--bg);color:var(--tx);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif}
@@ -38,11 +38,25 @@ header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);bor
 .row{display:flex;justify-content:space-between;align-items:center;cursor:pointer}
 .ico svg{width:18px;height:18px}.wrap{overflow-x:auto}input[type=range]{accent-color:#F5F5F7}select.inp{padding:6px 8px}
 .pk-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}.pk-g>span{padding:4px 0}
-.pk-d{padding:7px 0;font-size:13px;border-radius:6px;border:1px solid transparent}.pk-d:hover,.pk-i:hover{background:#272930}.pk-d.dim{color:#5b5f6a}.pk-d.today{border-color:#6b6f7a}
+.pk-d{padding:7px 0;font-size:13px;border-radius:6px;border:1px solid transparent}@media(hover:hover){.pk-d:hover,.pk-i:hover{background:#272930}}.pk-d.dim{color:#5b5f6a}.pk-d.today{border-color:#6b6f7a}
 .pk-col{height:230px;overflow-y:auto;position:relative;width:50px;scrollbar-width:thin}.pk-i{display:block;width:100%;padding:8px 0;font-size:13px;border-radius:6px}
 .pkb{display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 14px;font-size:15px;background:var(--bx);border:1px solid var(--bd);border-radius:10px;color:var(--tx);cursor:pointer;transition:.15s}.pkb:hover{border-color:#52555f}.pkb.ok{border-color:var(--ok)}
 .pkt{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#202228;border:1px solid var(--bd);border-radius:12px;cursor:pointer;transition:.15s}.pkt:hover{border-color:#52555f}.pkt.ok{border-color:var(--ok)}.pkt-i{width:32px;height:32px;border-radius:8px;background:#272930;display:flex;align-items:center;justify-content:center;flex:none}
 .pk-d.sel,.pk-i.sel{background:#7cc4ff;color:#0A0B0D;font-weight:600}
+*{-webkit-tap-highlight-color:transparent}body{overscroll-behavior-y:contain}
+.bnav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--pn);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px);z-index:25}
+.bnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 0 8px;font-size:11px;color:var(--t2);position:relative}.bnav button.on{color:var(--tx)}.bnav button.on::before{content:"";position:absolute;top:0;width:28px;height:2px;background:var(--tx);border-radius:2px}.bnav .bi{font-size:19px;line-height:1.2}
+.cnt{position:absolute;top:3px;left:calc(50% + 8px);background:var(--bl);color:#fff;border-radius:9px;font-size:10px;padding:0 5px;line-height:15px}
+.pk-m:first-letter{text-transform:uppercase}
+@media(min-width:768px){.bnav{display:none}}
+@media(max-width:767px){
+ .inp{font-size:16px}.btn{min-height:40px}.seg button{padding:9px 8px}
+ main{padding-bottom:96px!important}.card{padding:14px}
+ .cta{padding:14px}.cta-fix{position:sticky;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:15}
+ #toasts{left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom,0px))}.toast{max-width:none}
+ .pk-cols{width:100%}.pk-cols .pk-col{width:50%;height:132px}.pk-d{padding:9px 0}.pk-d:active{background:#272930}
+ h1.text-2xl{font-size:1.3rem}.ov{align-items:flex-end;padding:0}.ov>.card{max-width:100%!important;border-radius:18px 18px 0 0;max-height:92%}
+}
 </style>
 </head>
 <body>
@@ -122,15 +136,17 @@ function render(){
  const s=session();if(!s){renderAuth();$('#app').innerHTML='';return}
  const pro=s.plan==='pro',ws=social.wsList();if(!ws.find(w=>w.id===S.ws))S.ws=ws[0].id;
  const nS=social.sched().length;
- $('#app').innerHTML=`<header><div class="max-w-6xl mx-auto px-4 flex flex-wrap items-center gap-x-4 gap-y-1">
-  <div class="flex items-center gap-2 py-2">${BRAND}<span class="pro" style="font-size:11px">Plan ${pro?'Pro':'Free'}</span></div>
-  <nav class="flex">${[['studio','Estudio'],['sched','Programadas'+(nS?` (${nS})`:'')],['acc','Cuentas'],['hist','Historial y Métricas']].map(([k,l])=>`<button class="tab ${S.tab===k?'on':''}" onclick="S.tab='${k}';render()">${l}</button>`).join('')}</nav>
+ $('#app').innerHTML=`<header><div class="max-w-6xl mx-auto px-4 flex items-center gap-x-4">
+  <div class="flex items-center gap-2 py-2 min-w-0">${BRAND}<span class="pro" style="font-size:11px">Plan ${pro?'Pro':'Free'}</span></div>
+  <nav class="hidden md:flex">${[['studio','Estudio'],['sched','Programadas'+(nS?` (${nS})`:'')],['acc','Cuentas'],['hist','Historial y Métricas']].map(([k,l])=>`<button class="tab ${S.tab===k?'on':''}" onclick="S.tab='${k}';render()">${l}</button>`).join('')}</nav>
   <div class="ml-auto flex items-center gap-2 py-2 text-sm">
-   ${pro?`<select class="inp" style="width:auto" onchange="S.ws=this.value;S.sel=new Set();render()">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button class="btn" onclick="wsModal()" title="Nuevo workspace">＋</button>`:`<span class="btn" title="Workspaces múltiples en Pro">Personal</span>`}
+   <span class="hidden md:flex items-center gap-2">${pro?`<select class="inp" style="width:auto" onchange="S.ws=this.value;S.sel=new Set();render()">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button class="btn" onclick="wsModal()" title="Nuevo workspace">＋</button>`:`<span class="btn" title="Workspaces múltiples en Pro">Personal</span>`}
    <div class="seg" style="width:120px"><button class="${!pro?'on':''}" onclick="setPlan('free')">Free</button><button class="${pro?'on':''}" onclick="setPlan('pro')">Pro</button></div>
    ${pro?'':'<button class="btn" onclick="upgrade()">Actualizar a Pro</button>'}
-   <button class="btn" onclick="authService.signOut();render()">Salir</button></div></div></header>
-  <main class="max-w-6xl mx-auto px-4 py-5"><div id="notifs">${notifBar()}</div>${{studio:viewStudio,sched:viewSched,acc:viewAcc,hist:viewHist}[S.tab]()}</main>`;
+   <button class="btn" onclick="authService.signOut();render()">Salir</button></span>
+   <button class="btn md:hidden" style="font-size:18px;padding:4px 14px" aria-label="Menú" onclick="menuModal()">☰</button></div></div></header>
+  <main class="max-w-6xl mx-auto px-4 py-5"><div id="notifs">${notifBar()}</div>${{studio:viewStudio,sched:viewSched,acc:viewAcc,hist:viewHist}[S.tab]()}</main>
+  <nav class="bnav">${[['studio','Estudio','🎬'],['sched','Programadas','📅'],['acc','Cuentas','👤'],['hist','Historial','📊']].map(([k,l,i])=>`<button class="${S.tab===k?'on':''}" onclick="S.tab='${k}';window.scrollTo(0,0);render()"><span class="bi">${i}</span>${l}${k==='sched'&&nS?`<span class="cnt">${nS}</span>`:''}</button>`).join('')}</nav>`;
  const v=$('#vid');if(v&&S.seek)v.addEventListener('loadedmetadata',()=>{v.currentTime=S.seek},{once:true});
 }
 let authMode='login';
@@ -148,6 +164,11 @@ function upgrade(why){modal(`<h2 class="text-lg font-bold">Actualizar a Pro · $
  <p class="text-xs t2 mb-4">Simulación. En producción llama a tu backend para crear el checkout de Lemon Squeezy o Stripe; el Webhook activa el plan.</p>
  <button id="pay" class="cta mb-2" onclick="pay()">Pagar $12/mes</button><button class="btn w-full" onclick="closeModal()">Cancelar</button>`)}
 async function pay(){$('#pay').textContent='Procesando pago…';await billingService.checkout();closeModal();toast('Ahora eres Pro 🎉','ok');render()}
+function menuModal(){const pro=plan()==='pro',ws=social.wsList();
+ modal(`<div class="flex items-center justify-between mb-3"><h2 class="text-lg font-bold">Menú</h2><button class="btn" onclick="closeModal()">✕</button></div>
+ <div class="text-xs t2 mb-1">Plan (demo)</div><div class="seg mb-4"><button class="${!pro?'on':''}" onclick="closeModal();setPlan('free')">Free</button><button class="${pro?'on':''}" onclick="closeModal();setPlan('pro')">Pro</button></div>
+ ${pro?`<div class="text-xs t2 mb-1">Workspace</div><div class="flex gap-2 mb-4"><select class="inp" onchange="S.ws=this.value;S.sel=new Set();closeModal();render()">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button class="btn" onclick="wsModal()">＋</button></div>`:'<button class="cta mb-3" style="box-shadow:none" onclick="upgrade()">Actualizar a Pro</button>'}
+ <button class="btn w-full" onclick="closeModal();authService.signOut();render()">Salir</button>`)}
 function wsModal(){modal(`<h2 class="text-lg font-bold mb-3">Nuevo workspace</h2><input id="wsn" class="inp mb-3" placeholder="Nombre de la marca o perfil"><button class="cta" onclick="addWs()">Crear</button>`)}
 function addWs(){const n=$('#wsn').value.trim();if(!n)return toast('Escribe un nombre.','err');S.ws=social.addWs(n).id;S.sel=new Set();closeModal();render()}
 
@@ -155,21 +176,21 @@ function addWs(){const n=$('#wsn').value.trim();if(!n)return toast('Escribe un n
 const pids=()=>[...new Set([...S.sel].map(k=>k.split('|')[0]))],targets=()=>[...S.sel].map(k=>{const[i,h]=k.split('|');return{pid:i,h}}),
  media=()=>S.mode==='video'?S.file:S.imgs.map(i=>i.file),textFor=pid=>S.perNet?S.nets[pid]:S.text;
 function viewStudio(){const pro=plan()==='pro',left=3-used();
- return `<div class="flex items-end justify-between mb-4"><div><h1 class="text-2xl font-bold">Estudio de publicación</h1><p class="text-sm t2">Sube un video o imágenes y publícalos en todas tus redes.</p></div><div class="flex items-center gap-3">${pro?'':`<span class="text-xs t2">Pruebas restantes: <b>${Math.max(left,0)}/3</b></span>`}<button class="btn" onclick="resetStudio();render()">＋ Nueva publicación</button></div></div>
+ return `<div class="flex flex-wrap items-end justify-between gap-2 mb-4"><div><h1 class="text-2xl font-bold">Estudio de publicación</h1><p class="text-sm t2">Sube un video o imágenes y publícalos en todas tus redes.</p></div><div class="flex items-center gap-3">${pro?'':`<span class="text-xs t2">Pruebas restantes: <b>${Math.max(left,0)}/3</b></span>`}<button class="btn" onclick="resetStudio();render()">＋ Nueva publicación</button></div></div>
  <div class="grid lg:grid-cols-2 gap-4">
   <div class="card">${modeSwitch()}${mediaPanel()}<div class="mt-4 text-sm font-medium mb-2">Redes destino</div>${tiles()}${pro?'':'<p class="text-xs t2 mt-2">Free: 3 publicaciones de prueba en todas tus redes. Pro: publicaciones ilimitadas.</p>'}</div>
   <div class="space-y-4"><div class="card">${textCard()}</div><div class="card">${whenCard()}</div><div class="card">${procCard()}</div>
-   <button class="cta" ${S.busy?'disabled':''} onclick="publish()">${S.busy?'Publicando…':S.when==='sched'?'📅 Programar publicación':'🚀 Publicar en todas las redes con 1 clic'}</button></div></div>
+   <button class="cta cta-fix" ${S.busy?'disabled':''} onclick="publish()">${S.busy?'Publicando…':S.when==='sched'?'📅 Programar publicación':'🚀 Publicar en todas las redes con 1 clic'}</button></div></div>
  <div class="card mt-4" ${S.jobs?'':'style="display:none"'}><div class="flex items-center justify-between gap-2 flex-wrap"><b class="text-sm">Cola de procesamiento y subida en vivo</b>${S.busy?'':`<span class="flex gap-2">${S.jobs&&S.eid&&S.jobs.some(j=>j.st==='ok')?`<button class="btn text-xs" onclick="delModal(S.eid)">🗑 Eliminar de todas las redes</button>`:''}<button class="btn text-xs" onclick="S.jobs=null;render()">Limpiar</button></span>`}</div><div id="queue" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">${queueHTML()}</div></div>`}
 function modeSwitch(){return`<div class="seg mb-3">${[['video','🎬 Video'],['image','🖼 Imágenes']].map(([k,l])=>`<button class="${S.mode===k?'on':''}" onclick="S.mode='${k}';if(S.mode==='image')[...S.sel].filter(x=>x.startsWith('youtube')).forEach(x=>S.sel.delete(x));render()">${l}</button>`).join('')}</div>`}
 function mediaPanel(){
- if(S.mode==='image')return`${S.imgs.length?`<div class="flex justify-between text-xs t2 mb-2"><span>${S.imgs.length} imagen(es)</span><button class="underline" onclick="rmImgs()">Quitar todas</button></div><div class="grid grid-cols-4 gap-2 mb-3">${S.imgs.map((m,i)=>`<div class="relative"><img src="${m.url}" alt="" class="w-full aspect-square object-cover rounded-lg"><button class="absolute top-1 right-1 rounded px-1.5 text-xs" style="background:#000a" onclick="rmImg(${i})">✕</button></div>`).join('')}</div>`:''}
+ if(S.mode==='image')return`${S.imgs.length?`<div class="flex justify-between text-xs t2 mb-2"><span>${S.imgs.length} imagen(es)</span><button class="underline" onclick="rmImgs()">Quitar todas</button></div><div class="grid grid-cols-4 gap-2 mb-3">${S.imgs.map((m,i)=>`<div class="relative"><img src="${m.url}" alt="" class="w-full aspect-square object-cover rounded-lg"><button class="absolute top-1 right-1 rounded" style="background:#000a;padding:4px 9px;font-size:13px" onclick="rmImg(${i})">✕</button></div>`).join('')}</div>`:''}
  <label class="flex flex-col items-center justify-center text-center rounded-lg cursor-pointer ${S.imgs.length?'py-4':'py-14'}" style="border:2px dashed var(--bd)" ondragover="event.preventDefault()" ondrop="event.preventDefault();loadImgs(event.dataTransfer.files)"><div class="text-sm">${S.imgs.length?'Añadir más imágenes':'Arrastra tus imágenes o haz clic'}</div><div class="text-xs t2">JPG, PNG, WebP · varias = carrusel · máx.: TikTok 35, IG 10, FB 10, X 4</div><input type="file" accept="image/*" multiple class="hidden" onchange="loadImgs(this.files)"></label>`;
  if(!S.url)return`<label class="flex flex-col items-center justify-center text-center rounded-lg cursor-pointer py-16" style="border:2px dashed var(--bd)" ondragover="event.preventDefault()" ondrop="event.preventDefault();loadVideo(event.dataTransfer.files[0])"><div class="text-3xl mb-2">⬆</div><div class="text-sm">Arrastra tu video aquí o haz clic</div><div class="text-xs t2">MP4, MOV, WebM</div><input type="file" accept="video/*" class="hidden" onchange="loadVideo(this.files[0])"></label>`;
  const m=S.meta;
  return`<div class="flex items-center gap-2 mb-2 text-xs"><label class="row gap-2"><input type="checkbox" ${S.safe?'checked':''} onchange="S.safe=this.checked?'tiktok':null;render()"> Zonas seguras (9:16)</label>
    ${S.safe?`<div class="seg ml-auto" style="width:210px">${Object.entries(SZ).map(([k,z])=>`<button class="${S.safe===k?'on':''}" onclick="S.safe='${k}';render()">${z.n}</button>`).join('')}</div>`:''}</div>
-  <div class="relative mx-auto" ondragover="event.preventDefault()" ondrop="event.preventDefault();loadVideo(event.dataTransfer.files[0])" style="height:400px;max-width:100%;aspect-ratio:9/16;background:#050507;border-radius:12px;overflow:hidden">
+  <div class="relative mx-auto" ondragover="event.preventDefault()" ondrop="event.preventDefault();loadVideo(event.dataTransfer.files[0])" style="height:min(400px,60vh);max-width:100%;aspect-ratio:9/16;background:#050507;border-radius:12px;overflow:hidden">
    <video id="vid" src="${S.url}" controls playsinline class="w-full h-full object-contain" ontimeupdate="subTick()"></video>${S.safe?overlay():''}${S.subs&&plan()==='pro'?subEl():''}</div>
   <div class="text-center text-xs t2 mt-2">${m?`${m.w}×${m.h} • ${fmtDur(m.d)} • `:''}${fmtSize(S.file.size)} • ${esc(S.file.name.slice(0,24))} · <label class="underline cursor-pointer">Cambiar video<input type="file" accept="video/*" class="hidden" onchange="loadVideo(this.files[0]);this.value=''"></label> · <button class="underline" onclick="rmVideo()">Quitar video</button></div>
   <div class="mt-3 text-xs t2 mb-1">Portada del video</div>
@@ -193,8 +214,8 @@ function pick(k){const p=PL(k.split('|')[0]);if(S.mode==='image'&&!p.img)return 
  if(S.sel.has(k))S.sel.delete(k);else{S.sel.add(k)}render()}
 function textCard(){const pro=plan()==='pro',ps=pids();
  return`<div class="flex gap-2 mb-3"><input id="aitopic" class="inp" placeholder="Tema o palabras clave para la IA"><button class="btn shrink-0" onclick="aiFill()">✨ Generar${pro?'':'<span class="pro">PRO</span>'}</button></div>
- <div class="flex items-center justify-between gap-2 mb-3"><span class="text-xs t2">${S.perNet?'Cada red con su propio texto':'El mismo texto en todas las redes'+(S.sel.size&&pids().includes('x')?' · X admite 280 caracteres':'')}</span>
- <div class="seg" style="width:250px"><button class="${!S.perNet?'on':''}" onclick="S.perNet=false;render()">Misma para todas</button><button class="${S.perNet?'on':''}" onclick="setPer()">Personalizar por red</button></div></div>
+ <div class="flex flex-wrap items-center justify-between gap-2 mb-3"><span class="text-xs t2">${S.perNet?'Cada red con su propio texto':'El mismo texto en todas las redes'+(S.sel.size&&pids().includes('x')?' · X admite 280 caracteres':'')}</span>
+ <div class="seg" style="width:250px;max-width:100%"><button class="${!S.perNet?'on':''}" onclick="S.perNet=false;render()">Misma para todas</button><button class="${S.perNet?'on':''}" onclick="setPer()">Personalizar por red</button></div></div>
  ${S.perNet?(ps.map(tf).join('')||'<p class="text-xs t2">Selecciona redes para personalizar.</p>'):tf('all')}`}
 function tf(k){const t=k==='all'?S.text:(S.nets[k]||={...S.text}),p=k==='all'?null:PL(k),e=(n,ph,r)=>r?`<textarea rows="3" class="inp mb-2" placeholder="${ph}" oninput="setT('${k}','${n}',this.value)">${esc(t[n])}</textarea>`:`<input class="inp mb-2" placeholder="${ph}" value="${esc(t[n])}" oninput="setT('${k}','${n}',this.value)">`;
  return`${p?`<div class="text-xs font-medium mt-3 mb-1">${p.name}</div><div class="text-[11px] mb-1" style="color:#fbbf24">💡 ${p.tip} · límite ${p.cap} <span id="cc-${k}"></span></div>`:''}${e('title','Título')}${e('desc','Descripción',1)}${e('tags','#hashtags separados por espacios')}`}
@@ -285,8 +306,8 @@ function pkDraw(){modal(pkHTML());document.querySelectorAll('#pk .pk-col').forEa
 function pkHTML(){const{vy,vm}=PK,t=new Date(),off=(new Date(vy,vm,1).getDay()+6)%7,cells=[];
  for(let k=0;k<42;k++){const c=new Date(vy,vm,1-off+k),sel=c.getFullYear()===PK.y&&c.getMonth()===PK.m&&c.getDate()===PK.d;cells.push(`<button class="pk-d ${c.getMonth()!==vm?'dim':''} ${sel?'sel':''} ${c.toDateString()===t.toDateString()?'today':''}" onclick="pkDay(${c.getFullYear()},${c.getMonth()},${c.getDate()})">${c.getDate()}</button>`)}
  const col=(max,k)=>`<div class="pk-col">${Array.from({length:max},(_,x)=>`<button class="pk-i ${x===PK[k]?'sel':''}" onclick="PK.${k}=${x};pkDraw()">${p2(x)}</button>`).join('')}</div>`;
- return`<div id="pk"><div class="flex flex-wrap gap-3"><div style="flex:1;min-width:230px"><div class="flex items-center justify-between mb-2"><b class="text-sm capitalize">${new Date(vy,vm,1).toLocaleDateString('es',{month:'long',year:'numeric'})}</b><span class="flex gap-1"><button class="btn" onclick="pkMonth(-1)">↑</button><button class="btn" onclick="pkMonth(1)">↓</button></span></div>
- <div class="pk-g">${['L','M','X','J','V','S','D'].map(x=>`<span class="t2 text-xs">${x}</span>`).join('')}${cells.join('')}</div></div><div class="flex gap-1">${col(24,'h')}${col(60,'i')}</div></div>
+ return`<div id="pk"><div class="flex flex-wrap gap-3"><div style="flex:1;min-width:230px"><div class="flex items-center justify-between mb-2"><b class="text-sm pk-m">${new Date(vy,vm,1).toLocaleDateString('es',{month:'long',year:'numeric'})}</b><span class="flex gap-1"><button class="btn" onclick="pkMonth(-1)">↑</button><button class="btn" onclick="pkMonth(1)">↓</button></span></div>
+ <div class="pk-g">${['L','M','X','J','V','S','D'].map(x=>`<span class="t2 text-xs">${x}</span>`).join('')}${cells.join('')}</div></div><div class="pk-cols flex gap-1">${col(24,'h')}${col(60,'i')}</div></div>
  <div class="text-xs t2 mt-3 text-center">Seleccionado: <b style="color:var(--tx)">${p2(PK.d)}/${p2(PK.m+1)}/${PK.y} ${p2(PK.h)}:${p2(PK.i)}</b></div>
  <div class="grid grid-cols-3 gap-2 mt-3"><button class="btn" onclick="pkClear()">Borrar</button><button class="btn" onclick="pkToday()">Hoy</button><button class="cta" style="padding:7px 12px;font-size:13px;box-shadow:none" onclick="pkSave()">Guardar</button></div></div>`}
 function pkMonth(n){const d=new Date(PK.vy,PK.vm+n,1);PK.vy=d.getFullYear();PK.vm=d.getMonth();pkDraw()}

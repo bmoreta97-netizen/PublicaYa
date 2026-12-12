@@ -23,7 +23,8 @@ Instalable como app (PWA). **Versión de vista previa**: las redes y la programa
 Es un APK de pruebas (debug). Para Google Play hace falta firmarlo (release) y una cuenta de desarrollador.
 
 ## Actualizar
-Edita `public/index.html`, cambia `CACHE='publicaya-v1'` a `v2` en `public/sw.js` y haz `git push`.
+Si agregas clases de Tailwind nuevas en `index.html`, ejecuta `npm install` y `npm run build:css` para regenerar `public/tailwind.css` (la app ya no usa el CDN, así funciona sin internet).
+Edita `public/index.html`, sube el número de `CACHE` (por ejemplo `publicaya-v3`) en `public/sw.js` y haz `git push`.
 
 ## Seguridad (importante)
 - **Nunca** subas a GitHub la `service_role key` de Supabase, tokens OAuth ni claves de las redes. Van como *secrets* en Supabase/GitHub.

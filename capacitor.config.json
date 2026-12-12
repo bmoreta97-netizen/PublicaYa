@@ -2,5 +2,8 @@
   "appId": "app.publicaya.movil",
   "appName": "PublicaYa",
   "webDir": "public",
-  "android": { "allowMixedContent": false }
+  "android": {
+    "allowMixedContent": false,
+    "adjustMarginsForEdgeToEdge": "force"
+  }
 }
