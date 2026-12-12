@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div id="app"></div><div id="modal"></div><div id="toasts"></div>
+<div id="splash"><img src="icons/logo-full.png" alt="PublicaYa"></div><div id="app"></div><div id="modal"></div><div id="toasts"></div>
 <script>
 /* ================= UTILIDADES ================= */
 const $=s=>document.querySelector(s), sleep=ms=>new Promise(r=>setTimeout(r,ms)), rnd=(a,b)=>Math.floor(a+Math.random()*(b-a));
@@ -154,7 +154,7 @@ function menuModal(){const pro=plan()==='pro',ws=social.wsList(),em=(session().e
  <div class="sec-label">Plan (demo)</div><div class="seg mb-5"><button class="${!pro?'on':''}" onclick="closeModal();setPlan('free')">Free</button><button class="${pro?'on':''}" onclick="closeModal();setPlan('pro')">${I('crown','sm')} Pro</button></div>
  ${pro?`<div class="sec-label">Workspace</div><div class="flex gap-2 mb-5"><select class="inp" onchange="S.ws=this.value;S.sel=new Set();closeModal();render()">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button class="btn" style="min-height:48px" aria-label="Nuevo workspace" onclick="wsModal()">${I('plus')}</button></div>`:`<button class="cta mb-4" onclick="upgrade()">${I('crown')} Actualizar a Pro</button>`}
  <button class="btn w-full" style="min-height:50px" onclick="closeModal();authService.signOut();render()">${I('logout','sm')} Cerrar sesión</button>`)}
-function wsModal(){modal(`<div class="grab"></div><h2 class="m-title mb-4">Nuevo workspace</h2><label class="fld">Nombre</label><input id="wsn" class="inp mb-4" placeholder="Nombre de la marca o perfil"><button class="cta" onclick="addWs()">Crear workspace</button>`)}
+function wsModal(){modal(`<div class="grab"></div><h2 class="m-title mb-4">Nuevo workspace</h2><label class="fld">Nombre</label><input id="wsn" class="inp mb-4" placeholder="Nombre de la marca o perfil" enterkeyhint="done" onkeydown="if(event.key==='Enter')addWs()"><button class="cta" onclick="addWs()">Crear workspace</button>`)}
 function addWs(){const n=$('#wsn').value.trim();if(!n)return toast('Escribe un nombre.','err');S.ws=social.addWs(n).id;S.sel=new Set();closeModal();render()}
 
 /* ================= ESTUDIO ================= */
@@ -168,7 +168,7 @@ function viewStudio(){const pro=plan()==='pro',left=Math.max(3-used(),0),st=S.st
   `<div class="sum"><div><span>Contenido</span><b>${nm}</b></div><div><span>Redes</span><b>${S.sel.size?esc(nets):'Ninguna'}</b></div><div><span>Cuándo</span><b>${S.when==='sched'?(S.at?fmtDate(new Date(S.at)):'Sin fecha'):'Ahora'}</b></div>${pro?'':`<div><span>Pruebas</span><b>${left}/3</b></div>`}</div>${whenCard()}<div class="mt-6">${procCard()}</div>`;
  const q=S.jobs?`<div class="card mb-4"><div class="flex items-center justify-between gap-2 flex-wrap"><b>Subida en vivo</b>${S.busy?'<span class="pill ac"><span class="dot"></span> En curso</span>':`<span class="flex gap-2">${S.eid&&S.jobs.some(j=>j.st==='ok')?`<button class="btn sm danger" onclick="delModal(S.eid)">${I('trash','sm')} Eliminar</button>`:''}<button class="btn sm" onclick="S.jobs=null;render()">Cerrar</button></span>`}</div><div id="queue" class="grid gap-3 mt-3">${queueHTML()}</div></div>`:'';
  return`<div class="max-w-xl mx-auto">${q}<div class="steps">${info.map((x,i)=>`<button class="sp ${i===st?'on':''} ${done[i]&&i!==st?'ok':''}" onclick="go(${i})"><i>${done[i]&&i!==st?I('check'):i+1}</i>${x[0]}</button>`).join('')}</div>
- <div class="card"><div class="flex items-start justify-between gap-3 mb-5"><div><div class="sec-label" style="margin-bottom:4px">Paso ${st+1} de 4</div><h2 class="stt">${info[st][0]}</h2><p class="text-sm t2 mt-1">${info[st][1]}</p></div><button class="link mut shrink-0" onclick="resetStudio();render()">Nueva</button></div>${body}</div>
+ <div class="card"><div class="flex items-start justify-between gap-3 mb-5"><div><div class="sec-label" style="margin-bottom:4px">Paso ${st+1} de 4</div><h2 class="stt">${info[st][0]}</h2><p class="text-sm t2 mt-1">${info[st][1]}</p></div></div>${body}</div>
  <div class="abar"><div class="max-w-xl mx-auto flex gap-3">${st>0?`<button class="btn bk" onclick="go(${st-1})" aria-label="Atrás">${I('arrowL')}</button>`:''}${st<3?`<button class="cta" onclick="nextStep()">Siguiente ${I('arrowR')}</button>`:`<button class="cta" ${S.busy?'disabled':''} onclick="publish()">${S.busy?'Publicando…':S.when==='sched'?`${I('calendar')} Programar publicación`:`${I('send')} Publicar ahora`}</button>`}</div></div></div>`}
 function go(n){S.step=n;window.scrollTo(0,0);render()}
 function nextStep(){const st=S.step||0;if(st===0&&(S.mode==='video'?!S.file:!S.imgs.length))return toast(S.mode==='video'?'Sube un video primero.':'Sube al menos una imagen.','err');
@@ -187,6 +187,12 @@ function mediaPanel(){
   <div class="text-center text-xs t3 mt-2 truncate">${esc(S.file.name.slice(0,40))}</div>
   <div class="grid grid-cols-2 gap-2 mt-3"><label class="btn cursor-pointer">${I('refresh','sm')} Cambiar<input type="file" accept="video/*" class="hidden" onchange="loadVideo(this.files[0]);this.value=''"></label><button class="btn danger" onclick="rmVideo()">${I('trash','sm')} Quitar</button></div>
   <div class="divider"></div>
+  <div class="opt" style="margin-top:0"><label class="row"><span class="ot">${I('captions')}Subtítulos automáticos${plan()==='pro'?'':'<span class="pro">PRO</span>'}</span><input type="checkbox" class="sw" ${S.subs&&plan()==='pro'?'checked':''} onchange="gate('subs',this)"></label>
+  <div class="od">${S.subs&&plan()==='pro'?'Así se verán sobre tu video. Reproduce el video para ver el cambio de frases.':'Transcripción automática grabada en el video.'}</div>
+  ${S.subs&&plan()==='pro'?`<div class="grid gap-2 mt-3"><select class="inp s" onchange="subSet('size',+this.value)">${[[14,'Tamaño pequeño'],[18,'Tamaño medio'],[24,'Tamaño grande']].map(([v,l])=>`<option value="${v}" ${S.sub.size===v?'selected':''}>${l}</option>`).join('')}</select>
+  <select class="inp s" onchange="subSet('color',this.value)"><option value="#fff" ${S.sub.color==='#fff'?'selected':''}>Color blanco</option><option value="#facc15" ${S.sub.color!=='#fff'?'selected':''}>Color amarillo</option></select>
+  <select class="inp s" onchange="subSet('pos',this.value)">${[['b','Posición abajo'],['c','Posición centro'],['t','Posición arriba']].map(([v,l])=>`<option value="${v}" ${S.sub.pos===v?'selected':''}>${l}</option>`).join('')}</select></div>`:''}</div>
+  <div class="divider"></div>
   <div class="sec-label">Portada del video</div>
   <div class="flex items-center gap-3"><input type="range" class="flex-1" min="0" max="${m?m.d:0}" step="0.1" value="${S.seek}" oninput="S.seek=+this.value;$('#vid').currentTime=S.seek"><button class="btn sm" onclick="useFrame()">Usar fotograma</button></div>
   <div class="flex items-center gap-3 mt-3">${S.cover?`<img src="${S.cover}" alt="Portada" class="rounded-lg" style="height:64px;border:1.5px solid var(--ok)">`:'<span class="text-xs t3">Sin portada elegida</span>'}<div class="ml-auto flex gap-2">${S.cover?`<button class="btn sm" onclick="S.cover=null;toast('Portada quitada');render()">Quitar</button>`:''}<label class="btn sm cursor-pointer">${S.cover?'Cambiar':'Subir imagen'}<input type="file" accept="image/*" class="hidden" onchange="upCover(this.files[0]);this.value=''"></label></div></div>`}
@@ -196,6 +202,7 @@ function overlay(){const z=SZ[S.safe];return`<div class="absolute inset-0 pointe
  <div class="absolute rounded" style="border:1px dashed var(--ok);top:${z.t}%;bottom:${z.b}%;left:${z.l}%;right:${z.r}%"></div></div>`}
 const subPos={b:'bottom:16%',c:'top:46%',t:'top:14%'};
 function subEl(){return`<div id="sub" class="absolute inset-x-2 text-center font-bold pointer-events-none" style="${subPos[S.sub.pos]};color:${S.sub.color};font-size:${S.sub.size}px;text-shadow:0 1px 4px #000">${SUBS[0]}</div>`}
+function subSet(k,v){S.sub[k]=v;const e=$('#sub');if(e)e.outerHTML=subEl()}
 function subTick(){const v=$('#vid'),e=$('#sub');if(v&&e)e.textContent=SUBS[Math.floor(v.currentTime/2)%SUBS.length]}
 function useFrame(){const v=$('#vid');if(!v||!S.meta)return toast('El video aún no está listo.','err');const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);S.cover=c.toDataURL('image/jpeg',.85);toast('Portada guardada ✓','ok');render()}
 function upCover(f){if(!f)return;const r=new FileReader();r.onload=()=>{S.cover=r.result;toast('Portada subida ✓','ok');render()};r.readAsDataURL(f)} // TODO subir portada a Storage
@@ -223,12 +230,8 @@ function procCard(){const pro=plan()==='pro',st=S.sub;
  return`<div class="sec-label">Mejoras</div><div class="opt"><label class="row"><span class="ot">${I('bolt')}Calidad máxima (FFmpeg)${pro?'':'<span class="pro">PRO</span>'}</span><input type="checkbox" class="sw" ${S.ff&&pro?'checked':''} onchange="gate('ff',this)"></label>
  <div class="od">H.264 High · AAC 192k · 1080p 60fps · bitrate nativo por plataforma</div>
  ${S.ff&&pro?pids().map(i=>`<details class="text-xs mt-2"><summary>${PL(i).name}</summary><ul class="list-disc pl-5 t2 mb-2">${(S.mode==='image'?videoProcessorService.planImg():videoProcessorService.plan(PL(i),S.meta,S.subs)).map(l=>`<li>${l}</li>`).join('')}</ul></details>`).join(''):''}</div>
- ${S.mode==='video'?`<div class="opt"><label class="row"><span class="ot">${I('captions')}Subtítulos automáticos${pro?'':'<span class="pro">PRO</span>'}</span><input type="checkbox" class="sw" ${S.subs&&pro?'checked':''} onchange="gate('subs',this)"></label>
- <div class="od">Transcripción con IA grabada en el video.</div>
- ${S.subs&&pro?`<div class="grid gap-2 mt-3"><select class="inp s" onchange="S.sub.size=+this.value;render()">${[[14,'Tamaño pequeño'],[18,'Tamaño medio'],[24,'Tamaño grande']].map(([v,l])=>`<option value="${v}" ${st.size===v?'selected':''}>${l}</option>`).join('')}</select>
-  <select class="inp s" onchange="S.sub.color=this.value;render()"><option value="#fff" ${st.color==='#fff'?'selected':''}>Color blanco</option><option value="#facc15" ${st.color!=='#fff'?'selected':''}>Color amarillo</option></select>
-  <select class="inp s" onchange="S.sub.pos=this.value;render()">${[['b','Posición abajo'],['c','Posición centro'],['t','Posición arriba']].map(([v,l])=>`<option value="${v}" ${st.pos===v?'selected':''}>${l}</option>`).join('')}</select></div>
- <code class="block t3 mt-3" style="overflow-x:auto;white-space:nowrap">subtitles=subs.srt:force_style='FontSize=${st.size},PrimaryColour=${st.color==='#fff'?'&HFFFFFF':'&H15CCFA'},Alignment=${{b:2,c:5,t:8}[st.pos]}' <span>/* Whisper → SRT en backend */</span></code>`:''}</div>`:''}`}
+`}
+/* TODO backend: subtítulos → subtitles=subs.srt:force_style='FontSize=..,PrimaryColour=..,Alignment=..' (Whisper → SRT) */
 function gate(k,el){if(plan()==='free'){el.checked=false;return upgrade(k==='ff'?'La optimización con FFmpeg es exclusiva del plan Pro.':'Los subtítulos automáticos son exclusivos del plan Pro.')}S[k]=el.checked;render()}
 
 /* ================= COLA, REINTENTOS Y PROGRAMACIÓN ================= */
@@ -236,7 +239,7 @@ function queueHTML(){return(S.jobs||[]).map((j,i)=>{const p=PL(j.pid);return`<di
  <div class="flex items-center gap-3"><span class="ico">${p.l}</span><div class="min-w-0 flex-1"><b class="block truncate text-sm">${p.name}</b><span class="t2 text-xs truncate block">${esc(j.h)}</span></div><span id="st-${i}" class="text-xs font-semibold text-right" style="color:${j.st==='ok'?'var(--ok)':j.st==='err'?'var(--er)':'var(--t2)'}">${j.st==='ok'?'✓ ':''}${j.label}</span></div>
  <div class="bar mt-3 ${j.st==='ok'?'ok':j.st==='err'?'er':''}"><i id="pg-${i}" style="width:${j.pct}%"></i></div>
  ${j.err?`<div class="text-xs mt-3" style="color:var(--er)">${esc(j.err)}</div><button class="btn sm mt-2" onclick="retry(${i})">${I('refresh','sm')} Reintentar esta red</button>`:''}
- ${j.url?`<div class="text-xs t3 mt-2 truncate">${j.url}</div>`:''}</div>`}).join('')}
+ ${j.url?`<div class="text-xs t3 mt-2 truncate">${j.url}</div>`:''}${j.st==='ok'&&!S.busy&&S.eid?`<button class="btn sm danger mt-3" onclick="delJobNet(${i})">${I('trash','sm')} Eliminar solo de ${p.name}</button>`:''}</div>`}).join('')}
 const paintQ=()=>{const q=$('#queue');if(q)q.innerHTML=queueHTML()};
 function upd(j,i,pct,label){j.pct=pct;j.label=label;const a=$('#st-'+i),b=$('#pg-'+i);if(a)a.textContent=label;if(b)b.style.width=pct+'%'}
 async function runJob(i,attempt){const j=S.jobs[i],p=PL(j.pid),pro=plan()==='pro';Object.assign(j,{st:'run',err:null,pct:0,label:'Iniciando…'});paintQ();
@@ -320,7 +323,7 @@ function viewAcc(){const pro=plan()==='pro',a=social.acc()[S.ws]||{},n=social.li
   ${(a[p.id]||[]).map(h=>`<div class="acc-row"><span class="truncate">${esc(h)}</span><button class="link mut text-xs" onclick="social.disconnect('${S.ws}','${p.id}','${esc(h)}');S.sel.delete('${p.id}|${esc(h)}');render()">Desconectar</button></div>`).join('')}
   <button class="btn sm mt-3 w-full" onclick="connectModal('${p.id}')">${I('plus','sm')} ${c?'Otra cuenta':'Conectar'}</button></div>`}).join('')}</div>`}
 function connectModal(pid){if(plan()==='free'&&((social.acc()[S.ws]||{})[pid]||[]).length>=1)return upgrade('Plan Free: 1 cuenta por red. Pro permite varias cuentas por red y workspaces.');
- modal(`<div class="grab"></div><div class="flex items-center gap-3 mb-3"><span class="ico">${PL(pid).l}</span><h2 class="m-title">Conectar ${PL(pid).name}</h2></div><p class="text-xs t2 mb-4">Simulación de OAuth. En producción se abre la pantalla oficial de autorización.</p><label class="fld">Nombre de la cuenta</label><input id="hdl" class="inp mb-4" value="@mi_cuenta"><button class="cta" onclick="doConnect('${pid}')">Autorizar</button>`)}
+ modal(`<div class="grab"></div><div class="flex items-center gap-3 mb-3"><span class="ico">${PL(pid).l}</span><h2 class="m-title">Conectar ${PL(pid).name}</h2></div><p class="text-xs t2 mb-4">Simulación de OAuth. En producción se abre la pantalla oficial de autorización.</p><label class="fld">Nombre de la cuenta</label><input id="hdl" class="inp mb-4" value="@mi_cuenta" enterkeyhint="done" onkeydown="if(event.key==='Enter')doConnect('${pid}')"><button class="cta" onclick="doConnect('${pid}')">Autorizar</button>`)}
 async function doConnect(pid){const h=$('#hdl').value.replace(/[^\w@.\- ]/g,'').trim();if(!h)return toast('Escribe el nombre de la cuenta.','err');await social.connect(S.ws,pid,h);closeModal();toast('Cuenta conectada ✓','ok');render()}
 
 /* ================= HISTORIAL Y MÉTRICAS ================= */
@@ -337,12 +340,16 @@ function viewHist(){const h=social.history(),pro=plan()==='pro';
  ${pro?'':`<div class="lock"><button class="cta" style="width:auto;padding:12px 22px" onclick="upgrade('Las gráficas comparativas son del plan Pro.')">${I('lock','sm')} Desbloquear con Pro</button></div>`}</div>`:''}
  <div class="sec-label mt-6">Publicaciones</div><div class="grid gap-3">
  ${h.map(e=>`<div class="card hist-item"><div class="hist-head"><div class="truncate font-semibold">${esc(e.name)}</div><div class="text-xs t2 mt-1">${e.date}${e.sched?` · programada ${fmtDate(e.sched.ts)}`:''}</div></div>
- ${e.nets.map(n=>`<div class="hist-net"><span class="ico">${PL(n.pid).l}</span><div class="min-w-0 flex-1"><div class="text-sm font-medium">${PL(n.pid).name}</div><div class="text-xs t2 truncate">${esc(n.h)}${n.removed?'':` · ${n.views.toLocaleString('es')} vistas`}</div></div><span class="pill ${n.removed?'mu':'ok'}"><span class="dot"></span>${n.removed?'Eliminado':'Publicado'}</span></div>`).join('')}
+ ${e.nets.map((n,ni)=>`<div class="hist-net"><span class="ico">${PL(n.pid).l}</span><div class="min-w-0 flex-1"><div class="text-sm font-medium">${PL(n.pid).name}</div><div class="text-xs t2 truncate">${esc(n.h)}${n.removed?'':` · ${n.views.toLocaleString('es')} vistas`}</div></div><span class="pill ${n.removed?'mu':'ok'}"><span class="dot"></span>${n.removed?'Eliminado':'Publicado'}</span>${n.removed?'':`<button class="iconbtn" style="width:38px;height:38px;border-radius:11px;color:var(--er)" aria-label="Eliminar de ${PL(n.pid).name}" onclick="netDelModal(${e.id},${ni})">${I('trash','sm')}</button>`}</div>`).join('')}
  <div class="flex gap-2 p-3" style="border-top:1px solid var(--bd)">${e.nets.some(n=>!n.removed)?`<button class="btn sm danger flex-1" onclick="delModal(${e.id})">${I('trash','sm')} Eliminar de redes</button>`:''}<button class="btn sm flex-1" onclick="confirmModal('Quitar del historial','Se quita este registro de la app. Si sigue publicado en las redes, no se borra de ellas.','rmHist(${e.id})')">Quitar registro</button></div></div>`).join('')}</div>
  <p class="text-xs t3 mt-4">Métricas simuladas. TODO: APIs de analítica de cada red.</p>`}
 function resetStudio(){if(S.url)URL.revokeObjectURL(S.url);S.imgs.forEach(i=>URL.revokeObjectURL(i.url));Object.assign(S,{file:null,url:null,meta:null,seek:0,cover:null,at:'',step:0,imgs:[],text:{title:'',desc:'',tags:''},nets:{}})}
 function confirmModal(t,msg,act){modal(`<div class="grab"></div><div class="empty" style="padding:6px 0 18px"><div class="eic" style="color:var(--er);background:var(--ers);border-color:rgba(248,113,113,.3)">${I('alert')}</div><b>${t}</b><span class="text-sm" style="max-width:34ch">${msg}</span></div><div class="grid grid-cols-2 gap-3"><button class="btn" style="min-height:52px" onclick="closeModal()">Cancelar</button><button class="cta dangerbg" style="padding:13px" onclick="${act}">Confirmar</button></div>`,1)}
 function delModal(id){confirmModal('Eliminar de todas las redes','Se borra este contenido en cada red donde se publicó. Úsalo si subiste el video equivocado.',`delRemote(${id})`)}
+function netDelModal(id,i){const e=social.history().find(x=>x.id===id),n=e&&e.nets[i];if(!n)return;confirmModal('Eliminar de '+PL(n.pid).name,`Se borra el contenido solo en ${PL(n.pid).name} (${esc(n.h)}). Las demás redes no se tocan.`,`delRemoteNet(${id},${i})`)}
+async function delRemoteNet(id,i){closeModal();const h=social.history(),e=h.find(x=>x.id===id),n=e&&e.nets[i];if(!n||n.removed)return;const nm=PL(n.pid).name;toast('Eliminando de '+nm+'…');await social.removeRemote(n);n.removed=true;social.saveHistory(h);
+ if(S.eid===id&&S.jobs)S.jobs.forEach(j=>{if(j.st==='ok'&&j.pid===n.pid&&j.h===n.h)Object.assign(j,{st:'del',label:'Eliminado',url:null,pct:0})});toast('Eliminado de '+nm+' ✓','ok');render()}
+function delJobNet(i){const j=S.jobs[i],e=social.history().find(x=>x.id===S.eid);if(!j||!e)return;const k=e.nets.findIndex(n=>n.pid===j.pid&&n.h===j.h&&!n.removed);if(k>=0)netDelModal(e.id,k)}
 async function delRemote(id){closeModal();const h=social.history(),e=h.find(x=>x.id===id);if(!e)return;toast('Eliminando de las redes…');
  for(const n of e.nets.filter(n=>!n.removed)){await social.removeRemote(n);n.removed=true}
  social.saveHistory(h);if(S.eid===id&&S.jobs)S.jobs.forEach(j=>{if(j.st==='ok')Object.assign(j,{st:'del',label:'Eliminado',url:null,pct:0})});toast('Eliminado de todas las redes ✓','ok');render()}
@@ -352,8 +359,18 @@ function exportCsv(){if(plan()==='free')return upgrade('Exportar CSV es exclusiv
  const rows=['contenido,fecha,red,cuenta,vistas,retencion_pct',...social.history().flatMap(e=>e.nets.map(n=>[e.name,e.date,PL(n.pid).name,n.h,n.views,n.ret].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')))].join('\n');
 	 modal(`<div class="grab"></div><h2 class="m-title mb-2">Exportar CSV</h2><p class="text-xs t2 mb-3">Simulado. Copia el contenido. TODO: endpoint /api/export que devuelve el archivo descargable.</p><textarea readonly rows="8" class="inp text-xs">${esc(rows)}</textarea><button class="cta mt-4" onclick="closeModal()">Cerrar</button>`)}
 
+/* ---- Teclado: sube el formulario para ver lo que escribes ---- */
+(function(){const b=document.body,v=window.visualViewport,de=document.documentElement.style,
+ isT=e=>e&&e.matches&&e.matches('input:not([type=checkbox]):not([type=range]):not([type=file]),textarea');let tm;
+ const fit=()=>{const h=v?v.height:innerHeight;de.setProperty('--vvh',h+'px');de.setProperty('--vvt',(v?v.offsetTop:0)+'px')};
+ if(v){v.addEventListener('resize',fit);v.addEventListener('scroll',fit)}addEventListener('resize',fit);fit();
+ document.addEventListener('focusin',e=>{if(!isT(e.target))return;clearTimeout(tm);b.classList.add('typing');if(e.target.closest('.ov'))b.classList.add('kb');
+  setTimeout(()=>{fit();try{e.target.scrollIntoView({block:'center',behavior:'smooth'})}catch{}},350)});
+ document.addEventListener('focusout',()=>{tm=setTimeout(()=>{if(!isT(document.activeElement)){b.classList.remove('typing','kb');fit()}},200)});})();
+
 render();
 </script>
+<script>setTimeout(()=>{const e=document.getElementById('splash');if(e){e.classList.add('out');setTimeout(()=>e.remove(),500)}},900)</script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
 </html>
