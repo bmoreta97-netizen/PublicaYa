@@ -161,19 +161,25 @@ function addWs(){const n=$('#wsn').value.trim();if(!n)return toast('Escribe un n
 /* ================= ESTUDIO ================= */
 const pids=()=>[...new Set([...S.sel].map(k=>k.split('|')[0]))],targets=()=>[...S.sel].map(k=>{const[i,h]=k.split('|');return{pid:i,h}}),
  media=()=>S.mode==='video'?S.file:S.imgs.map(i=>i.file),textFor=pid=>S.perNet?S.nets[pid]:S.text;
-function viewStudio(){const pro=plan()==='pro',left=Math.max(3-used(),0),st=S.step||0,vid=S.mode==='video';
- const done=[vid?!!S.file:S.imgs.length>0,S.sel.size>0,!!(S.text.title||S.text.desc),S.when==='sched'&&!!S.at],
+function viewStudio(){const pro=plan()==='pro',left=Math.max(3-used(),0),mx=maxStep(),st=Math.min(S.step||0,mx),vid=S.mode==='video';S.step=st;
+ const done=[stepOk(0),stepOk(1),!!(S.text.title||S.text.desc),S.when==='sched'&&!!S.at],
  info=[['Contenido','Elige el video o las imágenes'],['Redes','¿Dónde quieres publicar?'],['Texto','Título, descripción y hashtags'],['Publicar','Revisa y publica o programa']],
  nm=vid?(S.file?esc(S.file.name.slice(0,26)):'Sin video'):S.imgs.length+' imagen(es)',nets=pids().map(i=>PL(i).name).join(', ');
  const body=st===0?modeSwitch()+mediaPanel():st===1?tiles()+(pro?'':`<div class="tip">${I('info','sm')}<span>Free: 3 publicaciones de prueba en todas tus redes. Pro: ilimitadas.</span></div>`):st===2?textCard():
   `<div class="sum"><div><span>Contenido</span><b>${nm}</b></div><div><span>Redes</span><b>${S.sel.size?esc(nets):'Ninguna'}</b></div><div><span>Cuándo</span><b>${S.when==='sched'?(S.at?fmtDate(new Date(S.at)):'Sin fecha'):'Ahora'}</b></div>${pro?'':`<div><span>Pruebas</span><b>${left}/3</b></div>`}</div>${whenCard()}<div class="mt-6">${procCard()}</div>`;
- const q=S.jobs?`<div class="card mb-4"><div class="flex items-center justify-between gap-2 flex-wrap"><b>Subida en vivo</b>${S.busy?'<span class="pill ac"><span class="dot"></span> En curso</span>':`<span class="flex gap-2">${S.eid&&S.jobs.some(j=>j.st==='ok')?`<button class="btn sm danger" onclick="delModal(S.eid)">${I('trash','sm')} Eliminar</button>`:''}<button class="btn sm" onclick="S.jobs=null;render()">Cerrar</button></span>`}</div><div id="queue" class="grid gap-3 mt-3">${queueHTML()}</div></div>`:'';
- return`<div class="max-w-xl mx-auto">${q}<div class="steps">${info.map((x,i)=>`<button class="sp ${i===st?'on':''} ${done[i]&&i!==st?'ok':''}" onclick="go(${i})"><i>${done[i]&&i!==st?I('check'):i+1}</i>${x[0]}</button>`).join('')}</div>
+ const q=S.jobs?`<div class="card mb-4"><div class="flex items-center justify-between gap-2 flex-wrap"><b>${S.busy?'Subiendo a tus redes…':'No se pudo publicar en estas redes'}</b>${S.busy?'<span class="pill ac"><span class="dot"></span> En curso</span>':`<button class="btn sm" onclick="S.jobs=null;render()">Descartar</button>`}</div><div id="queue" class="grid gap-3 mt-3">${queueHTML()}</div></div>`:'';
+ return`<div class="max-w-xl mx-auto">${q}<div class="steps">${info.map((x,i)=>`<button class="sp ${i===st?'on':''} ${done[i]&&i!==st?'ok':''} ${i>mx?'lock':''}" aria-disabled="${i>mx}" onclick="go(${i})"><i>${done[i]&&i!==st?I('check'):i+1}</i>${x[0]}</button>`).join('')}</div>
  <div class="card"><div class="flex items-start justify-between gap-3 mb-5"><div><div class="sec-label" style="margin-bottom:4px">Paso ${st+1} de 4</div><h2 class="stt">${info[st][0]}</h2><p class="text-sm t2 mt-1">${info[st][1]}</p></div></div>${body}</div>
  <div class="abar"><div class="max-w-xl mx-auto flex gap-3">${st>0?`<button class="btn bk" onclick="go(${st-1})" aria-label="Atrás">${I('arrowL')}</button>`:''}${st<3?`<button class="cta" onclick="nextStep()">Siguiente ${I('arrowR')}</button>`:`<button class="cta" ${S.busy?'disabled':''} onclick="publish()">${S.busy?'Publicando…':S.when==='sched'?`${I('calendar')} Programar publicación`:`${I('send')} Publicar ahora`}</button>`}</div></div></div>`}
-function go(n){S.step=n;window.scrollTo(0,0);render()}
-function nextStep(){const st=S.step||0;if(st===0&&(S.mode==='video'?!S.file:!S.imgs.length))return toast(S.mode==='video'?'Sube un video primero.':'Sube al menos una imagen.','err');
- if(st===1&&!S.sel.size)return toast('Selecciona al menos una red.','err');go(st+1)}
+/* Pasos: no se puede avanzar sin completar los anteriores; sí se puede volver atrás */
+function stepOk(i){
+ if(i===0)return S.mode==='video'?!!S.file:S.imgs.length>0;
+ if(i===1)return S.sel.size>0;
+ return true} /* el texto es opcional */
+const maxStep=()=>{let m=0;while(m<3&&stepOk(m))m++;return m};
+const stepMsg=i=>i===0?(S.mode==='video'?'Primero sube un video.':'Primero sube al menos una imagen.'):'Primero selecciona al menos una red.';
+function go(n){const mx=maxStep();if(n>mx){toast(stepMsg(mx),'err');if((S.step||0)>mx){S.step=mx;render()}return}S.step=n;window.scrollTo(0,0);render()}
+function nextStep(){go((S.step||0)+1)}
 function modeSwitch(){return`<div class="seg mb-4">${[['video','Video','video'],['image','Imágenes','image']].map(([k,l,ic])=>`<button class="${S.mode===k?'on':''}" onclick="S.mode='${k}';if(S.mode==='image')[...S.sel].filter(x=>x.startsWith('youtube')).forEach(x=>S.sel.delete(x));render()">${I(ic,'sm')} ${l}</button>`).join('')}</div>`}
 function mediaPanel(){
  if(S.mode==='image')return`${S.imgs.length?`<div class="flex justify-between items-center mb-3"><span class="chip">${S.imgs.length} imagen(es)</span><button class="link mut" onclick="rmImgs()">Quitar todas</button></div><div class="thumbs">${S.imgs.map((m,i)=>`<div class="th"><img src="${m.url}" alt=""><button aria-label="Quitar" onclick="rmImg(${i})">${I('x')}</button></div>`).join('')}</div>`:''}
@@ -240,7 +246,7 @@ function queueHTML(){return(S.jobs||[]).map((j,i)=>{const p=PL(j.pid);return`<di
  <div class="flex items-center gap-3"><span class="ico">${p.l}</span><div class="min-w-0 flex-1"><b class="block truncate text-sm">${p.name}</b><span class="t2 text-xs truncate block">${esc(j.h)}</span></div><span id="st-${i}" class="text-xs font-semibold text-right" style="color:${j.st==='ok'?'var(--ok)':j.st==='err'?'var(--er)':'var(--t2)'}">${j.st==='ok'?'✓ ':''}${j.label}</span></div>
  <div class="bar mt-3 ${j.st==='ok'?'ok':j.st==='err'?'er':''}"><i id="pg-${i}" style="width:${j.pct}%"></i></div>
  ${j.err?`<div class="text-xs mt-3" style="color:var(--er)">${esc(j.err)}</div><button class="btn sm mt-2" onclick="retry(${i})">${I('refresh','sm')} Reintentar esta red</button>`:''}
- ${j.url?`<div class="text-xs t3 mt-2 truncate">${j.url}</div>`:''}${j.st==='ok'&&!S.busy&&S.eid?`<button class="btn sm danger mt-3" onclick="delJobNet(${i})">${I('trash','sm')} Eliminar solo de ${p.name}</button>`:''}</div>`}).join('')}
+ ${j.url?`<div class="text-xs t3 mt-2 truncate">${j.url}</div>`:''}</div>`}).join('')}
 const paintQ=()=>{const q=$('#queue');if(q)q.innerHTML=queueHTML()};
 function upd(j,i,pct,label){j.pct=pct;j.label=label;const a=$('#st-'+i),b=$('#pg-'+i);if(a)a.textContent=label;if(b)b.style.width=pct+'%'}
 async function runJob(i,attempt){const j=S.jobs[i],p=PL(j.pid),pro=plan()==='pro';Object.assign(j,{st:'run',err:null,pct:0,label:'Iniciando…'});paintQ();
@@ -248,10 +254,10 @@ async function runJob(i,attempt){const j=S.jobs[i],p=PL(j.pid),pro=plan()==='pro
   const r=await social.publish(S.snap.media,p,j.text,pc=>upd(j,i,33+pc*.67,'Subiendo '+pc+'%'),attempt);
   Object.assign(j,{st:'ok',pct:100,label:'Publicado',url:r.url});addHist(j)}
  catch(e){Object.assign(j,{st:'err',err:e.message,label:'Falló'});toast(p.name+': '+e.message,'err')}paintQ()}
-async function retry(i){await runJob(i,1);if(S.jobs[i].st==='ok')toast(PL(S.jobs[i].pid).name+' publicado ✓','ok')}
+async function retry(i){await runJob(i,1);const j=S.jobs&&S.jobs[i];if(j&&j.st==='ok'){toast(PL(j.pid).name+' publicado ✓ · míralo en Historial','ok');S.jobs.splice(i,1);if(!S.jobs.length)S.jobs=null;render()}}
 function addHist(j){const h=social.history();let e=h.find(x=>x.id===S.eid);if(!e){e={id:S.eid=Date.now(),name:S.snap.name,date:new Date().toLocaleString('es'),nets:[]};h.unshift(e)}
  e.nets.push({pid:j.pid,h:j.h,url:j.url,views:rnd(300,48000),ret:rnd(28,78)});social.saveHistory(h)}
-async function publish(){const pro=plan()==='pro';
+async function publish(){const pro=plan()==='pro';const mx=maxStep();if(mx<3){go(mx);return toast(stepMsg(mx),'err')}
  if(S.mode==='video'&&!S.file)return toast('Sube un video primero.','err');if(S.mode==='image'&&!S.imgs.length)return toast('Sube al menos una imagen.','err');
  if(!S.sel.size)return toast('Selecciona al menos una red.','err');
  if(S.mode==='image'){const bad=pids().filter(i=>S.imgs.length>PL(i).img);if(bad.length)return toast('Demasiadas imágenes para: '+bad.map(i=>PL(i).name).join(', '),'err')}
@@ -263,8 +269,9 @@ async function publish(){const pro=plan()==='pro';
   toast('Programada para '+fmtDate(ts),'ok');resetStudio();S.tab='sched';return render()} // TODO: subir el archivo a Storage y crear el job programado en el backend
  if(!pro)store.set('py_used',used()+1);
  S.busy=true;S.eid=null;S.snap={name:S.mode==='video'?S.file.name:S.imgs.length+' imagen(es)',media:media()};S.jobs=targets().map(t=>({...t,text:textFor(t.pid),st:'wait',pct:0,label:'En espera'}));render();
- await Promise.all(S.jobs.map((_,i)=>runJob(i,0)));S.busy=false;resetStudio();render();
- const f=S.jobs.filter(j=>j.st==='err').length;toast(f?`${S.jobs.length-f} publicadas, ${f} con error`:'¡Publicado en todas las redes!',f?'err':'ok')}
+ await Promise.all(S.jobs.map((_,i)=>runJob(i,0)));S.busy=false;resetStudio();
+ const tot=S.jobs.length,bad=S.jobs.filter(j=>j.st==='err');S.jobs=bad.length?bad:null;render();
+ toast(bad.length?`${tot-bad.length} publicadas, ${bad.length} con error`:'¡Publicado! Lo encuentras en Historial',bad.length?'err':'ok')}
 function finishSched(id){const l=social.sched(),e=l.find(x=>x.id===id);if(!e)return;social.saveSched(l.filter(x=>x.id!==id));const h=social.history();
  h.unshift({id:Date.now(),name:e.name,date:new Date().toLocaleString('es'),nets:e.targets.map(t=>({...t,url:`https://${t.pid}.example.com/v/${Math.random().toString(36).slice(2,9)}`,views:rnd(300,48000),ret:rnd(28,78)}))});social.saveHistory(h);return e}
 function viewSched(){const l=social.sched().sort((a,b)=>a.ts-b.ts);
@@ -335,16 +342,16 @@ function viewHist(){const h=social.history(),pro=plan()==='pro';
  const kf=n=>n>=1e3?(n/1e3).toFixed(n>=1e4?0:1)+'K':n;
  const ch=[['Vistas por red',i=>ag[i].v.toLocaleString('es'),i=>ag[i].v/mv*100],['Retención media por red',i=>Math.round(ag[i].r/ag[i].c)+'%',i=>ag[i].r/ag[i].c]];
  return`<div class="flex items-center justify-between gap-3 mb-4"><h1 class="h-page">Historial y métricas</h1></div>
- <div class="stat"><div><b>${h.length}</b><span>Publicaciones</span></div><div><b>${kf(tv)}</b><span>Vistas</span></div><div><b>${tc?Math.round(tr/tc):0}%</b><span>Retención</span></div></div>
+ <div class="stat"><div><b>${h.length}</b><span>Publicaciones</span></div><div><b>${pro?kf(tv):I('lock','sm')}</b><span>Vistas${pro?'':' · Pro'}</span></div><div><b>${pro?(tc?Math.round(tr/tc):0)+'%':I('lock','sm')}</b><span>Retención${pro?'':' · Pro'}</span></div></div>
  <div class="grid grid-cols-2 gap-2 mb-4"><button class="btn" onclick="exportCsv()">${I('download','sm')} Exportar CSV${pro?'':'<span class="pro">PRO</span>'}</button><button class="btn danger" onclick="confirmModal('Borrar todo el historial','Se borra el registro de publicaciones de esta app. No elimina lo ya publicado en las redes.','clearHist()')">${I('trash','sm')} Borrar todo</button></div>
- ${ids.length?`<div class="relative mb-4"><div class="grid sm:grid-cols-2 gap-3">${ch.map(([t,f,pc])=>`<div class="card"><b>${t}</b>${ids.map(i=>`<div class="mt-4"><div class="flex justify-between items-center text-sm mb-2"><span class="inline-flex items-center gap-2"><span class="ico" style="width:24px;height:24px;border-radius:8px"><span style="display:contents">${PL(i).l}</span></span>${PL(i).name}</span><b>${f(i)}</b></div><div class="bar"><i style="width:${pc(i)}%"></i></div></div>`).join('')}</div>`).join('')}</div>
- ${pro?'':`<div class="lock"><button class="cta" style="width:auto;padding:12px 22px" onclick="upgrade('Las gráficas comparativas son del plan Pro.')">${I('lock','sm')} Desbloquear con Pro</button></div>`}</div>`:''}
+ ${ids.length?(pro?`<div class="mb-4"><div class="grid sm:grid-cols-2 gap-3">${ch.map(([t,f,pc])=>`<div class="card"><b>${t}</b>${ids.map(i=>`<div class="mt-4"><div class="flex justify-between items-center text-sm mb-2"><span class="inline-flex items-center gap-2"><span class="ico" style="width:24px;height:24px;border-radius:8px">${PL(i).l}</span>${PL(i).name}</span><b>${f(i)}</b></div><div class="bar"><i style="width:${pc(i)}%"></i></div></div>`).join('')}</div>`).join('')}</div></div>`
+ :`<div class="card mb-4"><div class="flex items-center gap-3"><span class="ico" style="color:var(--gold);background:var(--golds);border-color:rgba(228,190,122,.35)">${I('lock')}</span><div class="flex-1"><b>Vistas y retención por red</b><div class="text-xs t2 mt-1">Las métricas son una función exclusiva del plan Pro.</div></div></div><button class="cta gold mt-4" onclick="upgrade('Las métricas de vistas y retención son del plan Pro.')">${I('crown','sm')} Desbloquear con Pro</button></div>`):''}
  <div class="sec-label mt-6">Publicaciones</div><div class="grid gap-3">
  ${h.map(e=>`<div class="card hist-item"><div class="hist-head"><div class="truncate font-semibold">${esc(e.name)}</div><div class="text-xs t2 mt-1">${e.date}${e.sched?` · programada ${fmtDate(e.sched.ts)}`:''}</div></div>
- ${e.nets.map((n,ni)=>`<div class="hist-net"><span class="ico">${PL(n.pid).l}</span><div class="min-w-0 flex-1"><div class="text-sm font-medium">${PL(n.pid).name}</div><div class="text-xs t2 truncate">${esc(n.h)}${n.removed?'':` · ${n.views.toLocaleString('es')} vistas`}</div></div><span class="pill ${n.removed?'mu':'ok'}"><span class="dot"></span>${n.removed?'Eliminado':'Publicado'}</span>${n.removed?'':`<button class="iconbtn" style="width:38px;height:38px;border-radius:11px;color:var(--er)" aria-label="Eliminar de ${PL(n.pid).name}" onclick="netDelModal(${e.id},${ni})">${I('trash','sm')}</button>`}</div>`).join('')}
+ ${e.nets.map((n,ni)=>`<div class="hist-net"><span class="ico">${PL(n.pid).l}</span><div class="min-w-0 flex-1"><div class="text-sm font-medium">${PL(n.pid).name}</div><div class="text-xs t2 truncate">${esc(n.h)}${n.removed||!pro?'':` · ${n.views.toLocaleString('es')} vistas`}</div></div><span class="pill ${n.removed?'mu':'ok'}"><span class="dot"></span>${n.removed?'Eliminado':'Publicado'}</span>${n.removed?'':`<button class="iconbtn" style="width:38px;height:38px;border-radius:11px;color:var(--er)" aria-label="Eliminar de ${PL(n.pid).name}" onclick="netDelModal(${e.id},${ni})">${I('trash','sm')}</button>`}</div>`).join('')}
  <div class="flex gap-2 p-3" style="border-top:1px solid var(--bd)">${e.nets.some(n=>!n.removed)?`<button class="btn sm danger flex-1" onclick="delModal(${e.id})">${I('trash','sm')} Eliminar de redes</button>`:''}<button class="btn sm flex-1" onclick="confirmModal('Quitar del historial','Se quita este registro de la app. Si sigue publicado en las redes, no se borra de ellas.','rmHist(${e.id})')">Quitar registro</button></div></div>`).join('')}</div>
  <p class="text-xs t3 mt-4">Métricas simuladas. TODO: APIs de analítica de cada red.</p>`}
-function resetStudio(){if(S.url)URL.revokeObjectURL(S.url);S.imgs.forEach(i=>URL.revokeObjectURL(i.url));Object.assign(S,{file:null,url:null,meta:null,seek:0,cover:null,at:'',step:0,imgs:[],text:{title:'',desc:'',tags:''},nets:{}})}
+function resetStudio(){if(S.url)URL.revokeObjectURL(S.url);S.imgs.forEach(i=>URL.revokeObjectURL(i.url));Object.assign(S,{file:null,url:null,meta:null,seek:0,cover:null,at:'',step:0,imgs:[],text:{title:'',desc:'',tags:''},nets:{},sel:new Set(),when:'now'})}
 function confirmModal(t,msg,act){modal(`<div class="grab"></div><div class="empty" style="padding:6px 0 18px"><div class="eic" style="color:var(--er);background:var(--ers);border-color:rgba(248,113,113,.3)">${I('alert')}</div><b>${t}</b><span class="text-sm" style="max-width:34ch">${msg}</span></div><div class="grid grid-cols-2 gap-3"><button class="btn" style="min-height:52px" onclick="closeModal()">Cancelar</button><button class="cta dangerbg" style="padding:13px" onclick="${act}">Confirmar</button></div>`,1)}
 function delModal(id){confirmModal('Eliminar de todas las redes','Se borra este contenido en cada red donde se publicó. Úsalo si subiste el video equivocado.',`delRemote(${id})`)}
 function netDelModal(id,i){const e=social.history().find(x=>x.id===id),n=e&&e.nets[i];if(!n)return;confirmModal('Eliminar de '+PL(n.pid).name,`Se borra el contenido solo en ${PL(n.pid).name} (${esc(n.h)}). Las demás redes no se tocan.`,`delRemoteNet(${id},${i})`)}
