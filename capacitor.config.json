@@ -1,0 +1,6 @@
+{
+  "appId": "app.publicaya.movil",
+  "appName": "PublicaYa",
+  "webDir": "public",
+  "android": { "allowMixedContent": false }
+}
