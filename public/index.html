@@ -70,7 +70,7 @@ const authService={
  async signIn(email,pw){await sleep(250);const s={email,plan:'free'};store.set('py_session',s);return s}, // TODO supabase.auth.signInWithPassword
  signUp(e,p){return this.signIn(e,p)},                                                                // TODO supabase.auth.signUp + fila en "profiles"
  demo(){return this.signIn('demo@publicaya.app')},                                                    // solo pruebas
- signOut(){try{localStorage.removeItem('py_session')}catch{}}};
+ signOut(){try{localStorage.removeItem('py_session')}catch{}S.intro=true}};
 /* billingService → PRODUCCIÓN: Lemon Squeezy / Stripe; el Webhook actualiza el plan en Supabase. */
 const billingService={
  async checkout(){await sleep(900);return this.setPlan('pro')}, // TODO POST /api/checkout → redirigir a la URL del checkout
@@ -107,7 +107,7 @@ const social={
  sched(){return store.get('py_sched',[])},saveSched(s){store.set('py_sched',s)}}; // TODO: guardar video en Storage y programar con un job (pg_cron / BullMQ delayed)
 
 /* ================= ESTADO ================= */
-const S={tab:'studio',step:0,ws:'w1',mode:'video',imgs:[],file:null,url:null,meta:null,seek:0,cover:null,safe:null,sel:new Set(),perNet:false,
+const S={intro:true,tab:'studio',step:0,ws:'w1',mode:'video',imgs:[],file:null,url:null,meta:null,seek:0,cover:null,safe:null,sel:new Set(),perNet:false,
  text:{title:'',desc:'',tags:''},nets:{},ff:true,subs:false,sub:{size:18,color:'#fff',pos:'b'},when:'now',at:'',jobs:null,busy:false,eid:null};
 const session=()=>authService.session(),plan=()=>session().plan,used=()=>store.get('py_used',0);
 
@@ -131,6 +131,7 @@ function render(){
    <button class="iconbtn md:hidden" aria-label="Menú" onclick="menuModal()">${I('menu')}</button></div></div></header>
   <main class="max-w-6xl mx-auto px-4 py-5 ${S.tab==='studio'?'':'nobar'}"><div id="notifs">${notifBar()}</div>${{studio:viewStudio,sched:viewSched,acc:viewAcc,hist:viewHist}[S.tab]()}</main>
   <nav class="bnav">${TABS.map(([k,l,ic])=>`<button class="${S.tab===k?'on':''}" onclick="S.tab='${k}';window.scrollTo(0,0);render()"><span class="pillnav">${I(ic)}</span>${l}${k==='sched'&&nS?`<span class="cnt">${nS}</span>`:''}</button>`).join('')}</nav>`;
+ if(S.intro){S.intro=false;if(s.plan!=='pro')proIntro()}
  const v=$('#vid');if(v&&S.seek)v.addEventListener('loadedmetadata',()=>{v.currentTime=S.seek},{once:true});
 }
 let authMode='login';
@@ -152,7 +153,7 @@ async function pay(){$('#pay').textContent='Procesando pago…';await billingSer
 function menuModal(){const pro=plan()==='pro',ws=social.wsList(),em=(session().email||'');
  modal(`<div class="grab"></div><div class="flex items-center justify-between mb-4"><div class="flex items-center gap-3 min-w-0"><span class="ico" style="width:44px;height:44px;border-radius:14px;color:var(--ac)">${I('user','lg')}</span><div class="min-w-0"><div class="font-semibold truncate">${esc(em)}</div><span class="badge ${pro?'pro':''} mt-1">${pro?I('crown','sm'):''}Plan ${pro?'Pro':'Free'}</span></div></div><button class="iconbtn" aria-label="Cerrar" onclick="closeModal()">${I('x')}</button></div>
  <div class="sec-label">Plan (demo)</div><div class="seg mb-5"><button class="${!pro?'on':''}" onclick="closeModal();setPlan('free')">Free</button><button class="${pro?'on':''}" onclick="closeModal();setPlan('pro')">${I('crown','sm')} Pro</button></div>
- ${pro?`<div class="sec-label">Workspace</div><div class="flex gap-2 mb-5"><select class="inp" onchange="S.ws=this.value;S.sel=new Set();closeModal();render()">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button class="btn" style="min-height:48px" aria-label="Nuevo workspace" onclick="wsModal()">${I('plus')}</button></div>`:`<button class="cta mb-4" onclick="upgrade()">${I('crown')} Actualizar a Pro</button>`}
+ ${pro?`<div class="sec-label">Workspace</div><div class="flex gap-2 mb-5"><select class="inp" onchange="S.ws=this.value;S.sel=new Set();closeModal();render()">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button class="btn" style="min-height:48px" aria-label="Nuevo workspace" onclick="wsModal()">${I('plus')}</button></div>`:`<button class="cta gold mb-3" onclick="upgrade()">${I('crown')} Actualizar a Pro</button><button class="btn w-full mb-4" style="min-height:50px" onclick="closeModal();proIntro()">${I('sparkles','sm')} Qué incluye Pro</button>`}
  <button class="btn w-full" style="min-height:50px" onclick="closeModal();authService.signOut();render()">${I('logout','sm')} Cerrar sesión</button>`)}
 function wsModal(){modal(`<div class="grab"></div><h2 class="m-title mb-4">Nuevo workspace</h2><label class="fld">Nombre</label><input id="wsn" class="inp mb-4" placeholder="Nombre de la marca o perfil" enterkeyhint="done" onkeydown="if(event.key==='Enter')addWs()"><button class="cta" onclick="addWs()">Crear workspace</button>`)}
 function addWs(){const n=$('#wsn').value.trim();if(!n)return toast('Escribe un nombre.','err');S.ws=social.addWs(n).id;S.sel=new Set();closeModal();render()}
@@ -358,6 +359,31 @@ function clearHist(){social.saveHistory([]);S.eid=null;closeModal();toast('Histo
 function exportCsv(){if(plan()==='free')return upgrade('Exportar CSV es exclusivo del plan Pro.');
  const rows=['contenido,fecha,red,cuenta,vistas,retencion_pct',...social.history().flatMap(e=>e.nets.map(n=>[e.name,e.date,PL(n.pid).name,n.h,n.views,n.ret].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')))].join('\n');
 	 modal(`<div class="grab"></div><h2 class="m-title mb-2">Exportar CSV</h2><p class="text-xs t2 mb-3">Simulado. Copia el contenido. TODO: endpoint /api/export que devuelve el archivo descargable.</p><textarea readonly rows="8" class="inp text-xs">${esc(rows)}</textarea><button class="cta mt-4" onclick="closeModal()">Cerrar</button>`)}
+
+/* ================= INTRO PRO (al entrar) ================= */
+const PRO_SLIDES=[
+ {t:'Publica sin límites',d:'Sube tu video una vez y envíalo a TikTok, Instagram, YouTube, Facebook y X. Sin tope de publicaciones.',
+  art:()=>`<div class="art a1"><i class="ring"></i><i class="ring r2"></i><div class="core">${I('send','lg')}</div>${PLATFORMS.map((p,i)=>`<span class="sat" style="--a:${i*72-90}deg;--d:${(i*.3).toFixed(1)}s"><span class="ico">${p.l}</span></span>`).join('')}</div>`},
+ {t:'Calidad máxima',d:'Optimizamos tu video con FFmpeg: 1080p, hasta 60 fps y el bitrate ideal para cada red.',
+  art:()=>`<div class="art a2"><div class="vid"><div class="pic"></div><div class="sheen"></div></div><div class="chips"><span>${I('check','sm')}1080p · 60 fps</span><span>${I('check','sm')}H.264 · AAC 192k</span><span>${I('check','sm')}Bitrate por red</span></div></div>`},
+ {t:'Subtítulos automáticos',d:'Transcripción con IA grabada en tu video. Mira cómo queda antes de publicar.',
+  art:()=>`<div class="art a3"><div class="wave l">${'<i></i>'.repeat(4)}</div><div class="ph"><span class="live"><b></b>Transcribiendo</span><div class="cap c1">${SUBS[0]}</div><div class="cap c2">${SUBS[1]}</div><div class="cap c3">${SUBS[2]}</div></div><div class="wave r">${'<i></i>'.repeat(4)}</div></div>`},
+ {t:'IA que escribe por ti',d:'Títulos, descripciones y hashtags adaptados a cada red, en segundos.',
+  art:()=>`<div class="art a4"><div class="prompt">${I('sparkles','sm')}<span class="typed">viajes a Ecuador</span></div><div class="gen"><div class="gl" style="width:92%;animation-delay:.1s"></div><div class="gl" style="width:100%;animation-delay:.3s"></div><div class="gl" style="width:64%;animation-delay:.5s"></div><div class="tags"><b style="animation-delay:.6s">#viajes</b><b style="animation-delay:.8s">#ecuador</b><b style="animation-delay:1s">#fyp</b></div></div></div>`},
+ {t:'Workspaces y métricas',d:'Varias marcas y cuentas por red, gráficas comparativas y exportación a CSV.',
+  art:()=>`<div class="art a5"><div class="tabs"><b>Personal</b><b>Marca A</b><b>Marca B</b></div><div class="bars">${[38,62,48,80,66,96].map((h,i)=>`<i style="--h:${h}%;--d:${(i*.12).toFixed(2)}s${i===5?';background:linear-gradient(180deg,#F1D28F,#D4A650)':''}"></i>`).join('')}</div><span class="csv">${I('download','sm')} Exportar CSV</span></div>`}];
+let INTRO=0,IX=null;
+function proIntro(i=0){INTRO=i;let el=$('#intro');if(!el){el=document.createElement('div');el.id='intro';document.body.append(el);
+  el.addEventListener('touchstart',e=>{IX=e.touches[0].clientX},{passive:true});
+  el.addEventListener('touchend',e=>{if(IX==null)return;const d=e.changedTouches[0].clientX-IX;IX=null;if(Math.abs(d)>55)introGo(INTRO+(d<0?1:-1))},{passive:true})}
+ paintIntro()}
+function introGo(n){if(n<0||n>=PRO_SLIDES.length)return;INTRO=n;paintIntro()}
+function introClose(then){const el=$('#intro');if(!el)return;el.classList.add('out');setTimeout(()=>{el.remove();then&&then()},350)}
+function paintIntro(){const el=$('#intro'),sl=PRO_SLIDES[INTRO],last=INTRO===PRO_SLIDES.length-1;
+ el.innerHTML=`<div class="intro-top"><span class="badge pro">${I('crown','sm')}PublicaYa Pro</span><button class="link mut" style="text-decoration:none" onclick="introClose()">${last?'':'Saltar'}</button></div>
+ <div class="intro-body"><div class="intro-art">${sl.art()}</div><h2 class="intro-t">${sl.t}</h2><p class="intro-d">${sl.d}</p></div>
+ <div class="intro-foot"><div class="dots">${PRO_SLIDES.map((_,i)=>`<button aria-label="Pantalla ${i+1}" class="${i===INTRO?'on':''}" onclick="introGo(${i})"></button>`).join('')}</div>
+ ${last?`<button class="cta gold" onclick="introClose(upgrade)">${I('crown')} Activar Pro · $12/mes</button><button class="btn w-full ghost" style="min-height:50px" onclick="introClose()">Ahora no</button>`:`<div class="flex gap-3">${INTRO>0?`<button class="btn bk" style="width:56px;min-height:52px;padding:0;border-radius:16px" aria-label="Atrás" onclick="introGo(${INTRO-1})">${I('arrowL')}</button>`:''}<button class="cta" onclick="introGo(${INTRO+1})">Siguiente ${I('arrowR')}</button></div>`}</div>`}
 
 /* ---- Teclado: sube el formulario para ver lo que escribes ---- */
 (function(){const b=document.body,v=window.visualViewport,de=document.documentElement.style,
