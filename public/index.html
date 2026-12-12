@@ -16,13 +16,16 @@
 
 <link rel="stylesheet" href="tailwind.css">
 <link rel="stylesheet" href="app.css">
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="cloud.js"></script>
 </head>
 <body>
 <div id="splash"><img src="icons/logo-full.png" alt="PublicaYa"></div><div id="app"></div><div id="modal"></div><div id="toasts"></div>
 <script>
 /* ================= UTILIDADES ================= */
 const $=s=>document.querySelector(s), sleep=ms=>new Promise(r=>setTimeout(r,ms)), rnd=(a,b)=>Math.floor(a+Math.random()*(b-a));
-const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}window.Cloud&&Cloud.touch(k)}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtSize=b=>b>1e9?(b/1e9).toFixed(2)+' GB':(b/1e6).toFixed(1)+' MB', fmtDur=s=>Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
 const localISO=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16), fmtDate=t=>new Date(t).toLocaleString('es',{dateStyle:'medium',timeStyle:'short'});
@@ -64,17 +67,30 @@ const PL=id=>PLATFORMS.find(p=>p.id===id), SUBS=['Hola, bienvenidos 👋','Hoy t
 const SZ={tiktok:{n:'TikTok',t:12,b:24,l:4,r:17},reels:{n:'Reels',t:10,b:20,l:4,r:14},shorts:{n:'Shorts',t:10,b:18,l:4,r:16}};
 
 /* ================= CAPA DE SERVICIOS (reemplazar por backend real) ================= */
-/* authService → PRODUCCIÓN: Supabase Auth (signInWithPassword / signUp / signOut). */
+/* authService → Supabase Auth cuando hay nube (config.js); si no, modo local de pruebas. */
+const PLAN_TEST=()=>!Cloud.enabled||Cloud.testMode;   /* ¿mostrar el interruptor Free/Pro de pruebas? */
 const authService={
- session(){return store.get('py_session',null)},
- async signIn(email,pw){await sleep(250);const s={email,plan:'free'};store.set('py_session',s);return s}, // TODO supabase.auth.signInWithPassword
- signUp(e,p){return this.signIn(e,p)},                                                                // TODO supabase.auth.signUp + fila en "profiles"
- demo(){return this.signIn('demo@publicaya.app')},                                                    // solo pruebas
- signOut(){try{localStorage.removeItem('py_session')}catch{}S.intro=true}};
-/* billingService → PRODUCCIÓN: Lemon Squeezy / Stripe; el Webhook actualiza el plan en Supabase. */
+ session(){
+  if(Cloud.enabled){const u=Cloud.user();if(!u)return null;
+   const ov=Cloud.testMode?store.get('py_plan_override',null):null;
+   return{email:u.email,plan:ov||Cloud.plan()}}
+  return store.get('py_session',null)},
+ async signIn(email,pw){
+  if(Cloud.enabled){await Cloud.signIn(email,pw);return this.session()}
+  await sleep(250);const s={email,plan:'free'};store.set('py_session',s);return s},
+ async signUp(e,p){
+  if(Cloud.enabled)return Cloud.signUp(e,p);
+  return this.signIn(e,p)},
+ demo(){return this.signIn('demo@publicaya.app')},                                                    // solo sin nube
+ signOut(){S.intro=true;if(Cloud.enabled){Cloud.signOut();return}try{localStorage.removeItem('py_session')}catch{}}};
+/* billingService → PRODUCCIÓN: Lemon Squeezy / Stripe; el Webhook crea la fila en "subscriptions" y el plan cambia solo. */
 const billingService={
- async checkout(){await sleep(900);return this.setPlan('pro')}, // TODO POST /api/checkout → redirigir a la URL del checkout
- setPlan(p){const s=authService.session();s.plan=p;store.set('py_session',s);return s}}; // TODO leer plan desde Supabase "subscriptions"
+ async checkout(){
+  if(Cloud.enabled&&!Cloud.testMode)throw new Error('El pago aún no está conectado. Pronto podrás activar Pro desde aquí.');
+  await sleep(900);return this.setPlan('pro')},                                            // TODO POST /api/checkout → redirigir al checkout
+ setPlan(p){
+  if(Cloud.enabled){if(Cloud.testMode)store.set('py_plan_override',p);return authService.session()}   // prueba local; el plan real lo manda el servidor
+  const s=authService.session();s.plan=p;store.set('py_session',s);return s}};
 /* videoProcessorService → PRODUCCIÓN: backend Node/Python con FFmpeg (cola BullMQ/Celery) y Whisper para subtítulos. */
 const videoProcessorService={
  plan(p,meta,subs){const sc=meta&&(meta.w!==1080||meta.h!==1920);return[sc?`Reescalar ${meta.w}×${meta.h} → 1080×1920`:'1080×1920 correcto, sin reescalar',`${p.fps} fps · H.264 High · CRF 17 · tope ${p.mbps} Mbps`,'AAC 192 kbps · faststart',...(subs?['Subtítulos quemados (force_style)']:[])]},
@@ -125,7 +141,7 @@ function render(){
   <div class="ml-auto flex items-center gap-2 py-2">
    <span class="badge ${pro?'pro':''}">${pro?I('crown','sm'):''}${pro?'Pro':'Free'}</span>
    <span class="hidden md:flex items-center gap-2">${pro?`<select class="inp s" style="width:auto;min-height:40px;font-size:14px" onchange="S.ws=this.value;S.sel=new Set();render()">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button class="btn sm" onclick="wsModal()" title="Nuevo workspace">${I('plus','sm')}</button>`:''}
-   <div class="seg" style="width:130px"><button style="padding:6px" class="${!pro?'on':''}" onclick="setPlan('free')">Free</button><button style="padding:6px" class="${pro?'on':''}" onclick="setPlan('pro')">Pro</button></div>
+   ${PLAN_TEST()?`<div class="seg" style="width:130px"><button style="padding:6px" class="${!pro?'on':''}" onclick="setPlan('free')">Free</button><button style="padding:6px" class="${pro?'on':''}" onclick="setPlan('pro')">Pro</button></div>`:''}
    ${pro?'':'<button class="btn sm" onclick="upgrade()">Actualizar</button>'}
    <button class="btn sm" onclick="authService.signOut();render()">Salir</button></span>
    <button class="iconbtn md:hidden" aria-label="Menú" onclick="menuModal()">${I('menu')}</button></div></div></header>
@@ -141,19 +157,28 @@ function renderAuth(){$('#modal').innerHTML='';const lg=authMode==='login';
  <div class="card auth-card"><h2 class="m-title">${lg?'Iniciar sesión':'Crear cuenta'}</h2><p class="text-sm t2 mb-4 mt-1">${lg?'Qué bueno verte de nuevo.':'Empieza gratis en menos de un minuto.'}</p>
  <label class="fld">Correo</label><input id="em" type="email" autocomplete="email" placeholder="correo@ejemplo.com" class="inp"><label class="fld">Contraseña</label><input id="pw" type="password" autocomplete="${lg?'current-password':'new-password'}" placeholder="Mínimo 6 caracteres" class="inp" onkeydown="if(event.key==='Enter')doAuth()">
  <p id="aerr" class="text-xs mt-2" style="color:var(--er);min-height:1.2em"></p>
- <button class="cta mt-2" onclick="doAuth()">${lg?'Entrar':'Registrarme'}</button><div class="or">o</div><button class="btn w-full" style="min-height:50px" onclick="authService.demo().then(render)">${I('bolt','sm')} Probar en modo Demo</button>
+ <button id="abtn" class="cta mt-2" onclick="doAuth()">${lg?'Entrar':'Registrarme'}</button>${Cloud.enabled?'':`<div class="or">o</div><button class="btn w-full" style="min-height:50px" onclick="authService.demo().then(render)">${I('bolt','sm')} Probar en modo Demo</button>`}
  <div class="text-center mt-4"><button class="link" onclick="authMode=authMode==='login'?'register':'login';renderAuth()">${lg?'¿Sin cuenta? Regístrate':'¿Ya tienes cuenta? Entra'}</button></div></div></div>`}
-async function doAuth(){const e=$('#em').value.trim(),p=$('#pw').value;if(!/^\S+@\S+\.\S+$/.test(e))return $('#aerr').textContent='Correo no válido.';if(p.length<6)return $('#aerr').textContent='Mínimo 6 caracteres.';
- await(authMode==='login'?authService.signIn(e,p):authService.signUp(e,p));closeModal();render()}
+let authBusy=false;
+async function doAuth(){if(authBusy)return;const e=$('#em').value.trim(),p=$('#pw').value,er=$('#aerr'),bt=$('#abtn');er.style.color='var(--er)';
+ if(!/^\S+@\S+\.\S+$/.test(e))return er.textContent='Correo no válido.';if(p.length<6)return er.textContent='Mínimo 6 caracteres.';
+ authBusy=true;er.textContent='';const t0=bt.textContent;bt.disabled=true;bt.textContent=authMode==='login'?'Entrando…':'Creando cuenta…';
+ try{const r=await(authMode==='login'?authService.signIn(e,p):authService.signUp(e,p));
+  if(r&&r.confirm){authBusy=false;authMode='login';renderAuth();const x=$('#aerr');x.style.color='var(--ok,#6EE7B7)';x.textContent='Te enviamos un correo para confirmar tu cuenta. Ábrelo y luego inicia sesión.';$('#em').value=e;return}
+  S.tab='studio';S.step=0;S.ws=social.wsList()[0].id;S.sel=new Set();closeModal();render();if(!S.wantPro&&session())setTimeout(askNotifPerm,2500)}
+ catch(x){er.textContent=x.message||'No se pudo entrar.';bt.disabled=false;bt.textContent=t0}
+ authBusy=false}
 function setPlan(p){billingService.setPlan(p);if(p==='free'){S.ff=false;S.subs=false;S.ws=social.wsList()[0].id;S.sel=new Set()}render()}
 function upgrade(why){modal(`<div class="grab"></div><div class="flex items-center gap-3 mb-1"><span class="ico" style="width:44px;height:44px;border-radius:14px;background:var(--golds);border-color:rgba(228,190,122,.35);color:var(--gold)">${I('crown','lg')}</span><div><h2 class="m-title">PublicaYa Pro</h2><div class="text-sm t2">$12 / mes · cancela cuando quieras</div></div></div>${why?`<div class="tip" style="margin-top:14px">${I('info','sm')}<span>${why}</span></div>`:''}
  <ul class="perks"><li>${I('check','sm')}Publicaciones ilimitadas (Free: 3 de prueba)</li><li>${I('check','sm')}FFmpeg de máxima calidad y subtítulos automáticos</li><li>${I('check','sm')}IA para títulos, descripciones y hashtags</li><li>${I('check','sm')}Workspaces y varias cuentas por red</li><li>${I('check','sm')}Gráficas comparativas y exportar CSV</li></ul>
- <p class="text-xs t3 mb-4">Simulación. En producción llama a tu backend para crear el checkout de Lemon Squeezy o Stripe; el Webhook activa el plan.</p>
+ <p class="text-xs t3 mb-4">${Cloud.enabled&&!Cloud.testMode?'El pago se conectará pronto; el plan se activa automáticamente al pagar.':'Simulación de pruebas. En producción el pago crea la suscripción y el plan cambia solo.'}</p>
  <button id="pay" class="cta mb-3" onclick="pay()">Pagar $12/mes</button><button class="btn w-full" style="min-height:50px" onclick="closeModal()">Ahora no</button>`)}
-async function pay(){$('#pay').textContent='Procesando pago…';await billingService.checkout();closeModal();toast('Ahora eres Pro 🎉','ok');render()}
+async function pay(){const b=$('#pay');b.textContent='Procesando pago…';try{await billingService.checkout()}catch(e){b.textContent='Pagar $12/mes';return toast(e.message,'err')}closeModal();toast('Ahora eres Pro 🎉','ok');render()}
+function syncLine(){if(!Cloud.enabled)return'';const st=Cloud.status(),n=Cloud.pending(),ok=st==='ok'||st==='idle'&&!n;
+ return`<div class="tip mb-4" style="margin-top:0">${I(ok?'check':st==='error'?'alert':'refresh','sm')}<span>${ok?'Tus datos están guardados en la nube.':st==='error'?'Sin conexión: tus cambios se subirán cuando vuelva internet.':'Guardando en la nube…'}</span></div>`}
 function menuModal(){const pro=plan()==='pro',ws=social.wsList(),em=(session().email||'');
  modal(`<div class="grab"></div><div class="flex items-center justify-between mb-4"><div class="flex items-center gap-3 min-w-0"><span class="ico" style="width:44px;height:44px;border-radius:14px;color:var(--ac)">${I('user','lg')}</span><div class="min-w-0"><div class="font-semibold truncate">${esc(em)}</div><span class="badge ${pro?'pro':''} mt-1">${pro?I('crown','sm'):''}Plan ${pro?'Pro':'Free'}</span></div></div><button class="iconbtn" aria-label="Cerrar" onclick="closeModal()">${I('x')}</button></div>
- <div class="sec-label">Plan (demo)</div><div class="seg mb-5"><button class="${!pro?'on':''}" onclick="closeModal();setPlan('free')">Free</button><button class="${pro?'on':''}" onclick="closeModal();setPlan('pro')">${I('crown','sm')} Pro</button></div>
+ ${PLAN_TEST()?`<div class="sec-label">Plan (prueba)</div><div class="seg mb-5"><button class="${!pro?'on':''}" onclick="closeModal();setPlan('free')">Free</button><button class="${pro?'on':''}" onclick="closeModal();setPlan('pro')">${I('crown','sm')} Pro</button></div>`:''}${syncLine()}
  ${pro?`<div class="sec-label">Workspace</div><div class="flex gap-2 mb-5"><select class="inp" onchange="S.ws=this.value;S.sel=new Set();closeModal();render()">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button class="btn" style="min-height:48px" aria-label="Nuevo workspace" onclick="wsModal()">${I('plus')}</button></div>`:`<button class="cta gold mb-3" onclick="upgrade()">${I('crown')} Actualizar a Pro</button><button class="btn w-full mb-4" style="min-height:50px" onclick="closeModal();proIntro()">${I('sparkles','sm')} Qué incluye Pro</button>`}
  <button class="btn w-full" style="min-height:50px" onclick="closeModal();authService.signOut();render()">${I('logout','sm')} Cerrar sesión</button>`)}
 function wsModal(){modal(`<div class="grab"></div><h2 class="m-title mb-4">Nuevo workspace</h2><label class="fld">Nombre</label><input id="wsn" class="inp mb-4" placeholder="Nombre de la marca o perfil" enterkeyhint="done" onkeydown="if(event.key==='Enter')addWs()"><button class="cta" onclick="addWs()">Crear workspace</button>`,'top')}
@@ -473,11 +498,15 @@ function paintIntro(){const el=$('#intro'),p=PS[INTRO],last=p.k==='plan',[tl,tk]
  document.addEventListener('focusout',()=>{tm=setTimeout(()=>{if(!isT(document.activeElement)){b.classList.remove('typing');fit()}},200)});
  document.addEventListener('touchstart',e=>{const a=document.activeElement;if(isT(a)&&!isT(e.target)&&!e.target.closest('label'))a.blur()},{passive:true});})();
 
-render();
-if(!introSeen())proIntro();
-if(session())setTimeout(askNotifPerm,2500);
+function hideSplash(){const e=document.getElementById('splash');if(e){e.classList.add('out');setTimeout(()=>e.remove(),500)}}
+Cloud.onChange(ev=>{if(ev==='out'){render();return}if(ev==='plan'&&session()){const m=$('#modal');if(!m.firstElementChild)render()}});
+(async()=>{try{await Cloud.init()}catch(e){console.warn('nube:',e)}
+ render();
+ if(!introSeen())proIntro();
+ if(session())setTimeout(askNotifPerm,2500);
+ await sleep(500);hideSplash()})();
+setTimeout(hideSplash,8000);
 </script>
-<script>setTimeout(()=>{const e=document.getElementById('splash');if(e){e.classList.add('out');setTimeout(()=>e.remove(),500)}},900)</script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
 </html>

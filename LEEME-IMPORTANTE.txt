@@ -1,0 +1,15 @@
+PublicaYa - proyecto completo (v4)
+
+INCLUYE (todo actualizado):
+  .github/  src/  public/  .gitignore  capacitor.config.json  package.json  README.md  tailwind.config.js
+  - package.json ya trae @capacitor/local-notifications (notificaciones en la barra del teléfono)
+
+NO INCLUYE (nunca me llegaron; siguen como las tienes tú):
+  android-res/  assets/  scripts/  supabase/
+
+CÓMO USAR
+  A) Recomendado: descomprime dentro de tu carpeta de proyecto y reemplaza SOLO public/.
+     Los demás archivos de la raíz (package.json, capacitor.config.json, .github/, README, etc.)
+     reemplázalos solo si no los has modificado, porque tus carpetas scripts/ y android-res/
+     pueden depender de tu package.json y tu workflow.
+  B) Después: npm install   ->  git add .  ->  git commit  ->  git push  ->  generar el APK.

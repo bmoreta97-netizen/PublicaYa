@@ -1,3 +1,20 @@
+# 0. Conexión actual de la app (LÉELO PRIMERO)
+
+La app ya está conectada a Supabase. Pasos para que funcione:
+
+1. En **SQL Editor** ejecuta, en este orden: `schema.sql` (solo si aún no lo corriste) y luego **`02-datos-de-usuario.sql`**.
+2. En **Authentication → Providers → Email**: para probar rápido apaga **Confirm email**. Si lo dejas encendido, al registrarse el cliente recibe un correo y debe confirmarlo antes de entrar (la app ya avisa).
+3. En **Authentication → URL Configuration**: pon en **Site URL** la dirección de tu app (la de GitHub Pages).
+4. La URL y la llave `sb_publishable_...` están en `public/config.js`. Esa llave es pública por diseño. **Nunca** pongas ahí la *secret key* ni la `service_role`.
+
+**Qué se guarda por cliente (tabla `user_state`):** workspaces, cuentas conectadas (simuladas), historial, programadas, contador Free y avisos. Cada cliente solo ve lo suyo (RLS). **El plan** sale de `profiles.plan`, que solo cambia el servidor.
+
+**Probar Pro con un cliente real:** ver el final de `02-datos-de-usuario.sql`.
+
+**Modo prueba:** en `public/config.js`, `TEST_MODE:true` deja el interruptor Free/Pro y el pago simulado para que pruebes. Antes de lanzar ponlo en `false`.
+
+---
+
 # Base de datos de PublicaYa en Supabase
 
 Guía para crear la base de datos donde se guardan los datos de tus clientes.

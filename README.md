@@ -30,5 +30,8 @@ Edita `public/index.html`, sube el número de `CACHE` (por ejemplo `publicaya-v3
 - **Nunca** subas a GitHub la `service_role key` de Supabase, tokens OAuth ni claves de las redes. Van como *secrets* en Supabase/GitHub.
 - La `anon key` de Supabase sí puede ir en el front-end si activas RLS en todas las tablas.
 
+## Nube (Supabase)
+Ya conectada: registro, inicio de sesión, plan y datos por cliente. Guía en `supabase/README.md` (sección 0). Configuración en `public/config.js`.
+
 ## Pendiente (de simulado a real)
-Supabase (auth, storage, cola de publicación con pg_cron + Edge Functions) y las APIs oficiales de cada red.
+Pago (Lemon Squeezy/Stripe), subida de videos a Storage, cola de publicación con pg_cron + Edge Functions y las APIs oficiales de cada red.
