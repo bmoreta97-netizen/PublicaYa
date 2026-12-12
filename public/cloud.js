@@ -6,7 +6,7 @@ const C=window.PY_CONFIG||{};
 const KEYS=['py_ws','py_acc','py_history','py_sched','py_used','py_notifs'];   /* datos que se guardan por usuario */
 const LS={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const enabled=!!(C.SUPABASE_URL&&C.SUPABASE_KEY&&window.supabase&&window.supabase.createClient);
-let sb=null,user=null,plan='free',timer=null,flushing=false,status='idle',onChange=()=>{};
+let sb=null,user=null,plan='free',timer=null,flushing=false,status='idle',noTable=false,onChange=()=>{};
 let dirty=new Set((()=>{try{return JSON.parse(LS.get('py_dirty')||'[]')}catch{return[]}})());
 const saveDirty=()=>LS.set('py_dirty',JSON.stringify([...dirty]));
 
@@ -34,7 +34,11 @@ async function loadPlan(){
 
 async function load(){
  const r=await sb.from('user_state').select('key,value').eq('user_id',user.id);
- if(r.error)throw r.error;
+ if(r.error){
+  /* la tabla user_state aún no existe en Supabase: se entra igual y los datos quedan solo en este teléfono */
+  if(r.error.code==='PGRST205'||r.error.code==='42P01'||/schema cache|does not exist|Could not find the table/i.test(r.error.message||'')){noTable=true;status='setup';await loadPlan();onChange();return}
+  throw r.error}
+ noTable=false;
  const rows=Object.fromEntries((r.data||[]).map(x=>[x.key,x.value]));
  KEYS.forEach(k=>{
   if(dirty.has(k))return;                                   /* cambio local aún sin subir: se conserva */
@@ -43,7 +47,7 @@ async function load(){
  if(dirty.size)flush()}
 
 async function flush(){
- if(!enabled||!user||flushing||!dirty.size)return;
+ if(!enabled||!user||flushing||!dirty.size||noTable)return;
  flushing=true;status='saving';onChange();
  const keys=[...dirty],now=new Date().toISOString(),rows=[];
  keys.forEach(k=>{const raw=LS.get(k);if(raw===null)return;try{rows.push({user_id:user.id,key:k,value:JSON.parse(raw),updated_at:now})}catch{}});
@@ -54,8 +58,14 @@ async function flush(){
  flushing=false;onChange();
  if(dirty.size&&status!=='error')timer=setTimeout(flush,300)}
 
+/* entra con este usuario: borra datos de otra persona, descarga los suyos; si falla la red, no deja la sesión a medias */
+async function enter(u){
+ if(LS.get('py_uid')!==u.id)wipeLocal();setUser(u);
+ try{await load()}catch(e){user=null;try{await sb.auth.signOut()}catch{}throw new Error(msg(e))}
+ return user}
 const Cloud={
  enabled,
+ noTable:()=>noTable,
  testMode:!!C.TEST_MODE,
  onChange(f){onChange=f||(()=>{})},
  user:()=>user,
@@ -86,7 +96,7 @@ const Cloud={
  async signIn(email,pw){
   const r=await sb.auth.signInWithPassword({email,password:pw});
   if(r.error)throw new Error(msg(r.error));
-  if(LS.get('py_uid')!==r.data.user.id)wipeLocal();setUser(r.data.user);await load();return user},
+  return enter(r.data.user)},
 
  /* devuelve {confirm:true} si Supabase exige confirmar el correo antes de entrar */
  async signUp(email,pw){
@@ -95,7 +105,7 @@ const Cloud={
   const u=r.data&&r.data.user;
   if(u&&Array.isArray(u.identities)&&u.identities.length===0)throw new Error(msg('User already registered'));
   if(!r.data.session)return{confirm:true};
-  if(LS.get('py_uid')!==r.data.user.id)wipeLocal();setUser(r.data.user);await load();return{confirm:false}},
+  await enter(r.data.user);return{confirm:false}},
 
  /* la app Android recibe el enlace publicaya://auth#access_token=... del correo de confirmación */
  async handleUrl(url){
@@ -106,7 +116,7 @@ const Cloud={
   const r=await sb.auth.setSession({access_token:at,refresh_token:rt});
   if(r.error)throw new Error(msg(r.error));
   const u=r.data.user||(r.data.session&&r.data.session.user);if(!u)return null;
-  if(LS.get('py_uid')!==u.id)wipeLocal();setUser(u);await load();return{user,type:p.get('type')||''}},
+  await enter(u);return{user,type:p.get('type')||''}},
  landing:()=>landing,
  native,
  redirect,
@@ -118,7 +128,7 @@ const Cloud={
   return pend.catch(()=>{}).then(()=>s&&s.auth.signOut().catch(()=>{})).then(()=>wipeLocal())},
 
  /* la app avisa cada vez que guarda una clave en localStorage */
- touch(k){if(!enabled||!user||!KEYS.includes(k))return;dirty.add(k);saveDirty();status='pending';clearTimeout(timer);timer=setTimeout(flush,700);onChange()},
+ touch(k){if(!enabled||!user||!KEYS.includes(k))return;dirty.add(k);saveDirty();status=noTable?'setup':'pending';clearTimeout(timer);timer=setTimeout(flush,700);onChange()},
  flush};
 window.Cloud=Cloud;
 })();
