@@ -131,6 +131,7 @@ function render(){
    <button class="iconbtn md:hidden" aria-label="Menú" onclick="menuModal()">${I('menu')}</button></div></div></header>
   <main class="max-w-6xl mx-auto px-4 py-5 ${S.tab==='studio'?'':'nobar'}"><div id="notifs">${notifBar()}</div>${{studio:viewStudio,sched:viewSched,acc:viewAcc,hist:viewHist}[S.tab]()}</main>
   <nav class="bnav">${TABS.map(([k,l,ic])=>`<button class="${S.tab===k?'on':''}" onclick="S.tab='${k}';window.scrollTo(0,0);render()"><span class="pillnav">${I(ic)}</span>${l}${k==='sched'&&nS?`<span class="cnt">${nS}</span>`:''}</button>`).join('')}</nav>`;
+ setTimeout(()=>window.__kbSync&&window.__kbSync(),80);
  if(S.wantPro){S.wantPro=false;setTimeout(()=>upgrade(),400)}
  const v=$('#vid');if(v&&S.seek)v.addEventListener('loadedmetadata',()=>{v.currentTime=S.seek},{once:true});
 }
@@ -184,7 +185,7 @@ function modeSwitch(){return`<div class="seg mb-4">${[['video','Video','video'],
 function mediaPanel(){
  if(S.mode==='image')return`${S.imgs.length?`<div class="flex justify-between items-center mb-3"><span class="chip">${S.imgs.length} imagen(es)</span><button class="link mut" onclick="rmImgs()">Quitar todas</button></div><div class="thumbs">${S.imgs.map((m,i)=>`<div class="th"><img src="${m.url}" alt=""><button aria-label="Quitar" onclick="rmImg(${i})">${I('x')}</button></div>`).join('')}</div>`:''}
  <label class="drop ${S.imgs.length?'compact':''}" ondragover="event.preventDefault()" ondrop="event.preventDefault();loadImgs(event.dataTransfer.files)">${S.imgs.length?`${I('plus')}<b style="font-size:15px">Añadir más imágenes</b>`:`<div class="dic">${I('image')}</div><b>Toca para elegir imágenes</b><span>JPG, PNG o WebP · varias = carrusel</span><span>Máx.: TikTok 35 · IG 10 · FB 10 · X 4</span>`}<input type="file" accept="image/*" multiple class="hidden" onchange="loadImgs(this.files)"></label>`;
- if(!S.url)return`<label class="drop" ondragover="event.preventDefault()" ondrop="event.preventDefault();loadVideo(event.dataTransfer.files[0])"><div class="dic">${I('upload')}</div><b>Toca para elegir un video</b><span>MP4, MOV o WebM · vertical 9:16 recomendado</span><input type="file" accept="video/*" class="hidden" onchange="loadVideo(this.files[0])"></label>`;
+ if(!S.url)return`<label class="drop" ondragover="event.preventDefault()" ondrop="event.preventDefault();loadVideo(event.dataTransfer.files[0])"><div class="dic">${I('upload')}</div><b>Toca para elegir un video</b><span>MP4, MOV o WebM · vertical 9:16 recomendado</span><input type="file" accept="video/*" class="hidden" onchange="loadVideo(this.files[0]);this.value=''"></label>`;
  const m=S.meta;
  return`<label class="row mb-3"><span class="ot flex items-center gap-2 text-sm font-semibold">${I('frame','sm')} Zonas seguras 9:16</span><input type="checkbox" class="sw" ${S.safe?'checked':''} onchange="S.safe=this.checked?'tiktok':null;render()"></label>
   ${S.safe?`<div class="seg mb-3">${Object.entries(SZ).map(([k,z])=>`<button class="${S.safe===k?'on':''}" onclick="S.safe='${k}';render()">${z.n}</button>`).join('')}</div>`:''}
@@ -213,9 +214,18 @@ function subSet(k,v){S.sub[k]=v;const e=$('#sub');if(e)e.outerHTML=subEl()}
 function subTick(){const v=$('#vid'),e=$('#sub');if(v&&e)e.textContent=SUBS[Math.floor(v.currentTime/2)%SUBS.length]}
 function useFrame(){const v=$('#vid');if(!v||!S.meta)return toast('El video aún no está listo.','err');const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);S.cover=c.toDataURL('image/jpeg',.85);toast('Portada guardada ✓','ok');render()}
 function upCover(f){if(!f)return;const r=new FileReader();r.onload=()=>{S.cover=r.result;toast('Portada subida ✓','ok');render()};r.readAsDataURL(f)} // TODO subir portada a Storage
-function loadVideo(f){if(!f||!f.type.startsWith('video/'))return toast('Elige un archivo de video.','err');if(S.url)URL.revokeObjectURL(S.url);S.file=f;S.url=URL.createObjectURL(f);S.meta=null;S.seek=0;S.cover=null;render();
- const v=document.createElement('video');v.preload='metadata';v.src=S.url;v.onloadedmetadata=()=>{S.meta={d:v.duration,w:v.videoWidth,h:v.videoHeight};if(S.tab==='studio'&&!S.busy)render()}}
-function loadImgs(fl){for(const f of fl)if(f.type.startsWith('image/'))S.imgs.push({file:f,url:URL.createObjectURL(f)});render()}
+const VEXT=/\.(mp4|mov|m4v|webm|mkv|3gp|avi)$/i,IEXT=/\.(jpe?g|png|webp|gif|heic|heif)$/i;
+function loadVideo(f){if(!f)return;
+ if(!(f.type||'').startsWith('video/')&&!VEXT.test(f.name||''))return toast('Elige un archivo de video (MP4, MOV o WebM).','err');
+ if(!f.size)return toast('No se pudo leer ese archivo. Vuelve a elegirlo desde la galería.','err');
+ if(f.size>2*1024**3)return toast('El video pesa más de 2 GB. Elige uno más corto o comprímelo.','err');
+ if(S.url)URL.revokeObjectURL(S.url);S.file=f;S.url=URL.createObjectURL(f);S.meta=null;S.seek=0;S.cover=null;render();
+ const u=S.url,v=document.createElement('video');let fin=0;const done=()=>{fin=1;v.onloadedmetadata=v.onerror=null;v.removeAttribute('src');try{v.load()}catch{}};
+ v.preload='metadata';v.muted=true;v.src=u;
+ v.onloadedmetadata=()=>{if(S.url===u){S.meta={d:v.duration,w:v.videoWidth,h:v.videoHeight};if(S.tab==='studio'&&!S.busy)render()}done()};
+ v.onerror=()=>{if(fin)return;done();if(S.url===u)toast('No se pudo previsualizar este video (códec no compatible). Si falla al publicar, conviértelo a MP4 (H.264).','err')};
+ setTimeout(()=>{if(!fin)done()},10000)}
+function loadImgs(fl){let bad=0;for(const f of fl){if(f.size&&((f.type||'').startsWith('image/')||IEXT.test(f.name||'')))S.imgs.push({file:f,url:URL.createObjectURL(f)});else bad++}if(bad)toast(bad+' archivo(s) no se pudieron añadir (no son imágenes válidas).','err');render()}
 function tiles(){const L=social.list(S.ws);if(!L.length)return`<div class="empty" style="padding:24px 8px"><div class="eic">${I('link')}</div><b>Sin cuentas conectadas</b><span class="text-sm">Este workspace aún no tiene redes.</span><button class="btn mt-3" onclick="S.tab='acc';render()">Conectar una cuenta</button></div>`;
  return`<div class="tgrid">${L.map(a=>{const p=PL(a.pid),k=a.pid+'|'+a.h,on=S.sel.has(k),dis=S.mode==='image'&&!p.img;return`<button class="tile ${on?'on':''}" style="${dis?'opacity:.4':''}" onclick="pick('${k}')"><span class="ico">${p.l}</span><span class="min-w-0 flex-1"><b class="block truncate text-sm">${p.name}</b><span class="block truncate t2 text-xs">${esc(a.h)}${dis?' · solo video':''}</span></span><span class="chk">${I('check')}</span></button>`}).join('')}</div>`}
 function pick(k){const p=PL(k.split('|')[0]);if(S.mode==='image'&&!p.img)return toast(p.name+' solo admite video.','err');
@@ -251,21 +261,22 @@ const paintQ=()=>{const q=$('#queue');if(q)q.innerHTML=queueHTML()};
 function upd(j,i,pct,label){j.pct=pct;j.label=label;const a=$('#st-'+i),b=$('#pg-'+i);if(a)a.textContent=label;if(b)b.style.width=pct+'%'}
 async function runJob(i,attempt){const j=S.jobs[i],p=PL(j.pid),pro=plan()==='pro';Object.assign(j,{st:'run',err:null,pct:0,label:'Iniciando…'});paintQ();
  try{if(S.ff&&pro)await videoProcessorService.optimize(S.snap.media,p,pc=>upd(j,i,pc/3,'Optimizando '+pc+'%'));else upd(j,i,33,'Sin optimizar');
-  const r=await social.publish(S.snap.media,p,j.text,pc=>upd(j,i,33+pc*.67,'Subiendo '+pc+'%'),attempt);
+  let r,le;for(let a=0;a<3;a++){try{r=await social.publish(S.snap.media,p,j.text,pc=>upd(j,i,33+pc*.67,'Subiendo '+pc+'%'),attempt+a);break}catch(x){le=x;if(a<2){Object.assign(j,{label:`Reintentando (${a+2}/3)…`,pct:33});paintQ();await sleep(1500*(a+1))}}}if(!r)throw le;
   Object.assign(j,{st:'ok',pct:100,label:'Publicado',url:r.url});addHist(j)}
- catch(e){Object.assign(j,{st:'err',err:e.message,label:'Falló'});toast(p.name+': '+e.message,'err')}paintQ()}
+ catch(e){Object.assign(j,{st:'err',err:e.message,label:'Falló'});notify(`No se pudo publicar «${S.snap.name}» en ${p.name} (${j.h}) tras 3 intentos: ${e.message}`)}paintQ()}
 async function retry(i){await runJob(i,1);const j=S.jobs&&S.jobs[i];if(j&&j.st==='ok'){toast(PL(j.pid).name+' publicado ✓ · míralo en Historial','ok');S.jobs.splice(i,1);if(!S.jobs.length)S.jobs=null;render()}}
 function addHist(j){const h=social.history();let e=h.find(x=>x.id===S.eid);if(!e){e={id:S.eid=Date.now(),name:S.snap.name,date:new Date().toLocaleString('es'),nets:[]};h.unshift(e)}
  e.nets.push({pid:j.pid,h:j.h,url:j.url,views:rnd(300,48000),ret:rnd(28,78)});social.saveHistory(h)}
-async function publish(){const pro=plan()==='pro';const mx=maxStep();if(mx<3){go(mx);return toast(stepMsg(mx),'err')}
+async function publish(){if(S.busy)return;const pro=plan()==='pro';const mx=maxStep();if(mx<3){go(mx);return toast(stepMsg(mx),'err')}
  if(S.mode==='video'&&!S.file)return toast('Sube un video primero.','err');if(S.mode==='image'&&!S.imgs.length)return toast('Sube al menos una imagen.','err');
  if(!S.sel.size)return toast('Selecciona al menos una red.','err');
  if(S.mode==='image'){const bad=pids().filter(i=>S.imgs.length>PL(i).img);if(bad.length)return toast('Demasiadas imágenes para: '+bad.map(i=>PL(i).name).join(', '),'err')}
  if(!pro&&used()>=3)return upgrade('Agotaste las 3 publicaciones de prueba del plan Free.');
+ if(S.when!=='sched'&&navigator.onLine===false)return toast('Sin conexión a internet. Conéctate y vuelve a intentar.','err');
  if(S.when==='sched'){const ts=S.at?new Date(S.at).getTime():0;if(!ts||ts<Date.now()+6e4)return toast('Elige y guarda una fecha y hora futuras (mínimo 1 minuto desde ahora).','err');
   const id=Date.now(),texts={};pids().forEach(i=>texts[i]=textFor(i)||S.text);
   const l=social.sched();l.push({id,ts,at:S.at,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,name:S.mode==='video'?S.file.name:S.imgs.length+' imagen(es)',targets:targets(),texts});social.saveSched(l);SCHED_MEDIA[id]=media();
-  try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch{}if(!pro)store.set('py_used',used()+1);
+  askNotifPerm();if(!pro)store.set('py_used',used()+1);
   toast('Programada para '+fmtDate(ts),'ok');resetStudio();S.tab='sched';return render()} // TODO: subir el archivo a Storage y crear el job programado en el backend
  if(!pro)store.set('py_used',used()+1);
  S.busy=true;S.eid=null;S.snap={name:S.mode==='video'?S.file.name:S.imgs.length+' imagen(es)',media:media()};S.jobs=targets().map(t=>({...t,text:textFor(t.pid),st:'wait',pct:0,label:'En espera'}));render();
@@ -286,7 +297,7 @@ async function runSched(id){if(RUNNING.has(id))return;const e=social.sched().fin
  const res=await Promise.all(e.targets.map(async t=>{let err='';for(let a=0;a<3;a++){try{const r=await social.publish(SCHED_MEDIA[id],PL(t.pid),(e.texts||{})[t.pid],()=>{},a);return{...t,url:r.url}}catch(x){err=x.message;if(a<2)await sleep(1500*(a+1))}}return{...t,err}}));
  RUNNING.delete(id);const ok=res.filter(r=>!r.err),bad=res.filter(r=>r.err);
  if(ok.length){const h=social.history();h.unshift({id:Date.now(),name:e.name,date:new Date().toLocaleString('es'),sched:{ts:e.ts,at:t0},nets:ok.map(r=>({pid:r.pid,h:r.h,url:r.url,views:rnd(300,48000),ret:rnd(28,78)}))});social.saveHistory(h);
-  toast(`Publicada${late?' (con retraso)':''}: ${e.name} → ${ok.map(r=>PL(r.pid).name).join(', ')}`,'ok')}
+  toast(`Publicada${late?' (con retraso)':''}: ${e.name} → ${ok.map(r=>PL(r.pid).name).join(', ')}`,'ok');sysNotify('PublicaYa · Publicado',`«${e.name}» ya está en ${ok.map(r=>PL(r.pid).name).join(', ')}`)}
  if(bad.length){const l=social.sched(),x=l.find(y=>y.id===id);if(x){x.targets=bad.map(({pid,h})=>({pid,h}));x.state='failed';x.errs=Object.fromEntries(bad.map(b=>[b.pid+'|'+b.h,b.err]));social.saveSched(l)}
   bad.forEach(b=>notify(`Falló la publicación programada «${e.name}» en ${PL(b.pid).name} (${b.h}) tras 3 intentos: ${b.err}`))}
  else{social.saveSched(social.sched().filter(y=>y.id!==id));delete SCHED_MEDIA[id]}
@@ -297,8 +308,16 @@ setInterval(()=>{if(!session())return;const now=Date.now();social.sched().forEac
 function notifBar(){return store.get('py_notifs',[]).map(n=>`<div class="notif">${I('alert')}<div class="flex-1 text-sm">${esc(n.msg)}<div class="text-xs t2 mt-1">${n.t}</div></div><button class="iconbtn" style="width:34px;height:34px;border-radius:10px" aria-label="Cerrar" onclick="dismissN(${n.id})">${I('x','sm')}</button></div>`).join('')}
 const paintN=()=>{const e=$('#notifs');if(e)e.innerHTML=notifBar()};
 function dismissN(id){store.set('py_notifs',store.get('py_notifs',[]).filter(n=>n.id!==id));paintN()}
+/* Notificación del sistema: nativa en la APK (Capacitor LocalNotifications) o web en el navegador */
+const LN=()=>window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;
+async function askNotifPerm(){try{const ln=LN();if(ln){const p=await ln.checkPermissions();if(p.display!=='granted')await ln.requestPermissions();
+  try{await ln.createChannel({id:'publicaya',name:'Avisos de publicación',importance:5,visibility:1,vibration:true})}catch{}return}
+ if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch{}}
+async function sysNotify(title,body){try{const ln=LN();if(ln){const p=await ln.checkPermissions();if(p.display!=='granted')return;
+  await ln.schedule({notifications:[{id:Math.floor(Date.now()%2147483000),title,body,channelId:'publicaya'}]});return}
+ if('Notification' in window&&Notification.permission==='granted'){const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg)return reg.showNotification(title,{body,icon:'icons/icon-192.png'});new Notification(title,{body})}}catch{}}
 function notify(msg){store.set('py_notifs',[{id:Date.now()+rnd(0,999),msg,t:fmtDate(Date.now())},...store.get('py_notifs',[])].slice(0,20));toast('⚠ '+msg,'err');
- try{if('Notification' in window&&Notification.permission==='granted')new Notification('PublicaYa',{body:msg})}catch{}paintN()}
+ sysNotify('PublicaYa · Falló una publicación',msg);paintN()}
 
 /* ---- Quitar video / imágenes (OJO: en onclick="" "URL" es document.URL; se usa window.URL) ---- */
 function rmVideo(){if(S.url)window.URL.revokeObjectURL(S.url);Object.assign(S,{file:null,url:null,meta:null,cover:null,seek:0});toast('Video quitado');render()}
@@ -444,15 +463,19 @@ function paintIntro(){const el=$('#intro'),p=PS[INTRO],last=p.k==='plan',[tl,tk]
 
 /* ---- Teclado: sube el formulario para ver lo que escribes ---- */
 (function(){const b=document.body,v=window.visualViewport,de=document.documentElement.style,
- isT=e=>e&&e.matches&&e.matches('input:not([type=checkbox]):not([type=range]):not([type=file]),textarea');let tm;
- const fit=()=>{const h=v?v.height:innerHeight;de.setProperty('--vvh',h+'px');de.setProperty('--vvt',(v?v.offsetTop:0)+'px')};
+ isT=e=>e&&e.matches&&e.matches('input:not([type=checkbox]):not([type=range]):not([type=file]),textarea');let tm,base=innerHeight,bw=innerWidth;
+ const kbOpen=()=>{if(innerWidth!==bw){bw=innerWidth;base=innerHeight}const h=v?v.height:innerHeight;base=Math.max(base,h,innerHeight);return base-h>120};
+ const sync=()=>{b.classList.toggle('typing',isT(document.activeElement)&&kbOpen())};window.__kbSync=sync;
+ const fit=()=>{const h=v?v.height:innerHeight;de.setProperty('--vvh',h+'px');de.setProperty('--vvt',(v?v.offsetTop:0)+'px');sync()};
  if(v){v.addEventListener('resize',fit);v.addEventListener('scroll',fit)}addEventListener('resize',fit);fit();
- document.addEventListener('focusin',e=>{if(!isT(e.target))return;clearTimeout(tm);b.classList.add('typing');
+ document.addEventListener('focusin',e=>{if(!isT(e.target))return;clearTimeout(tm);setTimeout(sync,400);
   setTimeout(()=>{fit();try{e.target.scrollIntoView({block:'center',behavior:'smooth'})}catch{}},350)});
- document.addEventListener('focusout',()=>{tm=setTimeout(()=>{if(!isT(document.activeElement)){b.classList.remove('typing');fit()}},200)});})();
+ document.addEventListener('focusout',()=>{tm=setTimeout(()=>{if(!isT(document.activeElement)){b.classList.remove('typing');fit()}},200)});
+ document.addEventListener('touchstart',e=>{const a=document.activeElement;if(isT(a)&&!isT(e.target)&&!e.target.closest('label'))a.blur()},{passive:true});})();
 
 render();
 if(!introSeen())proIntro();
+if(session())setTimeout(askNotifPerm,2500);
 </script>
 <script>setTimeout(()=>{const e=document.getElementById('splash');if(e){e.classList.add('out');setTimeout(()=>e.remove(),500)}},900)</script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
