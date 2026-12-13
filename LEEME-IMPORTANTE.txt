@@ -1,4 +1,7 @@
-PublicaYa - proyecto COMPLETO (v19)
+PublicaYa - proyecto COMPLETO (v20)
+
+Novedad v20: páginas legales (privacidad, términos, eliminar datos) para las aprobaciones de las redes, y docs/GUIA-CONEXION-REDES.md.
+ANTES DE SUBIR: abre public/config.js y pon CONTACT_EMAIL y OWNER_NAME.
 
 Novedad v19: la portada NATIVA de Android ahora es solo el color de fondo (sin logo), y pasa directo
 a la portada nítida de la app (public/index.html). Cambiaron: capacitor.config.json, scripts/brand-android.py,

@@ -35,3 +35,6 @@ Ya conectada: registro, inicio de sesión, plan y datos por cliente. Guía en `s
 
 ## Pendiente (de simulado a real)
 Pago (Lemon Squeezy/Stripe), subida de videos a Storage, cola de publicación con pg_cron + Edge Functions y las APIs oficiales de cada red.
+
+## Conectar las redes de los clientes
+Ver `docs/GUIA-CONEXION-REDES.md` (camino gratis, orden, pasos y textos para los formularios).
