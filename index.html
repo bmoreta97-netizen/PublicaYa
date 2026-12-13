@@ -193,13 +193,31 @@ function viewStudio(){const pro=plan()==='pro',left=Math.max(3-used(),0),mx=maxS
  const done=[stepOk(0),stepOk(1),!!(S.text.title||S.text.desc),S.when==='sched'&&!!S.at],
  info=[['Contenido','Elige el video o las imágenes'],['Redes','¿Dónde quieres publicar?'],['Texto','Título, descripción y hashtags'],['Publicar','Revisa y publica o programa']],
  nm=vid?(S.file?esc(S.file.name.slice(0,26)):'Sin video'):S.imgs.length+' imagen(es)',nets=pids().map(i=>PL(i).name).join(', ');
- const body=st===0?modeSwitch()+mediaPanel():st===1?tiles()+(pro?'':`<div class="tip">${I('info','sm')}<span>Free: 3 publicaciones de prueba en todas tus redes. Pro: ilimitadas.</span></div>`):st===2?textCard():
-  `<div class="sum"><div><span>Contenido</span><b>${nm}</b></div><div><span>Redes</span><b>${S.sel.size?esc(nets):'Ninguna'}</b></div><div><span>Cuándo</span><b>${S.when==='sched'?(S.at?fmtDate(new Date(S.at)):'Sin fecha'):'Ahora'}</b></div>${pro?'':`<div><span>Pruebas</span><b>${left}/3</b></div>`}</div>${whenCard()}<div class="mt-6">${procCard()}</div>`;
+ const body=st===0?modeSwitch()+mediaPanel():st===1?netBar()+tiles()+(pro?'':`<div class="tip">${I('info','sm')}<span>Free: 3 publicaciones de prueba en todas tus redes. Pro: ilimitadas.</span></div>`):st===2?textCard():
+  `${whenCard()}${netList()}<div class="sum" style="margin-top:18px"><div><span>Contenido</span><b>${nm}</b></div><div><span>Cuándo</span><b>${S.when==='sched'?(S.at?fmtDate(new Date(S.at)):'Sin fecha'):'Ahora'}</b></div>${pro?'':`<div><span>Pruebas</span><b>${left}/3</b></div>`}</div><div class="mt-6">${procCard()}</div>`;
  const q=S.jobs?`<div class="card mb-4"><div class="flex items-center justify-between gap-2 flex-wrap"><b>${S.busy?'Subiendo a tus redes…':'No se pudo publicar en estas redes'}</b>${S.busy?'<span class="pill ac"><span class="dot"></span> En curso</span>':`<button class="btn sm" onclick="S.jobs=null;render()">Descartar</button>`}</div><div id="queue" class="grid gap-3 mt-3">${queueHTML()}</div></div>`:'';
  return`<div class="max-w-xl mx-auto">${q}<div class="steps">${info.map((x,i)=>`<button class="sp ${i===st?'on':''} ${done[i]&&i!==st?'ok':''} ${i>mx?'locked':''}" aria-disabled="${i>mx}" onclick="go(${i})"><i>${done[i]&&i!==st?I('check'):i+1}</i>${x[0]}</button>`).join('')}</div>
- <div class="card"><div class="flex items-start justify-between gap-3 mb-5"><div><div class="sec-label" style="margin-bottom:4px">Paso ${st+1} de 4</div><h2 class="stt">${info[st][0]}</h2><p class="text-sm t2 mt-1">${info[st][1]}</p></div></div>${body}</div>
+ ${st>0?miniPrev(st):''}<div class="card${st>0?' sheet2':''}"><div class="flex items-start justify-between gap-3 mb-5"><div><div class="sec-label" style="margin-bottom:4px">Paso ${st+1} de 4</div><h2 class="stt">${info[st][0]}</h2><p class="text-sm t2 mt-1">${info[st][1]}</p></div></div>${body}</div>
  <div class="abar"><div class="max-w-xl mx-auto flex gap-3">${st>0?`<button class="btn bk" onclick="go(${st-1})" aria-label="Atrás">${I('arrowL')}</button>`:''}${st<3?`<button class="cta" onclick="nextStep()">Siguiente ${I('arrowR')}</button>`:`<button class="cta" ${S.busy?'disabled':''} onclick="publish()">${S.busy?'Publicando…':S.when==='sched'?`${I('calendar')} Programar publicación`:`${I('send')} Publicar ahora`}</button>`}</div></div></div>`}
 /* Pasos: no se puede avanzar sin completar los anteriores; sí se puede volver atrás */
+
+/* ===== Estudio: vista previa compacta + ayudas de los pasos 2-4 ===== */
+function selAll(){social.list(S.ws).forEach(a=>{const p=PL(a.pid);if(S.mode==='image'&&!p.img)return;S.sel.add(a.pid+'|'+a.h)});render()}
+function selNone(){S.sel.clear();render()}
+function netBar(){const L=social.list(S.ws),tot=new Set(L.map(a=>a.pid)).size,n=pids().length;
+ return`<div class="flex items-center gap-2 mb-3"><span class="chip">${n?`${n} de ${tot} redes`:'Ninguna elegida'}</span><span class="text-xs t3">Elige una, varias o todas</span></div>`}
+function netList(){const T=targets();
+ return`<div class="sec-label" style="margin-top:18px">Se publicará en</div><div class="sum">${T.length?T.map(t=>{const p=PL(t.pid);return`<div class="nrw"><span class="ico">${p.l}</span><span class="min-w-0 flex-1"><b class="block">${p.name}</b><span class="block t2 text-xs">${esc(t.h)}</span></span><span class="pill ok"><span class="dot"></span> Listo</span></div>`}).join(''):'<div><span>Ninguna red elegida</span></div>'}</div>`}
+function miniPrev(st){const vid=S.mode==='video',nets=pids(),t=(S.perNet&&S.nets[S.tn]?S.nets[S.tn].title:S.text.title)||'',
+ media=vid?(S.url?`<video src="${S.url}#t=0.1" muted playsinline preload="metadata"></video>`:''):(S.imgs[0]?`<img src="${S.imgs[0].url}" alt="">`:''),
+ dur=vid&&S.meta?`<span class="chip">${I('clock','sm')} ${fmtDur(S.meta.d)}</span>`:'',
+ tl=st===1?[['check','Todas','selAll()',false],['x','Limpiar','selNone()',false]]
+  :st===2?(S.perNet?nets.slice(0,3).map(i=>['',PL(i).name.split(' ')[0],`S.tn='${i}';render()`,S.tn===i,PL(i).l]):[['sparkles','IA',"var e=$('#aitopic');if(e)e.focus()",false]])
+  :[['send','Ahora',"S.when='now';render()",S.when==='now'],['calendar','Programar',"S.when='sched';render()",S.when==='sched']];
+ return`<div class="stagev mp-w"><div class="preview vp mp">${media}<div class="mpt" id="pvt">${esc(t)}</div>
+ <div class="vtop"><div class="segs">${[0,1,2,3].map(i=>`<i class="${i<=st?'on':''}"></i>`).join('')}</div><div class="flex items-center justify-between gap-2"><span class="chip">${nets.length} red${nets.length===1?'':'es'}</span>${dur}</div></div>
+ ${nets.length?`<div class="orbs">${nets.map(i=>`<span class="orb">${PL(i).l}</span>`).join('')}</div>`:''}</div>
+ <div class="vtools">${tl.map(([ic,l,fn,on,raw])=>`<button class="vt ${on?'on':''}" onclick="${fn}" aria-label="${l}"><span>${raw||I(ic)}</span><small>${l}</small></button>`).join('')}</div></div>`}
 function stepOk(i){
  if(i===0)return S.mode==='video'?!!S.file:S.imgs.length>0;
  if(i===1)return S.sel.size>0;
@@ -265,14 +283,14 @@ function tiles(){const L=social.list(S.ws);if(!L.length)return`<div class="empty
  return`<div class="tgrid">${L.map(a=>{const p=PL(a.pid),k=a.pid+'|'+a.h,on=S.sel.has(k),dis=S.mode==='image'&&!p.img;return`<button class="tile ${on?'on':''}" style="${dis?'opacity:.4':''}" onclick="pick('${k}')"><span class="ico">${p.l}</span><span class="min-w-0 flex-1"><b class="block truncate text-sm">${p.name}</b><span class="block truncate t2 text-xs">${esc(a.h)}${dis?' · solo video':''}</span></span><span class="chk">${I('check')}</span></button>`}).join('')}</div>`}
 function pick(k){const p=PL(k.split('|')[0]);if(S.mode==='image'&&!p.img)return toast(p.name+' solo admite video.','err');
  if(S.sel.has(k))S.sel.delete(k);else{S.sel.add(k)}render()}
-function textCard(){const pro=plan()==='pro',ps=pids();
- return`<div class="opt" style="margin-top:0"><div class="ot">${I('sparkles')}Asistente IA${pro?'':'<span class="pro">PRO</span>'}</div><div class="flex gap-2 mt-3"><input id="aitopic" class="inp" placeholder="Tema o palabras clave"><button class="btn shrink-0" style="min-height:48px" onclick="aiFill()">Generar</button></div></div>
- <div class="mt-4 mb-3"><div class="seg"><button class="${!S.perNet?'on':''}" onclick="S.perNet=false;render()">Mismo texto</button><button class="${S.perNet?'on':''}" onclick="setPer()">Por red</button></div>
- <div class="text-xs t3 mt-2">${S.perNet?'Cada red con su propio texto':'El mismo texto en todas las redes'+(S.sel.size&&pids().includes('x')?' · X admite 280 caracteres':'')}</div></div>
- ${S.perNet?(ps.map(tf).join('')||'<p class="text-xs t2">Selecciona redes para personalizar.</p>'):tf('all')}`}
+function textCard(){const pro=plan()==='pro',ps=pids();if(S.perNet&&!ps.includes(S.tn))S.tn=ps[0];
+ const seg=`<div class="seg"><button class="${!S.perNet?'on':''}" onclick="S.perNet=false;render()">Igual en todas</button><button class="${S.perNet?'on':''}" onclick="setPer()">Distinto por red</button></div><div class="text-xs t3 mt-2 mb-4">${S.perNet?'Cada red con su propio texto':'El mismo texto en todas las redes'+(S.sel.size&&ps.includes('x')?' · X admite 280 caracteres':'')}</div>`;
+ const ai=`<div class="opt" style="margin-top:0"><div class="ot">${I('sparkles')}Asistente IA (opcional)${pro?'':'<span class="pro">PRO</span>'}</div><div class="od">Escribe un tema y la IA redacta el título y la descripción. Tú puedes cambiarlos.</div><div class="flex gap-2 mt-3"><input id="aitopic" class="inp" placeholder="Tema o palabras clave"><button class="btn shrink-0" style="min-height:48px" onclick="aiFill()">Generar</button></div></div>`;
+ const tabs=S.perNet&&ps.length?`<div class="ntabs">${ps.map(i=>`<button class="${S.tn===i?'on':''}" onclick="S.tn='${i}';render()">${PL(i).name.split(' ')[0]}</button>`).join('')}</div>`:'';
+ return seg+ai+tabs+(S.perNet?(ps.length?tf(S.tn):'<p class="text-xs t2 mt-4">Selecciona redes para personalizar.</p>'):tf('all'))}
 function tf(k){const t=k==='all'?S.text:(S.nets[k]||={...S.text}),p=k==='all'?null:PL(k),e=(n,lb,ph,r)=>`<label class="fld">${lb}</label>`+(r?`<textarea rows="3" class="inp" placeholder="${ph}" oninput="setT('${k}','${n}',this.value)">${esc(t[n])}</textarea>`:`<input class="inp" placeholder="${ph}" value="${esc(t[n])}" oninput="setT('${k}','${n}',this.value)">`);
  return`${p?`<div class="flex items-center gap-2 mt-5"><span class="ico" style="width:30px;height:30px;border-radius:9px">${p.l}</span><b>${p.name}</b><span class="text-xs t3 ml-auto">límite ${p.cap} <span id="cc-${k}"></span></span></div><div class="tip">${I('info','sm')}<span>${p.tip}</span></div>`:''}${e('title','Título','Escribe un título')}${e('desc','Descripción','Cuenta de qué trata…',1)}${e('tags','Hashtags','#hashtags separados por espacios')}`}
-function setT(k,n,v){(k==='all'?S.text:S.nets[k])[n]=v;const e=$('#cc-'+k);if(e){const t=S.nets[k],c=(t.desc+' '+t.tags).length,cap=PL(k).cap;e.textContent='· '+c+'/'+cap;e.style.color=c>cap?'var(--er)':''}}
+function setT(k,n,v){(k==='all'?S.text:S.nets[k])[n]=v;const pt=$('#pvt');if(pt&&n==='title'&&(k==='all'||k===S.tn))pt.textContent=v;const e=$('#cc-'+k);if(e){const t=S.nets[k],c=(t.desc+' '+t.tags).length,cap=PL(k).cap;e.textContent='· '+c+'/'+cap;e.style.color=c>cap?'var(--er)':''}}
 function setPer(){S.perNet=true;pids().forEach(i=>{const t=S.nets[i]||={...S.text};for(const k in t)if(!t[k])t[k]=S.text[k]});render()}
 async function aiFill(){if(plan()==='free')return upgrade('El generador con IA es exclusivo del plan Pro.');const tp=$('#aitopic').value.trim();if(!tp)return toast('Escribe un tema o palabras clave.','err');
  if(S.perNet&&pids().length)for(const i of pids())S.nets[i]=await aiService.generate(tp,i);else{S.perNet=false;S.text=await aiService.generate(tp,pids()[0]||'instagram')}toast('Texto generado ✨','ok');render()}

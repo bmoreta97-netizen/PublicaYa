@@ -136,3 +136,22 @@ header{background:rgba(6,10,21,.62);border-bottom:1px solid rgba(128,151,255,.16
 .qc.ok{background:var(--oks);color:var(--ok);border:1px solid rgba(52,211,153,.3)}.qc.wa{background:rgba(245,184,90,.12);color:#F5B85A;border:1px solid rgba(245,184,90,.3)}
 .qdash{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border:1.5px dashed var(--bd2);border-radius:16px;font-weight:600;cursor:pointer;color:var(--tx)}
 .vtools.l{right:auto;left:8px}
+
+/* ===== Estudio v3: vista previa compacta y panel inferior (pasos 2-4) ===== */
+.stagev.mp-w{width:100%;margin-bottom:0}
+.preview.mp{height:250px;border-radius:30px}
+.mp video,.mp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.9}
+.mp::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(20,8,60,.35),transparent 38%,rgba(10,6,40,.75))}
+.mpt{position:absolute;left:16px;right:84px;bottom:36px;z-index:2;font-weight:800;font-size:19px;line-height:1.15;color:#fff;text-shadow:0 2px 10px #000b;overflow-wrap:anywhere}
+.vtop{z-index:3}
+.orbs{position:absolute;left:12px;top:62px;display:grid;gap:8px;z-index:3}
+.orb{width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:#0B1228;display:grid;place-items:center;overflow:hidden;box-shadow:0 8px 18px -6px #000}
+.orb svg,.orb img{width:20px;height:20px}
+.stagev.mp-w .vtools{top:58px}
+.card.sheet2{margin-top:-30px;position:relative;z-index:4;border-radius:30px 30px 24px 24px;border-top:1px solid rgba(128,151,255,.38);background:linear-gradient(180deg,#1B2552,#0D132B 92%);padding-top:22px}
+.card.sheet2::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:5px;background:var(--bd2)}
+.ntabs{display:flex;gap:8px;margin:16px 0 4px}
+.ntabs button{flex:1;padding:10px 4px;border-radius:14px;border:1px solid var(--bd);background:var(--bx);font-size:13.5px;font-weight:600;color:var(--t2)}
+.ntabs button.on{background:var(--grad);border-color:transparent;color:#fff}
+.nrw{align-items:center}
+.sum>.nrw{display:flex;gap:12px;justify-content:flex-start}
