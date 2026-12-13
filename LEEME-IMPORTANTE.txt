@@ -1,11 +1,12 @@
-PublicaYa - proyecto COMPLETO (v18)
+PublicaYa - proyecto COMPLETO (v19)
 
-1) SUPABASE (una sola vez): abre supabase/02-datos-de-usuario.sql, copia todo, pégalo en
-   Supabase -> SQL Editor -> New query -> Run.  Crea la tabla "user_state" (datos de cada cliente).
+Novedad v19: la portada NATIVA de Android ahora es solo el color de fondo (sin logo), y pasa directo
+a la portada nítida de la app (public/index.html). Cambiaron: capacitor.config.json, scripts/brand-android.py,
+assets/splash.png, assets/splash-dark.png y android-res.zip.
+
+1) SUPABASE (una sola vez): supabase/02-datos-de-usuario.sql -> pégalo en SQL Editor -> Run.
 2) SUPABASE -> Authentication -> URL Configuration -> Redirect URLs -> agrega:  publicaya://auth
-3) GITHUB: sube TODO el contenido de esta carpeta (son solo 35 archivos; incluye la carpeta oculta .github).
-   Debe estar el archivo android-res.zip (es el logo de Android) y scripts/.
+3) GITHUB: sube TODO el contenido de esta carpeta (incluye la carpeta oculta .github).
 4) GitHub -> Actions -> "Construir app Android (APK)" -> Run workflow.
-   Si falta algo, el workflow se detiene con un mensaje en rojo que dice qué falta.
-5) DESINSTALA la app vieja del celular e instala el APK nuevo.
-   Dentro de la app: menu (☰) -> abajo dice "PublicaYa v18 · app Android". Si no dice v18, es un APK viejo.
+5) DESINSTALA la app vieja e instala el APK nuevo.
+   Menú (☰) -> abajo dice la versión de la app.
