@@ -1,15 +1,18 @@
-PublicaYa - proyecto completo (v4)
+PublicaYa - proyecto COMPLETO (v21)
 
-INCLUYE (todo actualizado):
-  .github/  src/  public/  .gitignore  capacitor.config.json  package.json  README.md  tailwind.config.js
-  - package.json ya trae @capacitor/local-notifications (notificaciones en la barra del teléfono)
+Novedad v21: REDISEÑO visual de toda la app (Estudio paso 1-4, Cuentas, Historial, Programadas, acceso y ventanas).
+Archivos nuevos/cambiados: public/theme.css (nuevo), public/index.html, public/sw.js. Todo lo demás igual que v20.
 
-NO INCLUYE (nunca me llegaron; siguen como las tienes tú):
-  android-res/  assets/  scripts/  supabase/
+Novedad v20: páginas legales (privacidad, términos, eliminar datos) para las aprobaciones de las redes, y docs/GUIA-CONEXION-REDES.md.
+ANTES DE SUBIR: abre public/config.js y pon CONTACT_EMAIL y OWNER_NAME.
 
-CÓMO USAR
-  A) Recomendado: descomprime dentro de tu carpeta de proyecto y reemplaza SOLO public/.
-     Los demás archivos de la raíz (package.json, capacitor.config.json, .github/, README, etc.)
-     reemplázalos solo si no los has modificado, porque tus carpetas scripts/ y android-res/
-     pueden depender de tu package.json y tu workflow.
-  B) Después: npm install   ->  git add .  ->  git commit  ->  git push  ->  generar el APK.
+Novedad v19: la portada NATIVA de Android ahora es solo el color de fondo (sin logo), y pasa directo
+a la portada nítida de la app (public/index.html). Cambiaron: capacitor.config.json, scripts/brand-android.py,
+assets/splash.png, assets/splash-dark.png y android-res.zip.
+
+1) SUPABASE (una sola vez): supabase/02-datos-de-usuario.sql -> pégalo en SQL Editor -> Run.
+2) SUPABASE -> Authentication -> URL Configuration -> Redirect URLs -> agrega:  publicaya://auth
+3) GITHUB: sube TODO el contenido de esta carpeta (incluye la carpeta oculta .github).
+4) GitHub -> Actions -> "Construir app Android (APK)" -> Run workflow.
+5) DESINSTALA la app vieja e instala el APK nuevo.
+   Menú (☰) -> abajo dice la versión de la app.
