@@ -277,3 +277,28 @@ header{background:rgba(6,10,21,.62);border-bottom:1px solid rgba(128,151,255,.16
 .cta.gold::after{mix-blend-mode:overlay}
 .cta.gold svg,.btn.gold svg{stroke:#2a1a00}
 .perks li svg{stroke:var(--gold)!important;background:rgba(228,190,122,.2)}
+
+/* ===== Ajustes v22 ===== */
+/* 1) Sin barras de desplazamiento visibles (el scroll táctil sigue funcionando) */
+*{scrollbar-width:none;-ms-overflow-style:none}
+*::-webkit-scrollbar{display:none;width:0;height:0}
+html,body{scrollbar-width:none}
+/* 2) Pasos 2-4: barra compacta de una línea en lugar de la vista previa grande */
+.fbar{display:flex;align-items:center;gap:8px;height:42px;padding:0 10px;border-radius:14px;background:var(--glass);border:1px solid var(--bd2);margin-bottom:10px;min-width:0}
+.fb-ic{display:grid;place-items:center;color:var(--ac);flex:none}
+.fbar>b{flex:1;min-width:0;font-size:13.5px;font-weight:700}
+.fb-p{flex:none;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(128,151,255,.14);color:#C7D1FF}
+.fb-nets{display:flex;flex:none;padding-left:4px}
+.fb-nets .ico{width:22px;height:22px;border-radius:7px;margin-left:-4px;border:1.5px solid #0F1630;box-shadow:none}
+.fb-nets .ico svg,.fb-nets .ico img{width:12px;height:12px}
+.pb-sheet.solo{margin:0;align-self:flex-start;border-radius:24px;border-width:1px;padding:16px;background:linear-gradient(180deg,rgba(24,34,72,.92),rgba(12,18,42,.95))}
+.pb-sheet.solo::before{display:none}
+.pb-tl{display:flex;gap:8px;flex:none}
+.fb-tool{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:var(--t2);background:rgba(8,13,30,.6);border:1px solid var(--bd2)}
+.fb-tool b{font-size:12.5px;font-weight:800}
+.fb-tool.on{color:#fff;background:var(--grad);border-color:transparent;box-shadow:0 8px 18px -8px rgba(128,151,255,.95)}
+/* 3) Modo imágenes: "+ Añadir más imágenes" compacto, pegado a las miniaturas */
+.drop.compact{min-height:0!important;height:88px;padding:0 16px;flex-direction:row;gap:10px;margin-top:10px;border-radius:20px;background:rgba(12,18,40,.5)}
+.drop.compact svg{width:22px;height:22px;flex:none}
+.drop.compact b{font-size:15px}
+.thumbs{margin-bottom:0}
