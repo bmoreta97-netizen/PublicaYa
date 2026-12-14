@@ -175,7 +175,7 @@ function upgrade(why){modal(`<div class="grab"></div><div class="pro-hero"><span
  <p class="text-xs t3 mb-4">${Cloud.enabled&&!Cloud.testMode?'El pago se conectará pronto; el plan se activa automáticamente al pagar.':'Simulación de pruebas. En producción el pago crea la suscripción y el plan cambia solo.'}</p>
  <button id="pay" class="cta gold mb-3" onclick="pay()">Pagar $12/mes</button><button class="btn w-full" style="min-height:50px" onclick="closeModal()">Ahora no</button>`)}
 async function pay(){const b=$('#pay');b.textContent='Procesando pago…';try{await billingService.checkout()}catch(e){b.textContent='Pagar $12/mes';return toast(e.message,'err')}closeModal();toast('Ahora eres Pro 🎉','ok');render()}
-const APP_V='22';
+const APP_V='23';
 function syncLine(){if(!Cloud.enabled)return'';if(Cloud.noTable())return`<div class="tip mb-4" style="margin-top:0">${I('alert','sm')}<span>La base de datos aún no está lista: tus datos se guardan solo en este teléfono.</span></div>`;const st=Cloud.status(),n=Cloud.pending(),ok=st==='ok'||st==='idle'&&!n;
  return`<div class="tip mb-4" style="margin-top:0">${I(ok?'check':st==='error'?'alert':'refresh','sm')}<span>${ok?'Tus datos están guardados en la nube.':st==='error'?'Sin conexión: tus cambios se subirán cuando vuelva internet.':'Guardando en la nube…'}</span></div>`}
 function menuModal(){const pro=plan()==='pro',ws=social.wsList(),em=(session().email||'');

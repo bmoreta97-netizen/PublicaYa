@@ -253,8 +253,6 @@ header{background:rgba(6,10,21,.62);border-bottom:1px solid rgba(128,151,255,.16
 .nc .flex-1,.nc b,.nc .ac-sp{text-align:left}
 
 /* Inicio de sesión */
-.auth{position:relative;isolation:isolate}
-.auth::before{content:"";position:absolute;z-index:-1;left:50%;top:-60px;width:520px;height:420px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(128,151,255,.38),rgba(139,92,246,.16) 55%,transparent 75%);filter:blur(10px)}
 .auth-hero h1{font-size:34px}
 .auth-nets{gap:10px}
 .auth-nets .ico{width:48px;height:48px;border-radius:16px;background:var(--glass);border-color:var(--bd2);box-shadow:0 14px 24px -14px #000;animation:floaty 3.4s ease-in-out infinite}
@@ -302,3 +300,28 @@ html,body{scrollbar-width:none}
 .drop.compact svg{width:22px;height:22px;flex:none}
 .drop.compact b{font-size:15px}
 .thumbs{margin-bottom:0}
+
+/* ===== v22.1: arreglo de encuadre (intro + login) ===== */
+/* La página nunca debe ser más ancha que la pantalla (si no, el teléfono la encoge y se puede mover de lado) */
+html,body{max-width:100%}
+body{overflow-x:clip}
+/* Resplandor del login como fondo (no ocupa espacio ni ensancha la página) */
+.auth{background:radial-gradient(420px 320px at 50% 70px,rgba(128,151,255,.30),rgba(139,92,246,.12) 55%,transparent 75%) no-repeat}
+/* Login compacto: cabe completo en la pantalla sin desplazarse */
+.auth{padding:14px 18px calc(12px + env(safe-area-inset-bottom,0px));gap:12px;justify-content:center}
+.auth-hero .brand-logo{height:34px}
+.auth-hero h1{font-size:26px;margin:12px 0 6px}
+.auth-hero p{font-size:13.5px;line-height:1.35}
+.auth-nets{margin-top:12px;gap:8px}
+.auth-nets .ico{width:40px;height:40px;border-radius:13px}
+.auth-card{padding:16px;border-radius:24px}
+.auth-card .m-title{font-size:20px}
+.auth-card .text-sm{margin-bottom:8px!important}
+.auth-card .inp{min-height:44px;padding-top:9px;padding-bottom:9px}
+.auth-card .fld{margin-top:8px}
+.auth-card .cta{min-height:50px;margin-top:8px!important}
+.auth-card .or{margin:8px 0}
+.auth-card .btn{min-height:44px}
+.auth-card .text-center.mt-4{margin-top:8px!important}
+/* pantallas bajitas: se oculta lo decorativo para que todo quepa */
+@media (max-height:700px){.auth-hero p,.auth-nets{display:none}.auth-hero h1{margin:10px 0 0}.auth{gap:8px;padding-top:8px}.auth-card{padding:14px}.auth-card .text-sm{margin-bottom:4px!important}}

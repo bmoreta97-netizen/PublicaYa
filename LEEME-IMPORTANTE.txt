@@ -1,5 +1,6 @@
 PublicaYa - proyecto COMPLETO (v21)
 
+Novedad v23: arreglo de encuadre de la presentación inicial y del inicio de sesión (ya no se desplazan ni se ven más anchos que la pantalla).
 Novedad v22: ajustes visuales (sin barras de scroll, barra compacta en pasos 2-4, bloque compacto de imágenes, paso 4 alineado arriba).
 Novedad v21: REDISEÑO visual de toda la app (Estudio paso 1-4, Cuentas, Historial, Programadas, acceso y ventanas).
 Archivos nuevos/cambiados: public/theme.css (nuevo), public/index.html, public/sw.js. Todo lo demás igual que v20.
