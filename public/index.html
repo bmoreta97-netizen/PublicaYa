@@ -121,7 +121,7 @@ const social={
  /* TODO: borrar en cada red con su API (YouTube videos.delete, Facebook DELETE /{id}, X DELETE /2/tweets/:id). Verifica si TikTok e Instagram permiten borrar por API; si no, guía al usuario a borrarlo a mano. */
  async removeRemote(n){await sleep(rnd(300,700));return true},
  history(){return store.get('py_history',[])},saveHistory(h){store.set('py_history',h)},
- sched(){return store.get('py_sched',[])},saveSched(s){store.set('py_sched',s)}}; // TODO: guardar video en Storage y programar con un job (pg_cron / BullMQ delayed)
+ sched(){return store.get('py_sched',[])},saveSched(s){store.set('py_sched',s);ND_AT=0;NEXT_DUE=0}}; // TODO: guardar video en Storage y programar con un job (pg_cron / BullMQ delayed)
 
 /* ================= ESTADO ================= */
 const S={intro:true,tab:'studio',step:0,ws:'w1',mode:'video',imgs:[],file:null,url:null,meta:null,seek:0,cover:null,safe:null,sel:new Set(),perNet:false,
@@ -175,7 +175,7 @@ function upgrade(why){modal(`<div class="grab"></div><div class="pro-hero"><span
  <p class="text-xs t3 mb-4">${Cloud.enabled&&!Cloud.testMode?'El pago se conectará pronto; el plan se activa automáticamente al pagar.':'Simulación de pruebas. En producción el pago crea la suscripción y el plan cambia solo.'}</p>
  <button id="pay" class="cta gold mb-3" onclick="pay()">Pagar $12/mes</button><button class="btn w-full" style="min-height:50px" onclick="closeModal()">Ahora no</button>`)}
 async function pay(){const b=$('#pay');b.textContent='Procesando pago…';try{await billingService.checkout()}catch(e){b.textContent='Pagar $12/mes';return toast(e.message,'err')}closeModal();toast('Ahora eres Pro 🎉','ok');render()}
-const APP_V='23';
+const APP_V='24';
 function syncLine(){if(!Cloud.enabled)return'';if(Cloud.noTable())return`<div class="tip mb-4" style="margin-top:0">${I('alert','sm')}<span>La base de datos aún no está lista: tus datos se guardan solo en este teléfono.</span></div>`;const st=Cloud.status(),n=Cloud.pending(),ok=st==='ok'||st==='idle'&&!n;
  return`<div class="tip mb-4" style="margin-top:0">${I(ok?'check':st==='error'?'alert':'refresh','sm')}<span>${ok?'Tus datos están guardados en la nube.':st==='error'?'Sin conexión: tus cambios se subirán cuando vuelva internet.':'Guardando en la nube…'}</span></div>`}
 function menuModal(){const pro=plan()==='pro',ws=social.wsList(),em=(session().email||'');
@@ -270,7 +270,7 @@ function pubView(left,pro){const vid=S.mode==='video',n=pids().length,d=S.meta&&
  <div class="pb-sheet solo"><div class="flex items-center justify-between gap-3"><h2 class="stt" style="font-size:22px">¿Cuándo sale?</h2><div class="pb-tl"><button class="fb-tool ${S.ff&&pro?'on':''}" aria-label="Calidad máxima" title="Calidad máxima" onclick="gate('ff',{checked:!S.ff})">${I('bolt','sm')}</button>${vid?`<button class="fb-tool ${S.subs&&pro?'on':''}" aria-label="Subtítulos automáticos" title="Subtítulos automáticos" onclick="gate('subs',{checked:!S.subs})"><b>CC</b></button>`:''}</div></div>
  <div class="seg mt-3"><button class="${S.when==='now'?'on':''}" onclick="S.when='now';render()">${I('send','sm')} Ahora</button><button class="${sched?'on':''}" onclick="S.when='sched';render()">${I('calendar','sm')} Programar</button></div>
  ${sched?`<div class="pb-days mt-3">${days.map(x=>`<button class="pb-d ${dk(x)===sel?'on':''}" onclick="pbDay('${dk(x)}')"><small>${x.toLocaleDateString('es',{weekday:'narrow'}).toUpperCase()}</small><b>${x.getDate()}</b></button>`).join('')}</div>
- <div class="pb-fields"><button class="pb-f ${S.at?'ok':''}" onclick="pkOpen()"><span><small>Fecha</small><b>${S.at?S.at.slice(8,10)+'/'+S.at.slice(5,7)+'/'+S.at.slice(0,4):'dd/mm/aaaa'}</b></span>${I('calendar')}</button><button class="pb-f ${S.at?'ok':''}" onclick="pkOpen()"><span><small>Hora</small><b>${tm||'--:--'}</b></span>${I('clock')}</button></div>
+ <div class="pb-fields"><button class="pb-f ${S.at?'ok':''}" onclick="pkOpen('d')"><span><small>Fecha</small><b>${S.at?S.at.slice(8,10)+'/'+S.at.slice(5,7)+'/'+S.at.slice(0,4):'dd/mm/aaaa'}</b></span>${I('calendar')}</button><button class="pb-f ${S.at?'ok':''}" onclick="pkOpen('t')"><span><small>Hora</small><b>${tm||'--:--'}</b></span>${I('clock')}</button></div>
  ${S.at?`<div class="text-xs mt-2" style="color:var(--ok)">✓ Se publicará el ${new Date(S.at).toLocaleString('es',{dateStyle:'long',timeStyle:'short'})} (${Intl.DateTimeFormat().resolvedOptions().timeZone})</div>`:'<div class="text-xs mt-2 t3">Elige un día y una hora para programar.</div>'}`:`<div class="pb-now">${I('send')}<span>Se publica al instante en las redes que elegiste.</span></div>`}<details class="pb-more"><summary>${I('bolt','sm')} Mejoras y detalles por red</summary>${procCard()}</details></div>`}
 /* Pasos: no se puede avanzar sin completar los anteriores; sí se puede volver atrás */
 function stepOk(i){
@@ -414,7 +414,11 @@ async function runSched(id){if(RUNNING.has(id))return;const e=social.sched().fin
   bad.forEach(b=>notify(`Falló la publicación programada «${e.name}» en ${PL(b.pid).name} (${b.h}) tras 3 intentos: ${b.err}`))}
  else{social.saveSched(social.sched().filter(y=>y.id!==id));delete SCHED_MEDIA[id]}
  if(S.tab==='sched'||S.tab==='hist')render()}
-setInterval(()=>{if(!session())return;const now=Date.now();social.sched().forEach(e=>{if(e.ts<=now&&e.state!=='failed'&&!RUNNING.has(e.id))runSched(e.id)})},1000);
+/* El reloj de programadas ya no lee y convierte el almacenamiento cada segundo: solo mira la memoria y relee cuando toca (o cada 15 s por si cambió desde otro dispositivo). */
+let NEXT_DUE=0,ND_AT=0;
+setInterval(()=>{if(document.hidden&&Date.now()<NEXT_DUE)return;if(!session())return;const now=Date.now();
+ if(now<NEXT_DUE&&now-ND_AT<15000)return;ND_AT=now;const l=social.sched();NEXT_DUE=Infinity;
+ l.forEach(e=>{if(e.state==='failed'||RUNNING.has(e.id))return;if(e.ts<=now)runSched(e.id);else NEXT_DUE=Math.min(NEXT_DUE,e.ts)})},1000);
 
 /* ---- Avisos persistentes (hasta que el usuario los cierre) ---- */
 function notifBar(){return store.get('py_notifs',[]).map(n=>`<div class="notif">${I('alert')}<div class="flex-1 text-sm">${esc(n.msg)}<div class="text-xs t2 mt-1">${n.t}</div></div><button class="iconbtn" style="width:34px;height:34px;border-radius:10px" aria-label="Cerrar" onclick="dismissN(${n.id})">${I('x','sm')}</button></div>`).join('')}
@@ -438,27 +442,35 @@ function rmImgs(){S.imgs.forEach(m=>window.URL.revokeObjectURL(m.url));S.imgs=[]
 
 /* ---- Selector de fecha y hora propio: Borrar · Hoy · Guardar ---- */
 let PK=null;const p2=n=>String(n).padStart(2,'0');
-function pkOpen(){const b=S.at?new Date(S.at):new Date(Date.now()+36e5);PK={y:b.getFullYear(),m:b.getMonth(),d:b.getDate(),h:b.getHours(),i:b.getMinutes(),vy:b.getFullYear(),vm:b.getMonth()};pkDraw(1)}
+function pkOpen(mode){ /* mode: 'd' = solo fecha · 't' = solo hora · sin valor = fecha y hora (whenCard) */const b=S.at?new Date(S.at):new Date(Date.now()+36e5);PK={mode,y:b.getFullYear(),m:b.getMonth(),d:b.getDate(),h:b.getHours(),i:b.getMinutes(),vy:b.getFullYear(),vm:b.getMonth()};pkDraw(1)}
 function pkScroll(){document.querySelectorAll('#pk .pk-col').forEach(c=>{const x=c.querySelector('.sel');if(x)c.scrollTop=x.offsetTop-c.clientHeight/2+x.clientHeight/2})}
 function pkDraw(first){ /* primera vez crea el modal; después solo actualiza lo que cambió (sin animación ni saltos) */
  if(first||!$('#pk')){modal(pkHTML());pkScroll();return}
  const t=document.createElement('div');t.innerHTML=pkHTML();
- $('#pk-cal').replaceWith(t.querySelector('#pk-cal'));$('#pk-sum').innerHTML=t.querySelector('#pk-sum').innerHTML;
+ const cal=$('#pk-cal');if(cal)cal.replaceWith(t.querySelector('#pk-cal'));$('#pk-sum').innerHTML=t.querySelector('#pk-sum').innerHTML;
  document.querySelectorAll('#pk .pk-col').forEach((c,n)=>c.querySelectorAll('.pk-i').forEach((b,x)=>b.classList.toggle('sel',x===PK[n?'i':'h'])))}
 function pkHTML(){const{vy,vm}=PK,t=new Date(),off=(new Date(vy,vm,1).getDay()+6)%7,cells=[];
  for(let k=0;k<42;k++){const c=new Date(vy,vm,1-off+k),sel=c.getFullYear()===PK.y&&c.getMonth()===PK.m&&c.getDate()===PK.d;cells.push(`<button class="pk-d ${c.getMonth()!==vm?'dim':''} ${sel?'sel':''} ${c.toDateString()===t.toDateString()?'today':''}" onclick="pkDay(${c.getFullYear()},${c.getMonth()},${c.getDate()})">${c.getDate()}</button>`)}
  const col=(max,k)=>`<div class="pk-col">${Array.from({length:max},(_,x)=>`<button class="pk-i ${x===PK[k]?'sel':''}" onclick="PK.${k}=${x};pkDraw()">${p2(x)}</button>`).join('')}</div>`;
- return`<div id="pk"><div class="grab"></div><div class="flex flex-wrap gap-3"><div id="pk-cal" style="flex:1;min-width:230px"><div class="flex items-center justify-between mb-2"><b class="text-sm pk-m">${new Date(vy,vm,1).toLocaleDateString('es',{month:'long',year:'numeric'})}</b><span class="flex gap-2"><button class="iconbtn" style="width:38px;height:38px;border-radius:11px" aria-label="Mes anterior" onclick="pkMonth(-1)">${I('chevL','sm')}</button><button class="iconbtn" style="width:38px;height:38px;border-radius:11px" aria-label="Mes siguiente" onclick="pkMonth(1)">${I('chevR','sm')}</button></span></div>
- <div class="pk-g">${['L','M','X','J','V','S','D'].map(x=>`<span class="t2 text-xs">${x}</span>`).join('')}${cells.join('')}</div></div><div class="pk-cols flex gap-1">${col(24,'h')}${col(60,'i')}</div></div>
- <div id="pk-sum" class="text-sm t2 mt-4 text-center">Seleccionado: <b style="color:var(--tx)">${p2(PK.d)}/${p2(PK.m+1)}/${PK.y} ${p2(PK.h)}:${p2(PK.i)}</b></div>
- <div class="grid grid-cols-3 gap-2 mt-3"><button class="btn" style="min-height:50px" onclick="pkClear()">Borrar</button><button class="btn" style="min-height:50px" onclick="pkToday()">Hoy</button><button class="cta" style="padding:12px;font-size:15px" onclick="pkSave()">Guardar</button></div></div>`}
+ return`<div id="pk" class="${PK.mode==='t'?'pk-t':''}"><div class="grab"></div><div class="flex flex-wrap gap-3">${PK.mode==='t'?'':`<div id="pk-cal" style="flex:1;min-width:230px"><div class="flex items-center justify-between mb-2"><b class="text-sm pk-m">${new Date(vy,vm,1).toLocaleDateString('es',{month:'long',year:'numeric'})}</b><span class="flex gap-2"><button class="iconbtn" style="width:38px;height:38px;border-radius:11px" aria-label="Mes anterior" onclick="pkMonth(-1)">${I('chevL','sm')}</button><button class="iconbtn" style="width:38px;height:38px;border-radius:11px" aria-label="Mes siguiente" onclick="pkMonth(1)">${I('chevR','sm')}</button></span></div>
+ <div class="pk-g">${['L','M','X','J','V','S','D'].map(x=>`<span class="t2 text-xs">${x}</span>`).join('')}${cells.join('')}</div></div>`}${PK.mode==='d'?'':`<div class="pk-cols flex gap-1">${col(24,'h')}${col(60,'i')}</div>`}</div>
+ <div id="pk-sum" class="text-sm t2 mt-4 text-center">Seleccionado: <b style="color:var(--tx)">${PK.mode==='t'?'':p2(PK.d)+'/'+p2(PK.m+1)+'/'+PK.y}${PK.mode==='d'?'':(PK.mode==='t'?'':' ')+p2(PK.h)+':'+p2(PK.i)}</b></div>
+ <div class="grid grid-cols-3 gap-2 mt-3"><button class="btn" style="min-height:50px" onclick="pkClear()">Borrar</button><button class="btn" style="min-height:50px" onclick="pkToday()">${PK.mode==='t'?'Ahora':'Hoy'}</button><button class="cta" style="padding:12px;font-size:15px" onclick="pkSave()">Guardar</button></div></div>`}
 function pkMonth(n){const d=new Date(PK.vy,PK.vm+n,1);PK.vy=d.getFullYear();PK.vm=d.getMonth();pkDraw()}
 function pkDay(y,m,d){Object.assign(PK,{y,m,d,vy:y,vm:m});pkDraw()}
-function pkToday(){const n=new Date(Date.now()+3e5);Object.assign(PK,{y:n.getFullYear(),m:n.getMonth(),d:n.getDate(),h:n.getHours(),i:n.getMinutes(),vy:n.getFullYear(),vm:n.getMonth()});pkDraw();pkScroll()}
-function pkClear(){S.at='';closeModal();toast('Fecha borrada');render()}
-function pkSave(){const iso=`${PK.y}-${p2(PK.m+1)}-${p2(PK.d)}T${p2(PK.h)}:${p2(PK.i)}`,ts=new Date(iso).getTime();
- if(ts<Date.now()+6e4)return toast('Esa fecha y hora ya pasó. Elige al menos 1 minuto más adelante.','err');
- S.at=iso;closeModal();toast('✓ Guardado: '+fmtDate(ts),'ok');render()}
+function pkToday(){const n=new Date(Date.now()+3e5),t=new Date();
+ if(PK.mode==='d')Object.assign(PK,{y:t.getFullYear(),m:t.getMonth(),d:t.getDate(),vy:t.getFullYear(),vm:t.getMonth()});
+ else if(PK.mode==='t')Object.assign(PK,{h:n.getHours(),i:n.getMinutes()});
+ else Object.assign(PK,{y:n.getFullYear(),m:n.getMonth(),d:n.getDate(),h:n.getHours(),i:n.getMinutes(),vy:n.getFullYear(),vm:n.getMonth()});
+ pkDraw();pkScroll()}
+function pkClear(){S.at='';closeModal();toast('Fecha y hora borradas');render()}
+function pkSave(){const now=Date.now(),cur=S.at||'',m=PK.mode,nh=()=>{const b=new Date(now+36e5);return p2(b.getHours())+':'+p2(b.getMinutes())},ymd=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+ let D=m==='t'?(cur?cur.slice(0,10):ymd(new Date(now))):`${PK.y}-${p2(PK.m+1)}-${p2(PK.d)}`,T=m==='d'?(cur?cur.slice(11):nh()):`${p2(PK.h)}:${p2(PK.i)}`,ts=new Date(D+'T'+T).getTime(),nota='';
+ if(ts<now+6e4){
+  if(m==='d'){T=nh();ts=new Date(D+'T'+T).getTime();nota=' · hora ajustada a '+T;if(ts<now+6e4)return toast('Esa fecha ya pasó. Elige hoy o un día más adelante.','err')}
+  else if(m==='t'&&!cur){D=ymd(new Date(now+864e5));ts=new Date(D+'T'+T).getTime();nota=' · esa hora ya pasó hoy, se programó para mañana'}
+  else return toast('Esa fecha y hora ya pasó. Elige al menos 1 minuto más adelante.','err')}
+  S.at=D+'T'+T;closeModal();toast('✓ Guardado: '+fmtDate(ts)+nota,'ok');render()}
 
 /* ================= CUENTAS ================= */
 function viewAcc(){const pro=plan()==='pro',a=social.acc()[S.ws]||{},n=social.list(S.ws).length,tot=PLATFORMS.length,on=PLATFORMS.filter(p=>(a[p.id]||[]).length),off=PLATFORMS.filter(p=>!(a[p.id]||[]).length),conn=on.length;
@@ -587,7 +599,9 @@ function paintIntro(){const el=$('#intro'),p=PS[INTRO],last=p.k==='plan',[tl,tk]
  const kbOpen=()=>{if(innerWidth!==bw){bw=innerWidth;base=innerHeight}const h=v?v.height:innerHeight;base=Math.max(base,h,innerHeight);return base-h>120};
  const sync=()=>{b.classList.toggle('typing',isT(document.activeElement)&&kbOpen())};window.__kbSync=sync;
  const fit=()=>{const h=v?v.height:innerHeight;de.setProperty('--vvh',h+'px');de.setProperty('--vvt',(v?v.offsetTop:0)+'px');sync()};
- if(v){v.addEventListener('resize',fit);v.addEventListener('scroll',fit)}addEventListener('resize',fit);fit();
+ let fr=0;const fitR=()=>{if(fr)return;fr=requestAnimationFrame(()=>{fr=0;fit()})}; /* un solo ajuste por fotograma, no uno por cada evento de scroll */
+ if(v){v.addEventListener('resize',fitR);v.addEventListener('scroll',fitR,{passive:true})}addEventListener('resize',fitR);fit();
+ document.addEventListener('visibilitychange',()=>document.documentElement.classList.toggle('bgp',document.hidden)); /* en segundo plano se pausan las animaciones */
  document.addEventListener('focusin',e=>{if(!isT(e.target))return;clearTimeout(tm);setTimeout(sync,400);
   setTimeout(()=>{fit();try{e.target.scrollIntoView({block:'center',behavior:'smooth'})}catch{}},350)});
  document.addEventListener('focusout',()=>{tm=setTimeout(()=>{if(!isT(document.activeElement)){b.classList.remove('typing');fit()}},200)});

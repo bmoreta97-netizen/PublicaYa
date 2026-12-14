@@ -2,7 +2,8 @@
 :root{--bg:#060A15;--pn:#0F1630;--bx:#151E3F;--bx2:#1D2850;--bd:#222E58;--bd2:#34437A;--ac:#8097FF;--ac2:#5068F0;--nav-h:84px;
 --glass:linear-gradient(160deg,rgba(32,44,88,.72),rgba(15,22,48,.78));--grad:linear-gradient(135deg,#93A6FF,#5068F0 65%,#6D4DF0);
 --glow:0 14px 30px -12px rgba(128,151,255,.85);--ease:cubic-bezier(.2,.8,.2,1)}
-body{background:radial-gradient(620px 360px at 92% -60px,rgba(128,151,255,.30),transparent 70%),radial-gradient(520px 380px at -12% 18%,rgba(139,92,246,.20),transparent 70%),radial-gradient(500px 300px at 50% 110%,rgba(56,189,248,.10),transparent 70%),var(--bg);background-attachment:fixed}
+body{background:var(--bg)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(620px 360px at 92% -60px,rgba(128,151,255,.30),transparent 70%),radial-gradient(520px 380px at -12% 18%,rgba(139,92,246,.20),transparent 70%),radial-gradient(500px 300px at 50% 110%,rgba(56,189,248,.10),transparent 70%)} /* mismo fondo, pero en una capa fija propia: el scroll ya no lo repinta */
 header{background:rgba(6,10,21,.62);border-bottom:1px solid rgba(128,151,255,.16);box-shadow:0 10px 30px -18px #000}
 .brand-name{font-weight:800;background:linear-gradient(90deg,#fff,#B9C5FF);-webkit-background-clip:text;background-clip:text;color:transparent}
 .brand-name em{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -325,3 +326,9 @@ body{overflow-x:clip}
 .auth-card .text-center.mt-4{margin-top:8px!important}
 /* pantallas bajitas: se oculta lo decorativo para que todo quepa */
 @media (max-height:700px){.auth-hero p,.auth-nets{display:none}.auth-hero h1{margin:10px 0 0}.auth{gap:8px;padding-top:8px}.auth-card{padding:14px}.auth-card .text-sm{margin-bottom:4px!important}}
+
+/* ===== v24 · centrado del vacío, selector de hora y rendimiento ===== */
+.md-empty{padding:60px 28px 40px}
+#pk.pk-t .pk-cols{width:100%;justify-content:center;gap:12px}#pk.pk-t .pk-col{width:42%;max-width:140px;height:240px}
+.bnav,header,.abar{will-change:transform}
+html.bgp *{animation-play-state:paused!important}
