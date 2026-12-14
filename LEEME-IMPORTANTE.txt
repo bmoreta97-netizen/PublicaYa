@@ -1,4 +1,7 @@
-PublicaYa - proyecto COMPLETO (v20)
+PublicaYa - proyecto COMPLETO (v21)
+
+Novedad v21: REDISEÑO visual de toda la app (Estudio paso 1-4, Cuentas, Historial, Programadas, acceso y ventanas).
+Archivos nuevos/cambiados: public/theme.css (nuevo), public/index.html, public/sw.js. Todo lo demás igual que v20.
 
 Novedad v20: páginas legales (privacidad, términos, eliminar datos) para las aprobaciones de las redes, y docs/GUIA-CONEXION-REDES.md.
 ANTES DE SUBIR: abre public/config.js y pon CONTACT_EMAIL y OWNER_NAME.
