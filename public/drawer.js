@@ -68,7 +68,7 @@ const Bio={
    const a=this.alt();
    if(a&&a.isAvailable){const r=await a.isAvailable();return r&&r.isAvailable?{ok:true}:{ok:false,why:'Este teléfono no tiene huella disponible o no hay ninguna registrada.'}}
   }catch(e){return{ok:false,why:'No se pudo comprobar la huella en este teléfono.'}}
-  return{ok:false,why:'Esta versión del APK aún no incluye la huella. Instala el APK nuevo (v27).'}},
+  return{ok:false,why:'Este APK no incluye el plugin de huella. Genera un APK nuevo en GitHub (Actions → Construir app Android) e instálalo; en el menú debe decir v28 o superior.'}},
  /* devuelve: ok | cancel | fail | unavail | none */
  async ask(reason){
   asking=true;
