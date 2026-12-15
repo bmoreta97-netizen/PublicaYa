@@ -29,6 +29,10 @@ jobs:
           echo "Iconos aplicados:"; ls -la android/app/src/main/res/mipmap-xxxhdpi/
       - name: Enlace del correo de confirmación (abre la app)
         run: python3 scripts/deeplink-android.py
+      - name: Permiso de huella digital (BiometricPrompt)
+        run: |
+          grep -q 'USE_BIOMETRIC' android/app/src/main/AndroidManifest.xml || sed -i 's#<application#<uses-permission android:name="android.permission.USE_BIOMETRIC" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          grep -n 'USE_BIOMETRIC' android/app/src/main/AndroidManifest.xml
       - name: Copiar la web al proyecto
         run: npx cap sync android
       - name: Comprobar que el APK lleva el logo, el enlace del correo y la web nueva
@@ -36,6 +40,7 @@ jobs:
           grep -q 'android:scheme="publicaya"' android/app/src/main/AndroidManifest.xml || { echo "::error::Falta el enlace publicaya:// en el APK (revisa el paso del enlace del correo)."; exit 1; }
           grep -q "publicaya://auth" android/app/src/main/assets/public/cloud.js || { echo "::error::La web que lleva el APK es vieja: falta public/cloud.js nuevo."; exit 1; }
           grep -qi 'filesystem' android/capacitor.settings.gradle && grep -qi 'share' android/capacitor.settings.gradle || { echo "::error::Faltan los plugins Filesystem y Share en el APK (exportar CSV). Sube el package.json nuevo."; exit 1; }
+          grep -qi 'biometric' android/capacitor.settings.gradle || { echo "::error::Falta el plugin de huella (@aparajita/capacitor-biometric-auth) en el APK. Sube el package.json nuevo al repositorio y vuelve a ejecutar."; exit 1; }
           grep -o "const APP_V='[0-9]*'" android/app/src/main/assets/public/index.html
           echo "Icono aplicado:"; md5sum android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png android-res/mipmap-xxxhdpi/ic_launcher.png
       - name: Cache de Gradle (descargas más rápidas y menos errores)
