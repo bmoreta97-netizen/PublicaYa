@@ -175,7 +175,7 @@ function upgrade(why){modal(`<div class="grab"></div><div class="pro-hero"><span
  <p class="text-xs t3 mb-4">${Cloud.enabled&&!Cloud.testMode?'El pago se conectará pronto; el plan se activa automáticamente al pagar.':'Simulación de pruebas. En producción el pago crea la suscripción y el plan cambia solo.'}</p>
  <button id="pay" class="cta gold mb-3" onclick="pay()">Pagar $12/mes</button><button class="btn w-full" style="min-height:50px" onclick="closeModal()">Ahora no</button>`)}
 async function pay(){const b=$('#pay');b.textContent='Procesando pago…';try{await billingService.checkout()}catch(e){b.textContent='Pagar $12/mes';return toast(e.message,'err')}closeModal();toast('Ahora eres Pro 🎉','ok');render()}
-const APP_V='24';
+const APP_V='25';
 function syncLine(){if(!Cloud.enabled)return'';if(Cloud.noTable())return`<div class="tip mb-4" style="margin-top:0">${I('alert','sm')}<span>La base de datos aún no está lista: tus datos se guardan solo en este teléfono.</span></div>`;const st=Cloud.status(),n=Cloud.pending(),ok=st==='ok'||st==='idle'&&!n;
  return`<div class="tip mb-4" style="margin-top:0">${I(ok?'check':st==='error'?'alert':'refresh','sm')}<span>${ok?'Tus datos están guardados en la nube.':st==='error'?'Sin conexión: tus cambios se subirán cuando vuelva internet.':'Guardando en la nube…'}</span></div>`}
 function menuModal(){const pro=plan()==='pro',ws=social.wsList(),em=(session().email||'');
@@ -519,9 +519,19 @@ async function delRemote(id){closeModal();const h=social.history(),e=h.find(x=>x
  social.saveHistory(h);if(S.eid===id&&S.jobs)S.jobs.forEach(j=>{if(j.st==='ok')Object.assign(j,{st:'del',label:'Eliminado',url:null,pct:0})});toast('Eliminado de todas las redes ✓','ok');render()}
 function rmHist(id){social.saveHistory(social.history().filter(e=>e.id!==id));if(S.eid===id)S.eid=null;closeModal();toast('Quitado del historial');render()}
 function clearHist(){social.saveHistory([]);S.eid=null;closeModal();toast('Historial borrado');render()}
-function exportCsv(){if(plan()==='free')return upgrade('Exportar CSV es exclusivo del plan Pro.');
- const rows=['contenido,fecha,red,cuenta,vistas,retencion_pct',...social.history().flatMap(e=>e.nets.map(n=>[e.name,e.date,PL(n.pid).name,n.h,n.views,n.ret].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')))].join('\n');
-	 modal(`<div class="grab"></div><h2 class="m-title mb-2">Exportar CSV</h2><p class="text-xs t2 mb-3">Simulado. Copia el contenido. TODO: endpoint /api/export que devuelve el archivo descargable.</p><textarea readonly rows="8" class="inp text-xs">${esc(rows)}</textarea><button class="cta mt-4" onclick="closeModal()">Cerrar</button>`)}
+/* Exportar CSV como archivo real: en la web se descarga; en la app Android se guarda y se abre el menú de compartir (Archivos, Drive, WhatsApp…) */
+const csvCell=v=>{let s=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'}; /* el apóstrofo evita que Excel ejecute texto que empiece con = + - @ */
+function csvText(){return'﻿'+['contenido,fecha,red,cuenta,estado,vistas,retencion_pct',...social.history().flatMap(e=>e.nets.map(n=>[e.name,e.date,PL(n.pid).name,n.h,n.removed?'Eliminado':'Publicado',n.views,n.ret].map(csvCell).join(',')))].join('\r\n')+'\r\n'} /* ﻿ = tildes y ñ bien en Excel */
+async function exportCsv(){if(plan()==='free')return upgrade('Exportar CSV es exclusivo del plan Pro.');
+ if(!social.history().length)return toast('Aún no hay publicaciones para exportar.','err');
+ const name='publicaya-historial-'+localISO(new Date()).slice(0,10)+'.csv',txt=csvText(),P=(window.Capacitor&&Capacitor.Plugins)||{};
+ try{
+  if(Cloud.native()){
+   if(!(P.Filesystem&&P.Share))return modal(`<div class="grab"></div><h2 class="m-title mb-2">Actualiza la app</h2><p class="text-sm t2 mb-4">Esta versión del APK no puede guardar archivos. Instala el APK nuevo (v25 o superior) para exportar el CSV.</p><button class="cta" onclick="closeModal()">Entendido</button>`);
+   const r=await P.Filesystem.writeFile({path:name,data:txt,directory:'CACHE',encoding:'utf8'});
+   await P.Share.share({title:'Historial de PublicaYa',text:name,url:r.uri,dialogTitle:'Guardar o enviar el CSV'});return}
+  const url=window.URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>window.URL.revokeObjectURL(url),4000);toast('✓ Archivo descargado: '+name,'ok')}
+ catch(e){if(/cancel|dismiss/i.test((e&&e.message)||''))return;toast('No se pudo exportar el archivo.','err')}}
 
 /* ================= INTRO (pantalla completa, antes del acceso) ================= */
 const G=(n,i)=>PLATFORMS.find(p=>p.id===n).l;
