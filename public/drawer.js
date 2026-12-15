@@ -22,10 +22,11 @@ Object.assign(IC,{
  doc:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
  grid:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
  moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
- play:'<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/>'});
+ play:'<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'});
 
 /* ---------- ajustes de la APK (localStorage, todos apagados por defecto = comportamiento de siempre) ---------- */
-const PK={confirm:'py_pref_confirm',lastnet:'py_pref_lastnet',autodark:'py_pref_autodark',histopen:'py_pref_histopen'};
+const PK={confirm:'py_pref_confirm',lastnet:'py_pref_lastnet',histopen:'py_pref_histopen'};
 const pref=k=>LS.get(PK[k])==='1', setPref=(k,v)=>LS.set(PK[k],v?'1':'0');
 
 /* ---------- "Recordar última red usada" (por workspace) ---------- */
@@ -34,11 +35,18 @@ const lastMap=()=>{try{return JSON.parse(LS.get(LNK)||'{}')}catch{return{}}};
 function saveLast(){if(!pref('lastnet'))return;const m=lastMap();m[S.ws]=[...S.sel];LS.set(LNK,JSON.stringify(m))}
 function applyLast(){if(!pref('lastnet'))return;const k=lastMap()[S.ws];if(!k||!k.length)return;try{const E=new Set(eligible());S.sel=new Set(k.filter(x=>E.has(x)))}catch{}}
 
-/* ---------- "Modo oscuro automático": más profundo si el teléfono está en modo oscuro ---------- */
-const mq=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');
-function applyDark(){document.documentElement.classList.toggle('deepdark',pref('autodark')&&!!(mq&&mq.matches))}
-if(mq){if(mq.addEventListener)mq.addEventListener('change',applyDark);else if(mq.addListener)mq.addListener(applyDark)}
-applyDark();
+/* ---------- Tema: Automático (sigue al sistema) / Oscuro (el de siempre) / Claro ---------- */
+const mqD=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)'),mqL=window.matchMedia&&matchMedia('(prefers-color-scheme: light)');
+const themePref=()=>{const v=LS.get('py_theme');return v==='dark'||v==='light'?v:'auto'};
+const sysTheme=()=>mqD&&mqD.matches?'dark':mqL&&mqL.matches?'light':'dark';
+const effTheme=()=>{const t=themePref();return t==='auto'?sysTheme():t};
+function applyTheme(){const e=effTheme(),h=document.documentElement;h.dataset.theme=e;h.style.colorScheme=e;
+ const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',e==='light'?'#F2F4FB':'#080C18')}
+[mqD,mqL].forEach(q=>{if(!q)return;const f=()=>{if(themePref()==='auto')applyTheme()};if(q.addEventListener)q.addEventListener('change',f);else if(q.addListener)q.addListener(f)});
+function setTheme(v){LS.set('py_theme',v);applyTheme();if(root&&root.classList.contains('on'))paint();
+ toast(v==='auto'?'Tema automático: sigue al sistema ('+(effTheme()==='dark'?'oscuro':'claro')+')':v==='dark'?'Tema oscuro activado':'Tema claro activado','ok')}
+window.PYTheme={set:setTheme,get:themePref,effective:effTheme};
+applyTheme();
 
 /* ---------- huella digital (plugin de biometría de Capacitor) ---------- */
 let asking=false,hidAt=0,skipUntil=0;
@@ -96,7 +104,7 @@ document.addEventListener('visibilitychange',()=>document.hidden?onHide():onShow
 try{const CA=P().App;if(CA&&CA.addListener)CA.addListener('appStateChange',s=>s&&s.isActive?onShow():onHide())}catch{}
 
 /* ---------- cerrar sesión (limpia el bloqueo: no queda nada que atrape al usuario) ---------- */
-let lnDone=false,boot=true,root=null,hist=false;
+let lnDone=false,boot=true,root=null,hist=false,T0=Date.now();
 const _so=authService.signOut;
 authService.signOut=function(){LS.del('py_bio');rmLock();lnDone=false;return _so.apply(authService,arguments)};
 function doLogout(){closeDrawer();authService.signOut();render()}
@@ -107,9 +115,8 @@ window.render=function(){
  const s=session();
  if(!s){rmLock();if(root&&root.classList.contains('on'))closeDrawer(true);lnDone=false}
  else{
-  if(boot){if(bioOn())showLock();if(pref('histopen'))S.tab='hist'}      /* solo al abrir la app */
+  if(boot){boot=false;if(Date.now()-T0<8000){if(bioOn())showLock();if(pref('histopen'))S.tab='hist'}}   /* solo al abrir la app (primeros 8 s) */
   if(!lnDone){lnDone=true;try{const w=social.wsList();if(!w.find(x=>x.id===S.ws))S.ws=w[0].id}catch{}applyLast()}}
- boot=false;
  return _render.apply(this,arguments)};
 ['pick','pickAll','grpUse'].forEach(n=>{const f=window[n];if(typeof f!=='function')return;window[n]=function(){const r=f.apply(this,arguments);saveLast();return r}});
 const _rs=window.resetStudio;
@@ -158,6 +165,9 @@ window.openDrawer=openDrawer;window.closeDrawer=closeDrawer;
 
 const row=(a,ic,t,sub,cls)=>`<button type="button" class="dw-r ${cls||''}" data-a="${a}"><span class="dw-i">${I(ic)}</span><span class="dw-t"><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span>${I('chevR','sm')}</button>`;
 const tgl=(k,ic,t,sub,on,dis)=>`<label class="dw-r ${dis?'off':''}"><span class="dw-i">${I(ic)}</span><span class="dw-t"><b>${t}</b><small>${sub}</small></span><input type="checkbox" class="sw" data-sw="${k}" ${on?'checked':''} ${dis?'disabled':''}></label>`;
+function themeBlock(){const th=themePref(),ef=effTheme();
+ const sub=th==='auto'?'Automático · sigue al sistema ('+(ef==='dark'?'oscuro':'claro')+')':th==='dark'?'Oscuro · el tema de siempre':'Claro';
+ return`<div class="dw-r static"><span class="dw-i">${I(ef==='dark'?'moon':'sun')}</span><span class="dw-t"><b>Tema de la app</b><small>${sub}</small></span></div><div style="padding:0 14px 14px"><div class="seg">${[['auto','Automático'],['dark','Oscuro'],['light','Claro']].map(([k,l])=>`<button type="button" class="${th===k?'on':''}" data-a="theme-${k}">${l}</button>`).join('')}</div></div>`}
 function paint(){const s=session();if(!s||!root)return;
  const pro=s.plan==='pro',em=s.email||'',ws=social.wsList(),nat=native(),pushOff=LS.get('py_push')==='0',nh=social.history().length,sl=syncLine();
  const test=PLAN_TEST()?`<div class="dw-r static"><span class="dw-i">${I('bolt')}</span><span class="dw-t"><b>Plan de prueba</b><small>Cambia entre Free y Pro</small></span></div><div style="padding:0 14px 14px"><div class="seg"><button type="button" class="${!pro?'on':''}" data-a="planfree">Free</button><button type="button" class="${pro?'on':''}" data-a="planpro">${I('crown','sm')} Pro</button></div></div>`:'';
@@ -172,7 +182,7 @@ function paint(){const s=session();if(!s||!root)return;
  <div class="sec-label dw-l">Plan y workspace</div>
  <div class="dw-c">${row('plans','crown','Ver planes y suscripción',pro?'Plan Pro activo':'Free · pasa a Pro por $12/mes')}${test}${wsb}</div>
  <div class="sec-label dw-l">Configuración de la APK</div>
- <div class="dw-c">${tgl('confirm','shield','Confirmar antes de publicar','Muestra un resumen antes de enviar',pref('confirm'))}${tgl('lastnet','link','Recordar última red usada','Preselecciona tus redes de la última vez',pref('lastnet'))}${tgl('autodark','moon','Modo oscuro automático','Más profundo si tu teléfono está en oscuro',pref('autodark'))}${tgl('histopen','chart','Ver historial al abrir','La app abre directo en Historial',pref('histopen'))}${row('export','download','Exportar historial','CSV / Excel · '+nh+' publicaci'+(nh===1?'ón':'ones'))}</div>
+ <div class="dw-c">${themeBlock()}${tgl('confirm','shield','Confirmar antes de publicar','Muestra un resumen antes de enviar',pref('confirm'))}${tgl('lastnet','link','Recordar última red usada','Preselecciona tus redes de la última vez',pref('lastnet'))}${tgl('histopen','chart','Ver historial al abrir','La app abre directo en Historial',pref('histopen'))}${row('export','download','Exportar historial','CSV / Excel · '+nh+' publicaci'+(nh===1?'ón':'ones'))}</div>
  <div class="sec-label dw-l">Soporte y legal</div>
  <div class="dw-c">${row('feedback','msg','Enviar sugerencia / Reportar error','Cuéntanos qué mejorar')}${row('help','help','Centro de ayuda y tutoriales','Preguntas frecuentes y recorrido')}${row('legal','doc','Términos, Condiciones y Privacidad','Léelos dentro de la app')}${row('del','trash','Eliminar mi cuenta y datos','Borrado en 2 pasos','dng')}</div>
  <button type="button" class="btn dw-out w-full" data-a="logout">${I('logout','sm')} Cerrar sesión</button>
@@ -192,6 +202,7 @@ const ACT={
  help:()=>{closeDrawer();helpModal()},
  legal:()=>{closeDrawer();legalModal('terminos')},
  del:()=>{closeDrawer();delStep1()},
+ 'theme-auto':()=>setTheme('auto'),'theme-dark':()=>setTheme('dark'),'theme-light':()=>setTheme('light'),
  logout:()=>doLogout()};
 function onChange(e){const t=e.target;if(!t)return;
  if(t.dataset.ws!==undefined){S.ws=t.value;S.sel=new Set();applyLast();closeDrawer();render();
@@ -199,8 +210,9 @@ function onChange(e){const t=e.target;if(!t)return;
  const k=t.dataset.sw;if(!k)return;
  if(k==='bio')return toggleBio(t);
  setPref(k,t.checked);
- if(k==='autodark')applyDark();
- if(k==='lastnet'&&t.checked)saveLast()}
+ if(k==='lastnet'){if(t.checked)saveLast();else LS.del(LNK)}
+ const PT={confirm:['Confirmación antes de publicar activada ✓','Confirmación antes de publicar desactivada'],lastnet:['Se recordará tu última red ✓','Ya no se recordará la última red'],histopen:['La app abrirá directo en Historial ✓','La app abrirá como siempre']};
+ if(PT[k])toast(PT[k][t.checked?0:1],t.checked?'ok':'')}
 async function toggleBio(t){
  if(!t.checked){LS.del('py_bio');toast('Huella desactivada');return}
  t.disabled=true;
@@ -322,7 +334,9 @@ function legalModal(tab){
  <iframe id="dwfr" class="dw-fr" title="Documento legal" src="${tab}.html" onload="DW.frLoad(this)"></iframe>
  <button class="btn w-full" style="min-height:50px;margin-top:12px" onclick="closeModal()">Cerrar</button>`)}
 DW.legal=k=>{const f=$('#dwfr');if(f)f.src=k+'.html';document.querySelectorAll('#dwlt button').forEach(b=>b.classList.toggle('on',b.dataset.k===k))};
-DW.frLoad=f=>{try{const d=f.contentDocument,st=d.createElement('style');st.textContent='.back{display:none!important}body{padding-top:8px}';d.head.append(st)}catch{}};
+DW.frLoad=f=>{try{const d=f.contentDocument,st=d.createElement('style');
+ st.textContent='.back{display:none!important}body{padding-top:8px}'+(effTheme()==='light'?':root{--bg:#F2F4FB;--card:#fff;--bd:rgba(14,21,48,.12);--t1:#0E1530;--t2:#4B567C;--t3:#7580A6;--ac:#4C5FE0;--er:#C53030}a{color:#3F51D0}':'');
+ d.head.append(st)}catch{}};
 
 /* ---------- Eliminar mi cuenta y datos (confirmación en 2 pasos) ---------- */
 function delStep1(){

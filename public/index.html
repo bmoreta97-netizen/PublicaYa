@@ -18,6 +18,8 @@
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="drawer.css">
+<link rel="stylesheet" href="theme-light.css">
+<script>/* tema antes del primer pintado: automático (sistema) / oscuro / claro */(function(){try{var t=localStorage.getItem('py_theme'),w=window,d=w.matchMedia&&w.matchMedia('(prefers-color-scheme: dark)').matches,l=w.matchMedia&&w.matchMedia('(prefers-color-scheme: light)').matches,e=(t==='dark'||t==='light')?t:(d?'dark':l?'light':'dark'),h=document.documentElement;h.setAttribute('data-theme',e);h.style.colorScheme=e;var c=document.querySelector('meta[name=theme-color]');if(c&&e==='light')c.setAttribute('content','#F2F4FB')}catch(x){}})()</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="cloud.js"></script>
