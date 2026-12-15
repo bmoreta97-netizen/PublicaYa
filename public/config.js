@@ -8,7 +8,7 @@ window.PY_CONFIG={
      false = el plan sale SOLO de la base de datos (lo cambia el servidor/webhook de pagos). Pon false al lanzar. */
   TEST_MODE:true,
   /* Datos que aparecen en la política de privacidad y los términos (TikTok, Meta y Google los revisan). PON LOS TUYOS: */
-  CONTACT_EMAIL:'',          /* tu correo de contacto, ej: soporte@tudominio.com */
+  CONTACT_EMAIL:'bmoreta97@gmail.com',          /* tu correo de contacto, ej: soporte@tudominio.com */
   OWNER_NAME:'PublicaYa',    /* tu nombre o el de tu empresa */
   OWNER_COUNTRY:'Ecuador'
 };

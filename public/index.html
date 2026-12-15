@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="tailwind.css">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="drawer.css">
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="cloud.js"></script>
@@ -146,7 +147,7 @@ function render(){
    ${PLAN_TEST()?`<div class="seg" style="width:130px"><button style="padding:6px" class="${!pro?'on':''}" onclick="setPlan('free')">Free</button><button style="padding:6px" class="${pro?'on':''}" onclick="setPlan('pro')">Pro</button></div>`:''}
    ${pro?'':'<button class="btn sm" onclick="upgrade()">Actualizar</button>'}
    <button class="btn sm" onclick="authService.signOut();render()">Salir</button></span>
-   <button class="iconbtn md:hidden" aria-label="Menú" onclick="menuModal()">${I('menu')}</button></div></div></header>
+   <button class="iconbtn md:hidden" aria-label="Menú" onclick="openDrawer()">${I('menu')}</button></div></div></header>
   <main class="max-w-6xl mx-auto px-4 py-5 ${S.tab==='studio'?'':'nobar'}"><div id="notifs">${notifBar()}</div>${{studio:viewStudio,sched:viewSched,acc:viewAcc,hist:viewHist}[S.tab]()}</main>
   <nav class="bnav">${TABS.map(([k,l,ic])=>`<button class="${S.tab===k?'on':''}" onclick="S.tab='${k}';window.scrollTo(0,0);render()"><span class="pillnav">${I(ic)}</span>${l}${k==='sched'&&nS?`<span class="cnt">${nS}</span>`:''}</button>`).join('')}</nav>`;
  setTimeout(()=>window.__kbSync&&window.__kbSync(),80);
@@ -176,7 +177,7 @@ function upgrade(why){modal(`<div class="grab"></div><div class="pro-hero"><span
  <p class="text-xs t3 mb-4">${Cloud.enabled&&!Cloud.testMode?'El pago se conectará pronto; el plan se activa automáticamente al pagar.':'Simulación de pruebas. En producción el pago crea la suscripción y el plan cambia solo.'}</p>
  <button id="pay" class="cta gold mb-3" onclick="pay()">Pagar $12/mes</button><button class="btn w-full" style="min-height:50px" onclick="closeModal()">Ahora no</button>`)}
 async function pay(){const b=$('#pay');b.textContent='Procesando pago…';try{await billingService.checkout()}catch(e){b.textContent='Pagar $12/mes';return toast(e.message,'err')}closeModal();toast('Ahora eres Pro 🎉','ok');render()}
-const APP_V='26';
+const APP_V='27';
 function syncLine(){if(!Cloud.enabled)return'';if(Cloud.noTable())return`<div class="tip mb-4" style="margin-top:0">${I('alert','sm')}<span>La base de datos aún no está lista: tus datos se guardan solo en este teléfono.</span></div>`;const st=Cloud.status(),n=Cloud.pending(),ok=st==='ok'||st==='idle'&&!n;
  return`<div class="tip mb-4" style="margin-top:0">${I(ok?'check':st==='error'?'alert':'refresh','sm')}<span>${ok?'Tus datos están guardados en la nube.':st==='error'?'Sin conexión: tus cambios se subirán cuando vuelva internet.':'Guardando en la nube…'}</span></div>`}
 function menuModal(){const pro=plan()==='pro',ws=social.wsList(),em=(session().email||'');
@@ -645,6 +646,7 @@ if(CAPAPP){try{CAPAPP.addListener('appUrlOpen',e=>onLink(e.url));CAPAPP.getLaunc
  await sleep(500);hideSplash()})();
 setTimeout(hideSplash,8000);
 </script>
+<script src="drawer.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
 </html>

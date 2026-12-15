@@ -1,0 +1,343 @@
+/* PublicaYa · menú lateral (drawer) v27
+   Panel derecho del botón de 3 rayas: cuenta y acceso (push, correo, huella), plan y workspace,
+   ajustes de la APK (localStorage), soporte y legal, eliminar cuenta en 2 pasos y cerrar sesión.
+   Se carga DESPUÉS del script principal de index.html y reutiliza sus funciones (S, social, modal, toast, I, upgrade…).
+   No reemplaza nada: envuelve publish / render / pick / resetStudio / sysNotify / authService.signOut para añadir los ajustes. */
+(function(){
+'use strict';
+const LS={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
+const DW=window.DW={};
+const P=()=>(window.Capacitor&&Capacitor.Plugins)||{};
+const native=()=>{try{return Cloud.native()}catch{return false}};
+
+/* ---------- iconos extra (se suman al set IC de index.html) ---------- */
+Object.assign(IC,{
+ bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+ mail:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-10 6L2 7"/>',
+ finger:'<path d="M12 11c0 3-.5 5.5-1.5 8"/><path d="M8 15c.3-1.3.5-2.6.5-4a3.5 3.5 0 0 1 7 0c0 1.2 0 2.3-.2 3.4"/><path d="M5 11a7 7 0 0 1 14 0c0 2.2-.2 4-.6 5.6"/><path d="M5.5 16c.3-1.6.5-3.2.5-5"/>',
+ shield:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+ help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17v.01"/>',
+ msg:'<path d="M21 12a8 8 0 0 1-11.6 7.1L3 20l1-5.2A8 8 0 1 1 21 12z"/>',
+ doc:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+ grid:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+ moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+ play:'<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/>'});
+
+/* ---------- ajustes de la APK (localStorage, todos apagados por defecto = comportamiento de siempre) ---------- */
+const PK={confirm:'py_pref_confirm',lastnet:'py_pref_lastnet',autodark:'py_pref_autodark',histopen:'py_pref_histopen'};
+const pref=k=>LS.get(PK[k])==='1', setPref=(k,v)=>LS.set(PK[k],v?'1':'0');
+
+/* ---------- "Recordar última red usada" (por workspace) ---------- */
+const LNK='py_pref_lastnets';
+const lastMap=()=>{try{return JSON.parse(LS.get(LNK)||'{}')}catch{return{}}};
+function saveLast(){if(!pref('lastnet'))return;const m=lastMap();m[S.ws]=[...S.sel];LS.set(LNK,JSON.stringify(m))}
+function applyLast(){if(!pref('lastnet'))return;const k=lastMap()[S.ws];if(!k||!k.length)return;try{const E=new Set(eligible());S.sel=new Set(k.filter(x=>E.has(x)))}catch{}}
+
+/* ---------- "Modo oscuro automático": más profundo si el teléfono está en modo oscuro ---------- */
+const mq=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');
+function applyDark(){document.documentElement.classList.toggle('deepdark',pref('autodark')&&!!(mq&&mq.matches))}
+if(mq){if(mq.addEventListener)mq.addEventListener('change',applyDark);else if(mq.addListener)mq.addListener(applyDark)}
+applyDark();
+
+/* ---------- huella digital (plugin de biometría de Capacitor) ---------- */
+let asking=false,hidAt=0,skipUntil=0;
+const GRACE=30000;                                  /* segundos fuera de la app antes de volver a pedir la huella */
+const skipLock=ms=>{skipUntil=Date.now()+ms};       /* galería / compartir pausan la app: no bloquear al volver */
+document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;const l=t.closest('label,input[type=file]');
+ if(l&&(l.matches('input[type=file]')||l.querySelector('input[type=file]')))skipLock(180000)},true);
+const Bio={
+ plugin(){const p=P();return p.BiometricAuthNative||p.BiometricAuth||null},
+ alt(){return P().NativeBiometric||null},
+ async available(){
+  if(!native())return{ok:false,why:'Solo disponible en la app Android.'};
+  try{const p=this.plugin();
+   if(p&&p.checkBiometry){const r=await p.checkBiometry(),c=String((r&&(r.code||r.reason))||'');
+    if(r&&r.isAvailable)return{ok:true};
+    if(/enrolled/i.test(c))return{ok:false,why:'No hay huellas registradas. Agrégala en Ajustes del teléfono > Seguridad.'};
+    if(/lockout/i.test(c))return{ok:false,why:'Demasiados intentos fallidos. Espera unos segundos y vuelve a intentar.'};
+    return{ok:false,why:'Este teléfono no tiene sensor de huella disponible.'}}
+   const a=this.alt();
+   if(a&&a.isAvailable){const r=await a.isAvailable();return r&&r.isAvailable?{ok:true}:{ok:false,why:'Este teléfono no tiene huella disponible o no hay ninguna registrada.'}}
+  }catch(e){return{ok:false,why:'No se pudo comprobar la huella en este teléfono.'}}
+  return{ok:false,why:'Esta versión del APK aún no incluye la huella. Instala el APK nuevo (v27).'}},
+ /* devuelve: ok | cancel | fail | unavail | none */
+ async ask(reason){
+  asking=true;
+  try{const p=this.plugin();
+   if(p&&p.internalAuthenticate){await p.internalAuthenticate({reason,cancelTitle:'Cancelar',allowDeviceCredential:true,iosFallbackTitle:'Usar código',androidTitle:'PublicaYa',androidSubtitle:reason,androidConfirmationRequired:false});return'ok'}
+   if(p&&p.authenticate){await p.authenticate({reason,cancelTitle:'Cancelar',allowDeviceCredential:true,androidTitle:'PublicaYa',androidSubtitle:reason});return'ok'}
+   const a=this.alt();
+   if(a&&a.verifyIdentity){await a.verifyIdentity({reason,title:'PublicaYa',subtitle:reason,useFallback:true,maxAttempts:3});return'ok'}
+   return'none'}
+  catch(e){const c=String((e&&(e.code||e.message))||'');
+   if(/cancel|dismiss/i.test(c))return'cancel';
+   if(/notenrolled|notavailable|not.?available|passcodenotset|nodevicecredential|no_hardware/i.test(c))return'unavail';
+   return'fail'}
+  finally{asking=false;hidAt=0}}};
+const bioOn=()=>{const s=session();return !!s&&native()&&LS.get('py_bio')===s.email};
+const rmLock=()=>{const l=document.getElementById('lock');if(l)l.remove()};
+function showLock(){if(document.getElementById('lock'))return;
+ const d=document.createElement('div');d.id='lock';
+ d.innerHTML=`<div class="lk-c"><img src="icons/logo-mark.png" width="76" height="76" alt=""><h2>PublicaYa bloqueada</h2><p id="lkm">Usa tu huella para entrar.</p><button type="button" class="cta" id="lkb">${I('lock')} Desbloquear con huella</button><button type="button" class="btn w-full" style="min-height:50px;margin-top:12px" id="lko">${I('logout','sm')} Cerrar sesión</button></div>`;
+ document.body.append(d);
+ d.querySelector('#lkb').onclick=unlock;
+ d.querySelector('#lko').onclick=()=>{rmLock();doLogout()};   /* respaldo: siempre se puede cerrar sesión desde el bloqueo */
+ unlock()}
+async function unlock(){if(asking)return;const m=document.getElementById('lkm');
+ if(m)m.textContent='Confirma tu identidad…';
+ const r=await Bio.ask('Desbloquea PublicaYa');
+ if(r==='ok'){rmLock();return}
+ if(r==='none'||r==='unavail'){LS.del('py_bio');rmLock();toast('Se desactivó el bloqueo con huella: no está disponible en este teléfono.','err');return}  /* nunca dejar al usuario encerrado */
+ if(m)m.textContent=r==='cancel'?'Desbloqueo cancelado. Vuelve a intentarlo o cierra sesión.':'No se reconoció la huella. Inténtalo otra vez o cierra sesión.'}
+function onHide(){if(!asking&&!hidAt)hidAt=Date.now()}
+function onShow(){const t=hidAt;hidAt=0;if(!t||asking)return;if(Date.now()-t<GRACE||Date.now()<skipUntil)return;if(bioOn())showLock()}
+document.addEventListener('visibilitychange',()=>document.hidden?onHide():onShow());
+try{const CA=P().App;if(CA&&CA.addListener)CA.addListener('appStateChange',s=>s&&s.isActive?onShow():onHide())}catch{}
+
+/* ---------- cerrar sesión (limpia el bloqueo: no queda nada que atrape al usuario) ---------- */
+let lnDone=false,boot=true;
+const _so=authService.signOut;
+authService.signOut=function(){LS.del('py_bio');rmLock();lnDone=false;return _so.apply(authService,arguments)};
+function doLogout(){closeDrawer();authService.signOut();render()}
+
+/* ---------- envolver funciones existentes para aplicar los ajustes ---------- */
+const _render=window.render;
+window.render=function(){
+ const s=session();
+ if(!s){rmLock();if(root&&root.classList.contains('on'))closeDrawer(true);lnDone=false}
+ else{
+  if(boot){if(bioOn())showLock();if(pref('histopen'))S.tab='hist'}      /* solo al abrir la app */
+  if(!lnDone){lnDone=true;try{const w=social.wsList();if(!w.find(x=>x.id===S.ws))S.ws=w[0].id}catch{}applyLast()}}
+ boot=false;
+ return _render.apply(this,arguments)};
+['pick','pickAll','grpUse'].forEach(n=>{const f=window[n];if(typeof f!=='function')return;window[n]=function(){const r=f.apply(this,arguments);saveLast();return r}});
+const _rs=window.resetStudio;
+if(typeof _rs==='function')window.resetStudio=function(){const r=_rs.apply(this,arguments);applyLast();return r};
+const _sn=window.sysNotify;
+if(typeof _sn==='function')window.sysNotify=function(){if(LS.get('py_push')==='0')return;return _sn.apply(this,arguments)};
+const _pub=window.publish;
+window.publish=function(){
+ if(pref('confirm')&&!S.busy&&maxStep()>=3&&S.sel.size&&!(S.when==='sched'&&!S.at))return confirmPub();
+ return _pub.apply(this,arguments)};
+function confirmPub(){const t=targets(),sched=S.when==='sched'&&S.at;
+ modal(`<div class="grab"></div><div class="empty" style="padding:6px 0 14px"><div class="eic">${I('send')}</div><b>${sched?'¿Programar publicación?':'¿Publicar ahora?'}</b><span class="text-sm" style="max-width:36ch">${sched?'Se programará para el '+fmtDate(new Date(S.at).getTime()):'Se publicará ahora mismo'} en ${t.length} red${t.length===1?'':'es'}:</span></div>
+ <ul class="text-sm t2" style="list-style:none;margin:0 0 16px;padding:0;display:grid;gap:6px;text-align:center">${t.map(x=>`<li>${PL(x.pid).name} · ${esc(x.h)}</li>`).join('')}</ul>
+ <div class="grid grid-cols-2 gap-3"><button class="btn" style="min-height:52px" onclick="closeModal()">Revisar</button><button class="cta" style="padding:13px" onclick="DW.pubGo()">${sched?'Programar':'Publicar'}</button></div>`,1)}
+DW.pubGo=()=>{closeModal();_pub()};
+
+/* ---------- el panel ---------- */
+let root=null,hist=false;
+function build(){if(root)return;
+ root=document.createElement('div');root.className='dw';root.id='dw';root.setAttribute('aria-hidden','true');
+ root.innerHTML='<div class="dw-bd"></div><aside class="dw-p" role="dialog" aria-modal="true" aria-label="Menú"></aside>';
+ document.body.append(root);
+ root.querySelector('.dw-bd').addEventListener('click',()=>closeDrawer());
+ const p=root.querySelector('.dw-p');let x0=null;
+ p.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});
+ p.addEventListener('touchend',e=>{if(x0==null)return;const d=e.changedTouches[0].clientX-x0;x0=null;if(d>90)closeDrawer()},{passive:true});   /* deslizar a la derecha = cerrar */
+ root.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const f=ACT[b.dataset.a];if(f)f(b)});
+ root.addEventListener('change',onChange)}
+function openDrawer(){if(!session())return;build();paint();
+ root.classList.add('on');root.setAttribute('aria-hidden','false');document.body.classList.add('dw-open');
+ if(!hist){try{history.pushState({dw:1},'');hist=true}catch{}}}                 /* el botón "atrás" de Android cierra el panel */
+function closeDrawer(fromPop){if(!root||!root.classList.contains('on'))return;
+ root.classList.remove('on');root.setAttribute('aria-hidden','true');document.body.classList.remove('dw-open');
+ if(hist&&!fromPop){hist=false;try{history.back()}catch{}}else hist=false}
+addEventListener('popstate',()=>{if(hist&&root&&root.classList.contains('on')){hist=false;closeDrawer(true)}});
+window.openDrawer=openDrawer;window.closeDrawer=closeDrawer;
+
+const row=(a,ic,t,sub,cls)=>`<button type="button" class="dw-r ${cls||''}" data-a="${a}"><span class="dw-i">${I(ic)}</span><span class="dw-t"><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span>${I('chevR','sm')}</button>`;
+const tgl=(k,ic,t,sub,on,dis)=>`<label class="dw-r ${dis?'off':''}"><span class="dw-i">${I(ic)}</span><span class="dw-t"><b>${t}</b><small>${sub}</small></span><input type="checkbox" class="sw" data-sw="${k}" ${on?'checked':''} ${dis?'disabled':''}></label>`;
+function paint(){const s=session();if(!s||!root)return;
+ const pro=s.plan==='pro',em=s.email||'',ws=social.wsList(),nat=native(),pushOff=LS.get('py_push')==='0',nh=social.history().length,sl=syncLine();
+ const test=PLAN_TEST()?`<div class="dw-r static"><span class="dw-i">${I('bolt')}</span><span class="dw-t"><b>Plan de prueba</b><small>Cambia entre Free y Pro</small></span></div><div style="padding:0 14px 14px"><div class="seg"><button type="button" class="${!pro?'on':''}" data-a="planfree">Free</button><button type="button" class="${pro?'on':''}" data-a="planpro">${I('crown','sm')} Pro</button></div></div>`:'';
+ const wsb=pro?`<div class="dw-r static"><span class="dw-i">${I('grid')}</span><span class="dw-t"><b>Espacio de trabajo</b><small>Cambia de marca o perfil</small></span></div><div class="dw-ws"><select class="inp" data-ws aria-label="Espacio de trabajo">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button type="button" class="btn" style="min-height:48px" aria-label="Nuevo espacio de trabajo" data-a="wsnew">${I('plus')}</button></div>`
+  :`<button type="button" class="dw-r" data-a="wslock"><span class="dw-i">${I('grid')}</span><span class="dw-t"><b>Espacio de trabajo</b><small>Varias marcas y perfiles</small></span><span class="pro">PRO</span></button>`;
+ root.querySelector('.dw-p').innerHTML=`
+ <div class="dw-h"><span class="mav">${esc((em||'?').charAt(0).toUpperCase())}</span><div class="min-w-0 flex-1"><div class="dw-em">${esc(em)}</div><span class="badge ${pro?'pro':''}">${pro?I('crown','sm'):''}Plan ${pro?'Pro':'Free'}</span></div><button type="button" class="iconbtn" aria-label="Cerrar menú" data-a="close">${I('x')}</button></div>
+ <div class="dw-body">
+ ${sl?`<div style="margin-top:14px">${sl}</div>`:''}
+ <div class="sec-label dw-l">Cuenta y acceso</div>
+ <div class="dw-c">${row('push','bell','Notificaciones Push',pushOff?'Desactivadas':'Avisos de publicación en tu teléfono')}${row('mail','mail','Configuración de correo electrónico',esc(em))}${tgl('bio','finger','Huella digital para entrar',nat?'Pide tu huella al abrir la app':'Solo disponible en la app Android',bioOn(),!nat)}</div>
+ <div class="sec-label dw-l">Plan y workspace</div>
+ <div class="dw-c">${row('plans','crown','Ver planes y suscripción',pro?'Plan Pro activo':'Free · pasa a Pro por $12/mes')}${test}${wsb}</div>
+ <div class="sec-label dw-l">Configuración de la APK</div>
+ <div class="dw-c">${tgl('confirm','shield','Confirmar antes de publicar','Muestra un resumen antes de enviar',pref('confirm'))}${tgl('lastnet','link','Recordar última red usada','Preselecciona tus redes de la última vez',pref('lastnet'))}${tgl('autodark','moon','Modo oscuro automático','Más profundo si tu teléfono está en oscuro',pref('autodark'))}${tgl('histopen','chart','Ver historial al abrir','La app abre directo en Historial',pref('histopen'))}${row('export','download','Exportar historial','CSV / Excel · '+nh+' publicaci'+(nh===1?'ón':'ones'))}</div>
+ <div class="sec-label dw-l">Soporte y legal</div>
+ <div class="dw-c">${row('feedback','msg','Enviar sugerencia / Reportar error','Cuéntanos qué mejorar')}${row('help','help','Centro de ayuda y tutoriales','Preguntas frecuentes y recorrido')}${row('legal','doc','Términos, Condiciones y Privacidad','Léelos dentro de la app')}${row('del','trash','Eliminar mi cuenta y datos','Borrado en 2 pasos','dng')}</div>
+ <button type="button" class="btn dw-out w-full" data-a="logout">${I('logout','sm')} Cerrar sesión</button>
+ <p class="dw-ver">PublicaYa v${APP_V} · ${nat?'app Android':'web'}</p></div>`}
+
+const ACT={
+ close:()=>closeDrawer(),
+ push:()=>{closeDrawer();pushModal()},
+ mail:()=>{closeDrawer();mailModal()},
+ plans:()=>{closeDrawer();plansModal()},
+ planfree:()=>{closeDrawer();setPlan('free')},
+ planpro:()=>{closeDrawer();setPlan('pro')},
+ wsnew:()=>{closeDrawer();wsModal()},
+ wslock:()=>{closeDrawer();upgrade('Los workspaces son exclusivos del plan Pro.')},
+ export:()=>{closeDrawer();exportModal()},
+ feedback:()=>{closeDrawer();feedbackModal()},
+ help:()=>{closeDrawer();helpModal()},
+ legal:()=>{closeDrawer();legalModal('terminos')},
+ del:()=>{closeDrawer();delStep1()},
+ logout:()=>doLogout()};
+function onChange(e){const t=e.target;if(!t)return;
+ if(t.dataset.ws!==undefined){S.ws=t.value;S.sel=new Set();applyLast();closeDrawer();render();
+  const w=social.wsList().find(x=>x.id===S.ws);toast('Espacio de trabajo: '+(w?w.name:''),'ok');return}
+ const k=t.dataset.sw;if(!k)return;
+ if(k==='bio')return toggleBio(t);
+ setPref(k,t.checked);
+ if(k==='autodark')applyDark();
+ if(k==='lastnet'&&t.checked)saveLast()}
+async function toggleBio(t){
+ if(!t.checked){LS.del('py_bio');toast('Huella desactivada');return}
+ t.disabled=true;
+ const a=await Bio.available();
+ if(!a.ok){t.checked=false;t.disabled=false;return toast(a.why,'err')}
+ const r=await Bio.ask('Confirma tu huella para activar el bloqueo');
+ t.disabled=false;
+ if(r==='ok'){LS.set('py_bio',session().email);toast('Huella activada ✓ · se pedirá al abrir la app','ok')}
+ else{t.checked=false;toast(r==='cancel'?'Activación cancelada.':'No se pudo verificar la huella.','err')}}
+
+/* ---------- Notificaciones Push ---------- */
+async function pushPerm(){try{const ln=P().LocalNotifications;if(ln){const p=await ln.checkPermissions();return p.display}
+ if('Notification' in window)return Notification.permission==='granted'?'granted':Notification.permission==='denied'?'denied':'prompt'}catch{}return'unsupported'}
+async function pushModal(){const st=await pushPerm(),on=LS.get('py_push')!=='0',ok=st==='granted';
+ const txt=ok?'Permitido':st==='denied'?'Bloqueado en el teléfono':st==='unsupported'?'No disponible aquí':'Falta dar permiso';
+ modal(`<div class="grab"></div><div class="flex items-center gap-3" style="margin-bottom:6px"><span class="dw-i">${I('bell')}</span><h2 class="m-title">Notificaciones Push</h2></div>
+ <p class="text-sm t2 mb-4">Te avisamos cuando una publicación termina o falla, incluso con la app en segundo plano.</p>
+ <div class="dw-c" style="margin-bottom:14px"><label class="dw-r"><span class="dw-t"><b>Avisos de publicación</b><small>Publicada, programada y errores</small></span><input type="checkbox" class="sw" ${on?'checked':''} onchange="DW.pushSet(this.checked)"></label>
+ <div class="dw-r static"><span class="dw-t"><b>Permiso del teléfono</b><small>${txt}</small></span></div></div>
+ ${ok?`<button class="btn w-full" style="min-height:50px;margin-bottom:10px" onclick="DW.pushTest()">${I('bell','sm')} Enviar aviso de prueba</button>`:(st==='denied'?`<p class="text-xs t3 mb-4">Actívalas en Ajustes del teléfono &gt; Apps &gt; PublicaYa &gt; Notificaciones.</p>`:st==='unsupported'?'':`<button class="cta mb-3" onclick="DW.pushPerm()">Permitir notificaciones</button>`)}
+ <button class="btn w-full" style="min-height:50px" onclick="closeModal()">Cerrar</button>`,'top')}
+DW.pushSet=async v=>{LS.set('py_push',v?'1':'0');if(v)await askNotifPerm();toast(v?'Avisos activados':'Avisos desactivados',v?'ok':'')};
+DW.pushPerm=async()=>{await askNotifPerm();pushModal()};
+DW.pushTest=async()=>{if(!_sn)return;if(LS.get('py_push')==='0')return toast('Activa los avisos primero.','err');await _sn('PublicaYa · Aviso de prueba','¡Listo! Así verás los avisos de tus publicaciones.');toast('Aviso enviado ✓','ok')};
+
+/* ---------- Correo electrónico y contraseña ---------- */
+function mailModal(){const em=email();
+ modal(`<div class="grab"></div><div class="flex items-center gap-3" style="margin-bottom:6px"><span class="dw-i">${I('mail')}</span><h2 class="m-title">Correo electrónico</h2></div>
+ <p class="text-sm t2 mb-4">Cuenta actual: <b style="color:var(--tx)">${esc(em)}</b></p>
+ <label class="fld">Nuevo correo</label><input id="dwem" type="email" class="inp mb-2" placeholder="nuevo@ejemplo.com" autocomplete="email">
+ <button class="btn w-full" style="min-height:50px" onclick="DW.mailSave()">Cambiar correo</button>
+ <div class="divider"></div>
+ <label class="fld">Nueva contraseña</label><input id="dwpw" type="password" class="inp mb-2" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+ <button class="btn w-full" style="min-height:50px" onclick="DW.passSave()">Cambiar contraseña</button>
+ <button class="btn w-full" style="min-height:50px;margin-top:14px" onclick="closeModal()">Cerrar</button>`,'top')}
+const email=()=>{const s=session();return s?s.email:''};
+const sbc=()=>{try{return Cloud.enabled&&Cloud.client&&Cloud.client()}catch{return null}};
+DW.mailSave=async()=>{const v=($('#dwem').value||'').trim();
+ if(!/^\S+@\S+\.\S+$/.test(v))return toast('Correo no válido.','err');
+ if(v.toLowerCase()===email().toLowerCase())return toast('Ese ya es tu correo actual.','err');
+ try{const sb=sbc();
+  if(sb){const r=await sb.auth.updateUser({email:v},{emailRedirectTo:Cloud.redirect()});if(r.error)throw r.error;
+   closeModal();toast('Te enviamos un enlace de confirmación. El cambio se aplica al confirmarlo (revisa también el spam).','ok')}
+  else{const s=store.get('py_session',null);if(!s)throw new Error('Sin sesión.');s.email=v;store.set('py_session',s);closeModal();toast('Correo actualizado ✓','ok');render()}}
+ catch(e){toast(Cloud.message?Cloud.message(e):(e.message||'No se pudo cambiar el correo.'),'err')}};
+DW.passSave=async()=>{const v=$('#dwpw').value||'';
+ if(v.length<6)return toast('La contraseña necesita al menos 6 caracteres.','err');
+ const sb=sbc();if(!sb)return toast('En modo demo no hay contraseña que cambiar.','err');
+ try{const r=await sb.auth.updateUser({password:v});if(r.error)throw r.error;closeModal();toast('Contraseña actualizada ✓','ok')}
+ catch(e){toast(Cloud.message?Cloud.message(e):(e.message||'No se pudo cambiar la contraseña.'),'err')}};
+
+/* ---------- Planes y suscripción ---------- */
+function plansModal(){const pro=plan()==='pro',ck=t=>`<li>${I('check','sm')}${t}</li>`;
+ modal(`<div class="grab"></div><h2 class="m-title mb-1">Planes y suscripción</h2><p class="text-sm t2 mb-4">Tu plan actual: <b style="color:var(--tx)">${pro?'Pro':'Free'}</b></p>
+ <div class="dw-pl ${pro?'':'cur'}"><div class="flex items-center justify-between"><b>Free</b>${pro?'':'<span class="badge">Plan actual</span>'}</div><div class="text-sm t2" style="margin-top:2px">$0 · para probar</div>
+  <ul>${ck('3 publicaciones de prueba')}${ck('Programar publicaciones')}${ck('1 cuenta por red')}</ul></div>
+ <div class="dw-pl gold ${pro?'cur':''}"><div class="flex items-center justify-between"><b>Pro</b>${pro?'<span class="badge pro">Plan actual</span>':''}</div><div class="text-sm t2" style="margin-top:2px">$12 al mes · cancela cuando quieras</div>
+  <ul>${ck('Publicaciones ilimitadas')}${ck('FFmpeg de máxima calidad y subtítulos')}${ck('IA para títulos y hashtags')}${ck('Workspaces y varias cuentas por red')}${ck('Métricas y exportar a Excel')}</ul></div>
+ ${pro?`<p class="text-xs t3 mb-4">${PLAN_TEST()?'Estás en modo de pruebas: puedes volver a Free cuando quieras.':'Para cancelar o cambiar tu suscripción, hazlo desde el método de pago con el que contrataste Pro. Pronto podrás gestionarla aquí.'}</p>${PLAN_TEST()?`<button class="btn w-full" style="min-height:50px;margin-bottom:10px" onclick="DW.toFree()">Volver a Free (prueba)</button>`:''}`
+ :`<button class="cta gold" style="margin-bottom:10px" onclick="upgrade()">${I('crown')} Actualizar a Pro · $12/mes</button>`}
+ <button class="btn w-full" style="min-height:50px" onclick="closeModal()">Cerrar</button>`)}
+DW.toFree=()=>{closeModal();setPlan('free')};
+
+/* ---------- Exportar historial ---------- */
+function exportModal(){const n=social.history().length;
+ if(!n)return toast('Aún no hay publicaciones para exportar.','err');
+ modal(`<div class="grab"></div><div class="flex items-center gap-3" style="margin-bottom:6px"><span class="dw-i">${I('download')}</span><h2 class="m-title">Exportar historial</h2></div>
+ <p class="text-sm t2 mb-4">${n} publicaci${n===1?'ón':'ones'} registradas. Elige el formato.</p>
+ <div class="grid gap-3"><button class="btn" style="min-height:52px" onclick="DW.exp('xlsx')">${I('download','sm')} Excel (.xlsx)${plan()==='pro'?'':'<span class="pro">PRO</span>'}</button><button class="btn" style="min-height:52px" onclick="DW.exp('csv')">${I('download','sm')} CSV (.csv)${plan()==='pro'?'':'<span class="pro">PRO</span>'}</button><button class="btn" style="min-height:52px" onclick="closeModal()">Cancelar</button></div>`,'top')}
+DW.exp=k=>{closeModal();skipLock(180000);
+ if(plan()==='free')return upgrade('Exportar el historial a Excel o CSV es exclusivo del plan Pro.');
+ if(k==='csv')return exportCsvLegacy();
+ return exportCsv()};
+
+/* ---------- Sugerencia / reporte de error ---------- */
+function feedbackModal(){
+ modal(`<div class="grab"></div><div class="flex items-center gap-3" style="margin-bottom:6px"><span class="dw-i">${I('msg')}</span><h2 class="m-title">Sugerencia o error</h2></div>
+ <p class="text-sm t2 mb-4">Tu mensaje nos ayuda a mejorar PublicaYa.</p>
+ <label class="fld">Tipo</label><select id="fbt" class="inp mb-3"><option>Sugerencia</option><option>Reportar error</option><option>Otro</option></select>
+ <label class="fld">Mensaje</label><textarea id="fbm" rows="5" class="inp mb-3" placeholder="Cuéntanos qué pasó o qué te gustaría ver…"></textarea>
+ <label class="row mb-4" style="gap:10px"><span class="text-sm">Incluir datos técnicos (versión, plan, dispositivo)</span><input id="fbi" type="checkbox" class="sw" checked></label>
+ <div class="grid grid-cols-2 gap-3"><button class="btn" style="min-height:52px" onclick="closeModal()">Cancelar</button><button class="cta" style="padding:13px" onclick="DW.fbSend()">Enviar</button></div>`,'top')}
+DW.fbSend=async()=>{const t=$('#fbt').value,m=($('#fbm').value||'').trim();
+ if(m.length<10)return toast('Cuéntanos un poco más (mínimo 10 caracteres).','err');
+ const info=$('#fbi').checked?`\n\n— Datos técnicos —\nApp: PublicaYa v${APP_V} (${native()?'Android':'web'})\nPlan: ${plan()}\nCuenta: ${email()}\nDispositivo: ${navigator.userAgent}`:'';
+ const subject='[PublicaYa] '+t,body=m+info,to=(window.PY_CONFIG&&PY_CONFIG.CONTACT_EMAIL)||'';
+ if(to){location.href='mailto:'+to+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);closeModal();toast('Se abrió tu app de correo para enviarlo ✓','ok');return}
+ /* sin CONTACT_EMAIL en config.js: se comparte o se copia el mensaje */
+ try{skipLock(120000);const Sh=P().Share;
+  if(Sh&&Sh.share){await Sh.share({title:subject,text:body,dialogTitle:'Enviar sugerencia o reporte'});closeModal();return}
+  if(navigator.share){await navigator.share({title:subject,text:body});closeModal();return}
+  await navigator.clipboard.writeText(subject+'\n\n'+body);closeModal();toast('Mensaje copiado. Pégalo y envíalo a soporte.','ok')}
+ catch(e){if(/abort|cancel|dismiss/i.test(String((e&&(e.name+' '+e.message))||'')))return;toast('No se pudo enviar. Inténtalo otra vez.','err')}};
+
+/* ---------- Centro de ayuda y tutoriales ---------- */
+function helpModal(){
+ const Q=[['¿Cómo publico un video?','En Estudio sigues 4 pasos: eliges el video o las imágenes, marcas las redes, escribes título, descripción y hashtags, y tocas Publicar (o programas la fecha y hora).'],
+  ['¿Cómo conecto mis redes?','Ve a la pestaña Cuentas y toca Conectar en cada red. Con el plan Pro puedes añadir varias cuentas por red y usar workspaces.'],
+  ['¿Cómo programo una publicación?','En el paso 4 elige Programar, escoge día y hora y guarda. Deja la app abierta: se publica a la hora exacta y, si una red falla, se reintenta 3 veces y te avisamos.'],
+  ['¿Qué pasa si falla una red?','Se reintenta sola hasta 3 veces. Si sigue fallando, aparece un aviso con la red afectada y un botón para reintentar solo esa red.'],
+  ['¿Qué incluye el plan Pro?','Publicaciones ilimitadas, calidad máxima con FFmpeg, subtítulos automáticos, IA para textos, workspaces, métricas y exportar a Excel.'],
+  ['¿Cómo exporto mi historial?','Desde este menú: Configuración de la APK > Exportar historial, o en la pestaña Historial. Disponible en el plan Pro.'],
+  ['¿Cómo borro mis datos?','En este menú: Soporte y legal > Eliminar mi cuenta y datos. Se pide una confirmación en dos pasos.']];
+ modal(`<div class="grab"></div><div class="flex items-center gap-3" style="margin-bottom:6px"><span class="dw-i">${I('help')}</span><h2 class="m-title">Centro de ayuda</h2></div>
+ <p class="text-sm t2 mb-4">Respuestas rápidas y un recorrido por la app.</p>
+ <div class="grid grid-cols-2 gap-2 mb-4"><button class="btn" style="min-height:50px" onclick="DW.tour()">${I('play','sm')} Ver recorrido</button><button class="btn" style="min-height:50px" onclick="DW.goAcc()">${I('link','sm')} Conectar redes</button></div>
+ <div class="dw-faq">${Q.map(x=>`<details><summary>${x[0]}</summary><p>${x[1]}</p></details>`).join('')}</div>
+ <button class="btn w-full" style="min-height:50px;margin-top:6px" onclick="DW.fb()">${I('msg','sm')} ¿Sigues con dudas? Escríbenos</button>
+ <button class="btn w-full" style="min-height:50px;margin-top:10px" onclick="closeModal()">Cerrar</button>`)}
+DW.tour=()=>{closeModal();proIntro(0)};
+DW.goAcc=()=>{closeModal();S.tab='acc';window.scrollTo(0,0);render()};
+DW.fb=()=>{closeModal();feedbackModal()};
+
+/* ---------- Términos, Condiciones y Privacidad (vistas legibles dentro de la app) ---------- */
+const LEG=[['terminos','Términos'],['privacidad','Privacidad'],['eliminar-datos','Tus datos']];
+function legalModal(tab){
+ modal(`<div class="grab"></div><h2 class="m-title mb-3">Legal y privacidad</h2>
+ <div class="seg mb-3" id="dwlt">${LEG.map(([k,l])=>`<button class="${k===tab?'on':''}" data-k="${k}" onclick="DW.legal('${k}')">${l}</button>`).join('')}</div>
+ <iframe id="dwfr" class="dw-fr" title="Documento legal" src="${tab}.html" onload="DW.frLoad(this)"></iframe>
+ <button class="btn w-full" style="min-height:50px;margin-top:12px" onclick="closeModal()">Cerrar</button>`)}
+DW.legal=k=>{const f=$('#dwfr');if(f)f.src=k+'.html';document.querySelectorAll('#dwlt button').forEach(b=>b.classList.toggle('on',b.dataset.k===k))};
+DW.frLoad=f=>{try{const d=f.contentDocument,st=d.createElement('style');st.textContent='.back{display:none!important}body{padding-top:8px}';d.head.append(st)}catch{}};
+
+/* ---------- Eliminar mi cuenta y datos (confirmación en 2 pasos) ---------- */
+function delStep1(){
+ modal(`<div class="grab"></div><div class="empty" style="padding:6px 0 18px"><div class="eic" style="color:var(--er);background:var(--ers);border-color:rgba(248,113,113,.3)">${I('alert')}</div><b>¿Eliminar tu cuenta y tus datos?</b><span class="text-sm" style="max-width:36ch">Se borrarán tu historial, publicaciones programadas, workspaces, cuentas conectadas y ajustes. No borra lo que ya publicaste en tus redes y no se puede deshacer.</span></div>
+ <div class="grid grid-cols-2 gap-3"><button class="btn" style="min-height:52px" onclick="closeModal()">Cancelar</button><button class="cta dangerbg" style="padding:13px" onclick="DW.del2()">Continuar</button></div>`,1)}
+DW.del2=()=>{
+ modal(`<div class="grab"></div><h2 class="m-title mb-1" style="color:#FCA5A5">Confirmación final</h2><p class="text-sm t2 mb-4">Para confirmar, escribe <b style="color:var(--tx)">ELIMINAR</b> en el recuadro.</p>
+ <input id="dwdel" class="inp mb-4" autocomplete="off" autocapitalize="characters" placeholder="ELIMINAR" oninput="DW.delChk(this.value)">
+ <div class="grid grid-cols-2 gap-3"><button class="btn" style="min-height:52px" onclick="closeModal()">Cancelar</button><button id="dwdelb" class="cta dangerbg" style="padding:13px" disabled onclick="DW.delGo()">Eliminar todo</button></div>`,'top')};
+DW.delChk=v=>{const b=$('#dwdelb');if(b)b.disabled=String(v).trim().toUpperCase()!=='ELIMINAR'};
+let deleting=false;
+DW.delGo=async()=>{if(deleting)return;const inp=$('#dwdel');if(!inp||inp.value.trim().toUpperCase()!=='ELIMINAR')return;
+ deleting=true;const b=$('#dwdelb');if(b){b.disabled=true;b.textContent='Eliminando…'}
+ let full=false;
+ try{
+  const sb=sbc(),u=Cloud.enabled&&Cloud.user();
+  if(sb&&u){
+   try{await Cloud.flush()}catch{}                                         /* nada pendiente por subir: evita que se vuelva a crear lo borrado */
+   try{const r=await sb.rpc('delete_my_account');if(!r.error)full=true}catch{}   /* borra también el acceso, si existe la función en Supabase */
+   if(!full){try{await sb.from('user_state').delete().eq('user_id',u.id)}catch{}}}
+  /* ajustes y datos locales (se conserva solo la marca de "intro vista") */
+  Object.keys(localStorage).filter(k=>/^py_/.test(k)&&k!=='py_intro_seen').forEach(k=>LS.del(k));
+  authService.signOut();render();
+  deleting=false;
+  modal(`<div class="grab"></div><div class="empty" style="padding:6px 0 16px"><div class="eic" style="color:var(--ok,#6EE7B7)">${I('check')}</div><b>${full?'Cuenta eliminada':'Datos eliminados'}</b><span class="text-sm" style="max-width:36ch">${full?'Borramos tu cuenta y tus datos. Gracias por usar PublicaYa.':'Borramos tus datos y cerramos tu sesión. El acceso (correo y contraseña) se elimina siguiendo el proceso de la página «Eliminar datos»; si quieres acelerarlo, escríbenos desde ahí.'}</span></div>
+  ${full?'':`<a class="btn w-full" style="min-height:50px;margin-bottom:10px" href="eliminar-datos.html" target="_blank" rel="noopener">Ver cómo completar la eliminación</a>`}<button class="cta" onclick="closeModal()">Entendido</button>`,'center')}
+ catch(e){deleting=false;toast('No se pudo completar la eliminación. Revisa tu conexión e inténtalo otra vez.','err');if(b){b.disabled=false;b.textContent='Eliminar todo'}}};
+})();
