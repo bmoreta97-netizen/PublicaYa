@@ -20,6 +20,7 @@
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="cloud.js"></script>
+<script src="xlsx-export.js"></script>
 </head>
 <body>
 <div id="splash"><img src="icons/logo-full.png" alt="PublicaYa"></div><div id="app"></div><div id="modal"></div><div id="toasts"></div>
@@ -171,11 +172,11 @@ async function doAuth(){if(authBusy)return;const e=$('#em').value.trim(),p=$('#p
  authBusy=false}
 function setPlan(p){billingService.setPlan(p);if(p==='free'){S.ff=false;S.subs=false;S.ws=social.wsList()[0].id;S.sel=new Set()}render()}
 function upgrade(why){modal(`<div class="grab"></div><div class="pro-hero"><span class="pro-crown">${I('crown','lg')}</span><h2 class="m-title">PublicaYa Pro</h2><div class="pro-price"><b>$12</b><span>/ mes · cancela cuando quieras</span></div></div>${why?`<div class="tip" style="margin-top:14px">${I('info','sm')}<span>${why}</span></div>`:''}
- <ul class="perks"><li>${I('check','sm')}Publicaciones ilimitadas (Free: 3 de prueba)</li><li>${I('check','sm')}FFmpeg de máxima calidad y subtítulos automáticos</li><li>${I('check','sm')}IA para títulos, descripciones y hashtags</li><li>${I('check','sm')}Workspaces y varias cuentas por red</li><li>${I('check','sm')}Gráficas comparativas y exportar CSV</li></ul>
+ <ul class="perks"><li>${I('check','sm')}Publicaciones ilimitadas (Free: 3 de prueba)</li><li>${I('check','sm')}FFmpeg de máxima calidad y subtítulos automáticos</li><li>${I('check','sm')}IA para títulos, descripciones y hashtags</li><li>${I('check','sm')}Workspaces y varias cuentas por red</li><li>${I('check','sm')}Gráficas comparativas y exportar a Excel</li></ul>
  <p class="text-xs t3 mb-4">${Cloud.enabled&&!Cloud.testMode?'El pago se conectará pronto; el plan se activa automáticamente al pagar.':'Simulación de pruebas. En producción el pago crea la suscripción y el plan cambia solo.'}</p>
  <button id="pay" class="cta gold mb-3" onclick="pay()">Pagar $12/mes</button><button class="btn w-full" style="min-height:50px" onclick="closeModal()">Ahora no</button>`)}
 async function pay(){const b=$('#pay');b.textContent='Procesando pago…';try{await billingService.checkout()}catch(e){b.textContent='Pagar $12/mes';return toast(e.message,'err')}closeModal();toast('Ahora eres Pro 🎉','ok');render()}
-const APP_V='25';
+const APP_V='26';
 function syncLine(){if(!Cloud.enabled)return'';if(Cloud.noTable())return`<div class="tip mb-4" style="margin-top:0">${I('alert','sm')}<span>La base de datos aún no está lista: tus datos se guardan solo en este teléfono.</span></div>`;const st=Cloud.status(),n=Cloud.pending(),ok=st==='ok'||st==='idle'&&!n;
  return`<div class="tip mb-4" style="margin-top:0">${I(ok?'check':st==='error'?'alert':'refresh','sm')}<span>${ok?'Tus datos están guardados en la nube.':st==='error'?'Sin conexión: tus cambios se subirán cuando vuelva internet.':'Guardando en la nube…'}</span></div>`}
 function menuModal(){const pro=plan()==='pro',ws=social.wsList(),em=(session().email||'');
@@ -500,7 +501,7 @@ function viewHist(){const h=social.history(),pro=plan()==='pro';
  const ch=[['Retención media por red',i=>Math.round(ag[i].r/ag[i].c)+'%',i=>ag[i].r/ag[i].c]];
  return`<div class="flex items-center justify-between gap-3 mb-4"><h1 class="h-page">Historial y métricas</h1></div>
  <div class="stat"><div><b>${h.length}</b><span>Publicaciones</span></div><div><b>${pro?kf(tv):I('lock','sm')}</b><span>Vistas${pro?'':' · Pro'}</span></div><div><b>${pro?(tc?Math.round(tr/tc):0)+'%':I('lock','sm')}</b><span>Retención${pro?'':' · Pro'}</span></div></div>
- <div class="grid grid-cols-2 gap-2 mb-4"><button class="btn" onclick="exportCsv()">${I('download','sm')} Exportar CSV${pro?'':'<span class="pro">PRO</span>'}</button><button class="btn danger" onclick="confirmModal('Borrar todo el historial','Se borra el registro de publicaciones de esta app. No elimina lo ya publicado en las redes.','clearHist()')">${I('trash','sm')} Borrar todo</button></div>
+ <div class="grid grid-cols-2 gap-2 mb-4"><button class="btn" onclick="exportCsv()">${I('download','sm')} Exportar Excel${pro?'':'<span class="pro">PRO</span>'}</button><button class="btn danger" onclick="confirmModal('Borrar todo el historial','Se borra el registro de publicaciones de esta app. No elimina lo ya publicado en las redes.','clearHist()')">${I('trash','sm')} Borrar todo</button></div>
  ${ids.length?`<div class="mb-4 ${pro?'':'lockwrap'}"><div class="${pro?'':'blurme'}" ${pro?'':'aria-hidden="true"'}>${visChart(ids,ag,mv,tv,kf)}<div class="grid gap-3">${ch.map(([t,f,pc])=>`<div class="card"><b>${t}</b>${ids.map(i=>`<div class="mt-4"><div class="flex justify-between items-center text-sm mb-2"><span class="inline-flex items-center gap-2"><span class="ico" style="width:24px;height:24px;border-radius:8px">${PL(i).l}</span>${PL(i).name}</span><b>${f(i)}</b></div><div class="bar"><i style="width:${pc(i)}%"></i></div></div>`).join('')}</div>`).join('')}</div></div>${pro?'':`<div class="lockov"><span class="ico" style="color:var(--gold);background:var(--golds);border-color:rgba(228,190,122,.35);width:52px;height:52px;border-radius:17px">${I('lock','lg')}</span><b>Visibilidad y retención por red</b><span class="text-xs t2">Disponible solo en el plan Pro</span><button class="cta gold" onclick="upgrade('Las métricas de vistas y retención son del plan Pro.')">${I('crown','sm')} Desbloquear con Pro</button></div>`}</div>`:''}
  <div class="sec-label mt-6">Publicaciones</div><div class="grid gap-3">
  ${h.map(e=>`<div class="card hist-item"><div class="hist-head"><div class="truncate font-semibold">${esc(e.name)}</div><div class="text-xs t2 mt-1">${e.date}${e.sched?` · programada ${fmtDate(e.sched.ts)}`:''}</div></div>
@@ -522,7 +523,9 @@ function clearHist(){social.saveHistory([]);S.eid=null;closeModal();toast('Histo
 /* Exportar CSV como archivo real: en la web se descarga; en la app Android se guarda y se abre el menú de compartir (Archivos, Drive, WhatsApp…) */
 const csvCell=v=>{let s=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'}; /* el apóstrofo evita que Excel ejecute texto que empiece con = + - @ */
 function csvText(){return'﻿'+['contenido,fecha,red,cuenta,estado,vistas,retencion_pct',...social.history().flatMap(e=>e.nets.map(n=>[e.name,e.date,PL(n.pid).name,n.h,n.removed?'Eliminado':'Publicado',n.views,n.ret].map(csvCell).join(',')))].join('\r\n')+'\r\n'} /* ﻿ = tildes y ñ bien en Excel */
-async function exportCsv(){if(plan()==='free')return upgrade('Exportar CSV es exclusivo del plan Pro.');
+async function exportCsv(){if(plan()==='free')return upgrade('Exportar a Excel es exclusivo del plan Pro.');return typeof exportXlsx==='function'?exportXlsx():exportCsvLegacy()}
+/* Respaldo: la exportación CSV de antes (se usa si el Excel no se pudo generar) */
+async function exportCsvLegacy(){
  if(!social.history().length)return toast('Aún no hay publicaciones para exportar.','err');
  const name='publicaya-historial-'+localISO(new Date()).slice(0,10)+'.csv',txt=csvText(),P=(window.Capacitor&&Capacitor.Plugins)||{};
  try{
@@ -576,11 +579,11 @@ const PS=[
   b:['Un workspace por marca o cliente','Varias cuentas por cada red social','Cambias de uno a otro en un toque'],
   art:()=>`<div class="s7">${['Personal','Marca A','Marca B'].map((n,i)=>`<div class="wc" style="animation-delay:${-i*2}s"><div class="wh"><u>${n[0]}</u><b>${n}</b><em>3 cuentas</em></div><div class="wl">${['tiktok','instagram','youtube'].map(x=>`<span class="ico">${G(x)}</span>`).join('')}</div></div>`).join('')}<span class="wnew">${I('plus','sm')} Nuevo workspace</span></div>`},
  {k:'pro',c:['#E4BE7A','#34D399'],t:'Mide lo que funciona',d:'Compara el rendimiento de cada red en gráficas claras y llévate tus datos cuando los necesites.',
-  b:['Vistas y retención por red','Gráficas comparativas','Exporta tu historial a CSV'],
+  b:['Vistas y retención por red','Gráficas comparativas','Exporta tu historial a Excel'],
   art:()=>{const hs=[46,70,58,100,76],ids=['tiktok','instagram','youtube','facebook','x'];return`<div class="s8"><div class="mc"><div class="mh"><div><small>Vistas totales</small><b>48.2K</b></div><em class="up">▲ 18%</em></div>
-   <div class="bars">${hs.map((h,i)=>`<div><i style="--h:${h}%;--d:${(i*.12).toFixed(2)}s${i===3?';background:linear-gradient(180deg,#F1D28F,#D4A650)':''}"></i><span class="ico">${G(ids[i])}</span></div>`).join('')}</div></div><span class="csvb">${I('download','sm')} Exportar CSV</span></div>`}},
+   <div class="bars">${hs.map((h,i)=>`<div><i style="--h:${h}%;--d:${(i*.12).toFixed(2)}s${i===3?';background:linear-gradient(180deg,#F1D28F,#D4A650)':''}"></i><span class="ico">${G(ids[i])}</span></div>`).join('')}</div></div><span class="csvb">${I('download','sm')} Exportar Excel</span></div>`}},
  {k:'plan',c:['#E4BE7A','#6A85FF'],t:'Empieza gratis, crece con Pro',d:'Prueba PublicaYa sin pagar. Cuando lo necesites, Pro desbloquea todo por $12 al mes y puedes cancelar cuando quieras.',
-  b:[],art:()=>{const rows=[['Publicaciones','3 de prueba','Ilimitadas'],['Programar','✓','✓'],['Calidad FFmpeg','—','✓'],['Subtítulos IA','—','✓'],['Textos con IA','—','✓'],['Workspaces','—','✓'],['Métricas y CSV','—','✓']];
+  b:[],art:()=>{const rows=[['Publicaciones','3 de prueba','Ilimitadas'],['Programar','✓','✓'],['Calidad FFmpeg','—','✓'],['Subtítulos IA','—','✓'],['Textos con IA','—','✓'],['Workspaces','—','✓'],['Métricas y Excel','—','✓']];
    return`<div class="s9"><div class="pt"><div class="pr hd"><span></span><b>Free</b><b class="g">${I('crown','sm')} Pro</b></div>${rows.map((r,i)=>`<div class="pr" style="animation-delay:${(i*.12+.1).toFixed(2)}s"><span>${r[0]}</span><b class="${r[1]==='—'?'no':''}">${r[1]}</b><b class="g">${r[2]}</b></div>`).join('')}</div></div>`}}];
 let INTRO=0,IX=null,IDIR=1;
 const introSeen=()=>{try{return localStorage.getItem('py_intro_seen')==='1'}catch{return false}};
