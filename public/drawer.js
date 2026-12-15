@@ -2,7 +2,8 @@
    Panel derecho del botón de 3 rayas: cuenta y acceso (push, correo, huella), plan y workspace,
    ajustes de la APK (localStorage), soporte y legal, eliminar cuenta en 2 pasos y cerrar sesión.
    Se carga DESPUÉS del script principal de index.html y reutiliza sus funciones (S, social, modal, toast, I, upgrade…).
-   No reemplaza nada: envuelve publish / render / pick / resetStudio / sysNotify / authService.signOut para añadir los ajustes. */
+   No reemplaza nada: envuelve publish / render / pick / resetStudio / sysNotify / authService.signOut para añadir los ajustes.
+   No toca social.publish, connectModal ni onLink (eso es de youtube.js). */
 (function(){
 'use strict';
 const LS={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
@@ -41,7 +42,7 @@ applyDark();
 
 /* ---------- huella digital (plugin de biometría de Capacitor) ---------- */
 let asking=false,hidAt=0,skipUntil=0;
-const GRACE=30000;                                  /* segundos fuera de la app antes de volver a pedir la huella */
+const GRACE=30000;                                  /* tiempo fuera de la app antes de volver a pedir la huella */
 const skipLock=ms=>{skipUntil=Date.now()+ms};       /* galería / compartir pausan la app: no bloquear al volver */
 document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;const l=t.closest('label,input[type=file]');
  if(l&&(l.matches('input[type=file]')||l.querySelector('input[type=file]')))skipLock(180000)},true);
@@ -95,7 +96,7 @@ document.addEventListener('visibilitychange',()=>document.hidden?onHide():onShow
 try{const CA=P().App;if(CA&&CA.addListener)CA.addListener('appStateChange',s=>s&&s.isActive?onShow():onHide())}catch{}
 
 /* ---------- cerrar sesión (limpia el bloqueo: no queda nada que atrape al usuario) ---------- */
-let lnDone=false,boot=true;
+let lnDone=false,boot=true,root=null,hist=false;
 const _so=authService.signOut;
 authService.signOut=function(){LS.del('py_bio');rmLock();lnDone=false;return _so.apply(authService,arguments)};
 function doLogout(){closeDrawer();authService.signOut();render()}
@@ -134,7 +135,6 @@ function confirmPub(){const t=targets(),sched=S.when==='sched'&&S.at,n=t.length,
 DW.pubGo=()=>{closeModal();_pub()};
 
 /* ---------- el panel ---------- */
-let root=null,hist=false;
 function build(){if(root)return;
  root=document.createElement('div');root.className='dw';root.id='dw';root.setAttribute('aria-hidden','true');
  root.innerHTML='<div class="dw-bd"></div><aside class="dw-p" role="dialog" aria-modal="true" aria-label="Menú"></aside>';
@@ -145,7 +145,9 @@ function build(){if(root)return;
  p.addEventListener('touchend',e=>{if(x0==null)return;const d=e.changedTouches[0].clientX-x0;x0=null;if(d>90)closeDrawer()},{passive:true});   /* deslizar a la derecha = cerrar */
  root.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const f=ACT[b.dataset.a];if(f)f(b)});
  root.addEventListener('change',onChange)}
-function openDrawer(){if(!session())return;build();paint();
+function openDrawer(){
+ if(!session()){if(typeof menuModal==='function')return menuModal();return}
+ try{build();paint()}catch(e){console.error('drawer',e);if(typeof menuModal==='function'){if(root){root.remove();root=null}return menuModal()}return}   /* si algo fallara, el menú antiguo sigue funcionando */
  root.classList.add('on');root.setAttribute('aria-hidden','false');document.body.classList.add('dw-open');
  if(!hist){try{history.pushState({dw:1},'');hist=true}catch{}}}                 /* el botón "atrás" de Android cierra el panel */
 function closeDrawer(fromPop){if(!root||!root.classList.contains('on'))return;
@@ -225,6 +227,8 @@ DW.pushPerm=async()=>{await askNotifPerm();pushModal()};
 DW.pushTest=async()=>{if(!_sn)return;if(LS.get('py_push')==='0')return toast('Activa los avisos primero.','err');await _sn('PublicaYa · Aviso de prueba','¡Listo! Así verás los avisos de tus publicaciones.');toast('Aviso enviado ✓','ok')};
 
 /* ---------- Correo electrónico y contraseña ---------- */
+const email=()=>{const s=session();return s?s.email:''};
+const sbc=()=>{try{return Cloud.enabled&&Cloud.client&&Cloud.client()}catch{return null}};
 function mailModal(){const em=email();
  modal(`<div class="grab"></div><div class="flex items-center gap-3" style="margin-bottom:6px"><span class="dw-i">${I('mail')}</span><h2 class="m-title">Correo electrónico</h2></div>
  <p class="text-sm t2 mb-4">Cuenta actual: <b style="color:var(--tx)">${esc(em)}</b></p>
@@ -234,8 +238,6 @@ function mailModal(){const em=email();
  <label class="fld">Nueva contraseña</label><input id="dwpw" type="password" class="inp mb-2" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
  <button class="btn w-full" style="min-height:50px" onclick="DW.passSave()">Cambiar contraseña</button>
  <button class="btn w-full" style="min-height:50px;margin-top:14px" onclick="closeModal()">Cerrar</button>`,'top')}
-const email=()=>{const s=session();return s?s.email:''};
-const sbc=()=>{try{return Cloud.enabled&&Cloud.client&&Cloud.client()}catch{return null}};
 DW.mailSave=async()=>{const v=($('#dwem').value||'').trim();
  if(!/^\S+@\S+\.\S+$/.test(v))return toast('Correo no válido.','err');
  if(v.toLowerCase()===email().toLowerCase())return toast('Ese ya es tu correo actual.','err');
