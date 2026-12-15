@@ -1,0 +1,15 @@
+# Configuración mínima para desplegar las funciones con la CLI de Supabase.
+project_id = "bvpddjyzjjirpgwyeuxw"
+
+# Las funciones validan la sesión del usuario por dentro (auth.getUser), y oauth-callback es pública
+# porque la abre el navegador al volver de Google.
+[functions.youtube-connect]
+verify_jwt = false
+[functions.youtube-upload]
+verify_jwt = false
+[functions.youtube-accounts]
+verify_jwt = false
+[functions.youtube-disconnect]
+verify_jwt = false
+[functions.oauth-callback]
+verify_jwt = false

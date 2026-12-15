@@ -645,6 +645,7 @@ if(CAPAPP){try{CAPAPP.addListener('appUrlOpen',e=>onLink(e.url));CAPAPP.getLaunc
  await sleep(500);hideSplash()})();
 setTimeout(hideSplash,8000);
 </script>
+<script src="youtube.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
 </html>
