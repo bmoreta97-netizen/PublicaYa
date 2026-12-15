@@ -35,6 +35,7 @@ jobs:
         run: |
           grep -q 'android:scheme="publicaya"' android/app/src/main/AndroidManifest.xml || { echo "::error::Falta el enlace publicaya:// en el APK (revisa el paso del enlace del correo)."; exit 1; }
           grep -q "publicaya://auth" android/app/src/main/assets/public/cloud.js || { echo "::error::La web que lleva el APK es vieja: falta public/cloud.js nuevo."; exit 1; }
+          grep -qi 'filesystem' android/capacitor.settings.gradle && grep -qi 'share' android/capacitor.settings.gradle || { echo "::error::Faltan los plugins Filesystem y Share en el APK (exportar CSV). Sube el package.json nuevo."; exit 1; }
           grep -o "const APP_V='[0-9]*'" android/app/src/main/assets/public/index.html
           echo "Icono aplicado:"; md5sum android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png android-res/mipmap-xxxhdpi/ic_launcher.png
       - name: Cache de Gradle (descargas más rápidas y menos errores)
