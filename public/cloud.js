@@ -70,7 +70,6 @@ const Cloud={
  onChange(f){onChange=f||(()=>{})},
  user:()=>user,
  plan:()=>plan,
- client:()=>sb,   /* cliente de Supabase (lo usa el menú lateral para cambiar correo/contraseña) */
  status:()=>status,
  pending:()=>dirty.size,
  message:msg,
