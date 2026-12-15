@@ -119,10 +119,18 @@ const _pub=window.publish;
 window.publish=function(){
  if(pref('confirm')&&!S.busy&&maxStep()>=3&&S.sel.size&&!(S.when==='sched'&&!S.at))return confirmPub();
  return _pub.apply(this,arguments)};
-function confirmPub(){const t=targets(),sched=S.when==='sched'&&S.at;
- modal(`<div class="grab"></div><div class="empty" style="padding:6px 0 14px"><div class="eic">${I('send')}</div><b>${sched?'¿Programar publicación?':'¿Publicar ahora?'}</b><span class="text-sm" style="max-width:36ch">${sched?'Se programará para el '+fmtDate(new Date(S.at).getTime()):'Se publicará ahora mismo'} en ${t.length} red${t.length===1?'':'es'}:</span></div>
- <ul class="text-sm t2" style="list-style:none;margin:0 0 16px;padding:0;display:grid;gap:6px;text-align:center">${t.map(x=>`<li>${PL(x.pid).name} · ${esc(x.h)}</li>`).join('')}</ul>
- <div class="grid grid-cols-2 gap-3"><button class="btn" style="min-height:52px" onclick="closeModal()">Revisar</button><button class="cta" style="padding:13px" onclick="DW.pubGo()">${sched?'Programar':'Publicar'}</button></div>`,1)}
+function confirmPub(){const t=targets(),sched=S.when==='sched'&&S.at,n=t.length,vid=S.mode==='video';
+ const tx=(t.length&&textFor(t[0].pid))||S.text||{},title=(tx.title||'').trim(),desc=(tx.desc||'').trim().slice(0,100),tags=(tx.tags||'').split(/\s+/).filter(x=>/^#\w/.test(x)).slice(0,3).join(' ');
+ const name=vid?(S.file?S.file.name:'Sin video'):S.imgs.length+' imagen'+(S.imgs.length===1?'':'es');
+ const thumb=vid&&S.url?`<video src="${S.url}#t=${(S.seek||0)+.1}" ${S.cover?`poster="${S.cover}"`:''} muted playsinline preload="metadata"></video>`:(!vid&&S.imgs[0]?`<img src="${S.imgs[0].url}" alt="">`:I(vid?'video':'image'));
+ const chips=[vid&&S.meta&&S.meta.d?fmtDur(S.meta.d):'',vid&&S.file?fmtSize(S.file.size):''].filter(Boolean).map(x=>`<span>${x}</span>`).join('');
+ const rows=t.map(x=>{const p=PL(x.pid),c=(NETC[x.pid]||['#8097FF','#5068F0'])[1],st=(typeof fitTag==='function'&&fitTag(p))||(sched?`<span class="pill ac">${I('clock','sm')}Programada</span>`:`<span class="pill ok"><span class="dot"></span>Lista</span>`);
+  return`<div class="pc-r"><span class="ico" style="box-shadow:0 0 0 1.5px ${c}66">${p.l}</span><div class="min-w-0 flex-1"><b class="block truncate" style="font-size:14px">${p.name}</b><span class="block truncate t3" style="font-size:12px">${esc(x.h)}</span></div>${st}</div>`}).join('');
+ modal(`<div class="grab"></div>
+ <div class="pc-h"><span class="pc-ic">${I('send')}</span><div class="min-w-0"><div class="pc-t">${sched?'¿Programar publicación?':'¿Publicar ahora?'}</div><div class="pc-s">Se ${sched?'programará':'publicará'} en ${n} red${n===1?'':'es'}${sched?' · '+fmtDate(new Date(S.at).getTime()):' · al instante'}</div></div></div>
+ <div class="pc-pv"><div class="pc-th">${thumb}</div><div class="pc-i"><div class="pc-n">${esc(title||name)}</div>${title?`<div class="pc-n t3" style="font-weight:500;font-size:12px;margin-top:1px">${esc(name)}</div>`:''}${chips?`<div class="pc-m">${chips}</div>`:''}${desc?`<div class="pc-d">${esc(desc)}</div>`:`<div class="pc-d t3">Sin descripción</div>`}${tags?`<div class="pc-g">${esc(tags)}</div>`:''}</div></div>
+ <div class="pc-l">${rows}</div>
+ <div class="grid grid-cols-2 gap-3"><button class="btn pc-rv" onclick="closeModal()">Revisar</button><button class="cta pc-go" onclick="DW.pubGo()">${sched?'Programar':'Publicar'}</button></div>`,1)}
 DW.pubGo=()=>{closeModal();_pub()};
 
 /* ---------- el panel ---------- */
