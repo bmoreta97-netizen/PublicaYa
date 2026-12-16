@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="drawer.css">
 <link rel="stylesheet" href="theme-light.css">
+<link rel="stylesheet" href="historial.css">
 <script>/* tema antes del primer pintado: automático (sistema) / oscuro / claro */(function(){try{var t=localStorage.getItem('py_theme'),w=window,d=w.matchMedia&&w.matchMedia('(prefers-color-scheme: dark)').matches,l=w.matchMedia&&w.matchMedia('(prefers-color-scheme: light)').matches,e=(t==='dark'||t==='light')?t:(d?'dark':l?'light':'dark'),h=document.documentElement;h.setAttribute('data-theme',e);h.style.colorScheme=e;var c=document.querySelector('meta[name=theme-color]');if(c&&e==='light')c.setAttribute('content','#F2F4FB')}catch(x){}})()</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
@@ -491,26 +492,88 @@ async function doConnect(pid){const h=$('#hdl').value.replace(/[^\w@.\- ]/g,'').
 
 /* Gráfica de visibilidad por red (solo diseño; usa los mismos datos del historial) */
 const NETC={tiktok:['#25F4EE','#FE2C55'],instagram:['#F9A03F','#E1306C'],youtube:['#FF6B6B','#E00000'],facebook:['#4C9BFF','#1459D9'],x:['#E6E9F5','#7C86A8']};
-function visChart(ids,ag,mv,tv,kf){const top=ids.slice().sort((a,b)=>ag[b].v-ag[a].v)[0];
- return`<div class="card vis mb-3"><div class="flex items-start justify-between gap-3"><div><b style="font-size:16px">Visibilidad por red</b><div class="text-xs t2 mt-1">Vistas totales de cada red</div></div><span class="pill ok"><span class="dot"></span>${kf(tv)} vistas</span></div>
- <div class="vbars">${ids.map(i=>{const c=NETC[i]||['#8097FF','#5068F0'],h=Math.max(8,ag[i].v/mv*100);return`<div class="vb ${i===top?'top':''}"><span class="vv">${kf(ag[i].v)}</span><div class="vcol"><i style="height:${h}%;background:linear-gradient(180deg,${c[0]},${c[1]})"></i></div><span class="ico vi">${PL(i).l}</span><span class="vp">${Math.round(ag[i].v/tv*100)}%</span></div>`}).join('')}</div>
- <div class="vlead">${I('bolt','sm')}<span><b>${PL(top).name}</b> es tu red con más alcance (${Math.round(ag[top].v/tv*100)}% de las vistas)</span></div></div>`}
+/* ---- Métricas por red: visualizaciones y me gustas. YouTube Shorts = datos REALES (API de YouTube); el resto de redes, simulados ---- */
+IC.heart='<path d="M12 21s-7.5-4.6-9.5-9.2C1.3 8.6 3.2 5 6.6 5c2 0 3.4 1.1 4.4 2.6C12 6.1 13.4 5 15.4 5c3.4 0 5.3 3.6 4.1 6.8C19.5 16.4 12 21 12 21z"/>';
+const ytIdOf=u=>{const m=/^https:\/\/(?:www\.)?youtube\.com\/(?:shorts\/|watch\?v=)([\w-]{11})/.exec(u||'');return m?m[1]:null};
+const isRealYt=n=>n.pid==='youtube'&&!!ytIdOf(n.url);                       /* subido de verdad a YouTube (no simulado) */
+const hashStr=s=>{let h=0;for(const c of String(s||''))h=(h*31+c.charCodeAt(0))>>>0;return h};
+const simLikes=n=>Math.round((n.views||0)*(0.03+(hashStr(n.url||n.h)%60)/1000));   /* estimado simulado: 3–9 % de las vistas */
+const nViews=n=>isRealYt(n)?(n.real?n.views:null):n.views;                 /* null = aún sin dato real */
+const nLikes=n=>isRealYt(n)?(n.real&&typeof n.likes==='number'?n.likes:null):(typeof n.likes==='number'?n.likes:simLikes(n));
+const mfmt=v=>v==null?'—':v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(v>=1e4?0:1)+'K':String(v);
+const YTS={busy:false,at:0,err:'',has:false,tried:0};
+function ytKick(h){YTS.has=h.some(e=>e.nets.some(n=>!n.removed&&isRealYt(n)));if(YTS.has&&plan()==='pro')setTimeout(()=>ytRefresh(),0)}
+/* Lee viewCount y likeCount reales (videos.list part=statistics, vía la función youtube-stats) y los GUARDA en el historial */
+async function ytRefresh(force){
+ if(YTS.busy||!session()||plan()!=='pro'||!window.PYYouTube||!PYYouTube.stats)return;
+ if(!force&&Date.now()-YTS.tried<60000)return;
+ const now=Date.now(),L=[];social.history().forEach(e=>e.nets.forEach(n=>{if(!n.removed&&isRealYt(n)&&(force||!n.statsAt||now-n.statsAt>3e5))L.push({id:ytIdOf(n.url),handle:n.h})}));
+ if(!L.length)return;
+ YTS.busy=true;YTS.tried=now;YTS.err='';
+ try{const r=await PYYouTube.stats(L),h=social.history();let ch=0;
+  h.forEach(e=>e.nets.forEach(n=>{if(n.removed||!isRealYt(n))return;const s=r.items[ytIdOf(n.url)];if(!s)return;Object.assign(n,{real:true,views:s.views,likes:s.likes,statsAt:Date.now()});ch=1}));
+  if(ch)social.saveHistory(h);
+  if(r.err)YTS.err=r.err.message||'No se pudieron leer las estadísticas de YouTube.';else YTS.at=Date.now()}
+ catch(e){YTS.err=(e&&e.message)||'No se pudieron leer las estadísticas de YouTube.'}
+ YTS.busy=false;if(S.tab==='hist')render()}
+function ytNote(){if(!YTS.has)return'';
+ if(YTS.err)return`<div class="tip" style="margin-top:12px">${I('alert','sm')}<span>${esc(YTS.err)}</span><button class="link" style="margin-left:auto;white-space:nowrap" onclick="ytRefresh(true)">Reintentar</button></div>`;
+ return`<div class="text-xs t3" style="margin-top:12px">${YTS.busy?'Actualizando datos reales de YouTube…':YTS.at?'YouTube Shorts: datos reales · actualizado '+new Date(YTS.at).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'}):'YouTube Shorts: leyendo datos reales…'}</div>`}
+/* Filtro por fecha de la tarjeta "Visibilidad por red" (se identifica cada publicación por su fecha de creación e.id) */
+function hfRange(f){if(!f||f.k==='all')return null;const D=864e5,n=new Date(),t0=new Date(n.getFullYear(),n.getMonth(),n.getDate()).getTime();
+ if(f.k==='today')return[t0,t0+D-1];if(f.k==='7')return[t0-6*D,t0+D-1];if(f.k==='30')return[t0-29*D,t0+D-1];
+ const a=f.from?new Date(f.from+'T00:00:00').getTime():0,b=f.to?new Date(f.to+'T23:59:59').getTime():Infinity;return a||b!==Infinity?[a,b]:null}
+function hfLabel(f){if(!f||f.k==='all'||!hfRange(f))return'';const L={today:'Hoy','7':'Últimos 7 días','30':'Últimos 30 días'};if(L[f.k])return L[f.k];
+ const d=s=>new Date(s+'T00:00:00').toLocaleDateString('es',{day:'numeric',month:'short'}).replace('.','');return f.from&&f.to?d(f.from)+' – '+d(f.to):f.from?'Desde '+d(f.from):'Hasta '+d(f.to)}
+function hfAgg(h,f){const r=hfRange(f),ag={};let pubs=0;
+ h.forEach(e=>{if(r&&(e.id<r[0]||e.id>r[1]))return;let any=0;e.nets.filter(n=>!n.removed).forEach(n=>{const a=ag[n.pid]||={v:0,l:0,c:0};a.v+=nViews(n)||0;a.l+=nLikes(n)||0;a.c++;any=1});pubs+=any});
+ const ids=Object.keys(ag);return{ag,ids,pubs,mv:Math.max(1,...ids.map(i=>ag[i].v)),tv:ids.reduce((s,i)=>s+ag[i].v,0),tl:ids.reduce((s,i)=>s+ag[i].l,0)}}
+let HF_T=null;
+function hfOpen(){HF_T={...(S.hf||{k:'all'})};const f=HF_T,P=[['all','Todo'],['today','Hoy'],['7','7 días'],['30','30 días'],['custom','Rango']];
+ modal(`<div class="grab"></div><div class="flex items-center gap-3 mb-1"><span class="ico">${I('calendar')}</span><h2 class="m-title">Filtrar por fecha</h2></div><p class="text-sm t2 mb-4">Consulta las vistas y los me gustas de un periodo.</p>
+ <div class="seg hf-seg mb-3">${P.map(([k,l])=>`<button class="${(f.k||'all')===k?'on':''}" data-k="${k}" onclick="hfPick('${k}')">${l}</button>`).join('')}</div>
+ <div id="hf-c" class="grid grid-cols-2 gap-3 mb-3" style="display:${f.k==='custom'?'grid':'none'}"><div><label class="fld">Desde</label><input id="hf-a" type="date" class="inp" value="${f.from||''}" onchange="hfPick('custom')"></div><div><label class="fld">Hasta</label><input id="hf-b" type="date" class="inp" value="${f.to||''}" onchange="hfPick('custom')"></div></div>
+ <div id="hf-sum" class="hf-sum"></div>
+ <div class="grid grid-cols-2 gap-3 mt-4"><button class="btn" style="min-height:52px" onclick="hfClear()">Limpiar</button><button class="cta" style="padding:13px" onclick="hfApply()">Aplicar</button></div>`,'top');hfSum()}
+function hfPick(k){if(!HF_T)return;HF_T.k=k;const a=$('#hf-a'),b=$('#hf-b');if(a)HF_T.from=a.value;if(b)HF_T.to=b.value;
+ document.querySelectorAll('.hf-seg button').forEach(x=>x.classList.toggle('on',x.dataset.k===k));const c=$('#hf-c');if(c)c.style.display=k==='custom'?'grid':'none';hfSum()}
+function hfSum(){const el=$('#hf-sum');if(!el||!HF_T)return;const v=hfAgg(social.history(),HF_T);
+ el.innerHTML=`<div class="hf-t"><b>${v.pubs}</b><span>Publicaciones</span></div><div class="hf-t"><b>${mfmt(v.tv)}</b><span>Vistas</span></div><div class="hf-t"><b>${I('heart','sm')}${mfmt(v.tl)}</b><span>Me gustas</span></div>`}
+function hfApply(){S.hf=HF_T&&HF_T.k!=='all'&&hfRange(HF_T)?{...HF_T}:null;closeModal();render()}
+function hfClear(){S.hf=null;closeModal();render()}
+/* Tabla de cada publicación: Red · Estado · Visualizaciones · Me gustas (candado Pro si el plan es Free) */
+function mCell(n,k){
+ if(plan()!=='pro')return`<button type="button" class="hm-lk" aria-label="Solo plan Pro" onclick="upgrade('Las visualizaciones y los me gustas de cada red son del plan Pro.')">${I('lock','sm')}Pro</button>`;
+ if(n.removed)return'<span class="hm-v mu">—</span>';
+ const real=isRealYt(n),v=k==='v'?nViews(n):nLikes(n);
+ if(real&&!n.real)return`<span class="hm-v mu" title="${YTS.err?'No disponible':'Leyendo datos reales de YouTube…'}">${YTS.busy||(!YTS.err&&!YTS.at)?'…':'—'}</span>`;
+ if(v==null)return`<span class="hm-v mu" title="YouTube no comparte este dato">${k==='l'?'Oculto':'—'}</span>`;
+ return`<span class="hm-v" ${real?'title="Dato real de YouTube"':''}>${mfmt(v)}</span>`}
+const hmHead=()=>`<div class="hm-r hm-h"><span>Red</span><span>Estado</span><span class="r">Visualizaciones</span><span class="r">Me gustas</span><span></span></div>`;
+function hmRow(e,n,ni){const p=PL(n.pid),nm=p.name.replace(/ (Reels|Shorts)$/,'');
+ return`<div class="hm-r"><div class="hm-n"><span class="ico">${p.l}</span><div class="min-w-0"><b>${nm}</b><small>${esc(n.h)}</small></div></div><div class="hm-s"><span class="pill ${n.removed?'mu':'ok'}"><span class="dot"></span>${n.removed?'Eliminado':'Publicado'}</span></div><div class="hm-c">${mCell(n,'v')}</div><div class="hm-c">${mCell(n,'l')}</div><div class="hm-x">${n.removed?'':`<button class="iconbtn" aria-label="Eliminar de ${p.name}" onclick="netDelModal(${e.id},${ni})">${I('trash','sm')}</button>`}</div></div>`}
+function visChart(vc,kf){const{ids,ag,mv,tv,tl}=vc,top=ids.slice().sort((a,b)=>ag[b].v-ag[a].v)[0],lab=hfLabel(S.hf),pc=i=>tv?Math.round(ag[i].v/tv*100):0;
+ return`<div class="card vis mb-3"><div class="flex items-start justify-between gap-3 flex-wrap"><div class="min-w-0"><b style="font-size:16px">Visibilidad por red</b><div class="text-xs t2 mt-1">${lab?esc(lab):'Vistas y me gustas de cada red'}</div></div>
+ <div class="vh-r"><span class="pill ok"><span class="dot"></span>${kf(tv)} vistas</span><span class="pill vh-lk">${I('heart','sm')}${kf(tl)}</span><button type="button" class="vh-cal ${lab?'on':''}" aria-label="Filtrar por fecha" title="Filtrar por fecha" onclick="hfOpen()">${I('calendar','sm')}</button></div></div>
+ ${ids.length?`<div class="vbars">${ids.map(i=>{const c=NETC[i]||['#8097FF','#5068F0'],h=Math.max(8,ag[i].v/mv*100);return`<div class="vb ${i===top?'top':''}"><span class="vv">${kf(ag[i].v)}</span><div class="vcol"><i style="height:${h}%;background:linear-gradient(180deg,${c[0]},${c[1]})"></i></div><span class="ico vi">${PL(i).l}</span><span class="vp">${pc(i)}%</span><span class="vl">${I('heart','sm')}${kf(ag[i].l)}</span></div>`}).join('')}</div>
+ <div class="vlead">${I('bolt','sm')}<span><b>${PL(top).name}</b> es tu red con más alcance (${pc(top)}% de las vistas)</span></div>`:`<div class="vempty">${I('calendar')}<b>Sin publicaciones en ese periodo</b><button class="btn sm" onclick="hfClear()">Quitar filtro</button></div>`}
+ ${ytNote()}</div>`}
 /* ================= HISTORIAL Y MÉTRICAS ================= */
 function viewHist(){const h=social.history(),pro=plan()==='pro';
  if(!h.length)return`<h1 class="h-page mb-4">Historial y métricas</h1><div class="card"><div class="empty"><div class="eic">${I('chart')}</div><b>Aún no hay publicaciones</b><span class="text-sm">Cuando publiques desde el Estudio, verás aquí tus resultados.</span><button class="btn mt-3" onclick="S.tab='studio';render()">Ir al Estudio</button></div></div>`;
- const ag={};h.flatMap(e=>e.nets.filter(n=>!n.removed)).forEach(n=>{const a=ag[n.pid]||={v:0,r:0,c:0};a.v+=n.views;a.r+=n.ret;a.c++});
+ ytKick(h);const ag={};h.flatMap(e=>e.nets.filter(n=>!n.removed)).forEach(n=>{const a=ag[n.pid]||={v:0,r:0,c:0};a.v+=nViews(n)||0;a.r+=n.ret;a.c++});
  const ids=Object.keys(ag),mv=Math.max(1,...ids.map(i=>ag[i].v)),tv=ids.reduce((s,i)=>s+ag[i].v,0),tc=ids.reduce((s,i)=>s+ag[i].c,0),tr=ids.reduce((s,i)=>s+ag[i].r,0);
  const kf=n=>n>=1e3?(n/1e3).toFixed(n>=1e4?0:1)+'K':n;
  const ch=[['Retención media por red',i=>Math.round(ag[i].r/ag[i].c)+'%',i=>ag[i].r/ag[i].c]];
  return`<div class="flex items-center justify-between gap-3 mb-4"><h1 class="h-page">Historial y métricas</h1></div>
  <div class="stat"><div><b>${h.length}</b><span>Publicaciones</span></div><div><b>${pro?kf(tv):I('lock','sm')}</b><span>Vistas${pro?'':' · Pro'}</span></div><div><b>${pro?(tc?Math.round(tr/tc):0)+'%':I('lock','sm')}</b><span>Retención${pro?'':' · Pro'}</span></div></div>
  <div class="grid grid-cols-2 gap-2 mb-4"><button class="btn" onclick="exportCsv()">${I('download','sm')} Exportar Excel${pro?'':'<span class="pro">PRO</span>'}</button><button class="btn danger" onclick="confirmModal('Borrar todo el historial','Se borra el registro de publicaciones de esta app. No elimina lo ya publicado en las redes.','clearHist()')">${I('trash','sm')} Borrar todo</button></div>
- ${ids.length?`<div class="mb-4 ${pro?'':'lockwrap'}"><div class="${pro?'':'blurme'}" ${pro?'':'aria-hidden="true"'}>${visChart(ids,ag,mv,tv,kf)}<div class="grid gap-3">${ch.map(([t,f,pc])=>`<div class="card"><b>${t}</b>${ids.map(i=>`<div class="mt-4"><div class="flex justify-between items-center text-sm mb-2"><span class="inline-flex items-center gap-2"><span class="ico" style="width:24px;height:24px;border-radius:8px">${PL(i).l}</span>${PL(i).name}</span><b>${f(i)}</b></div><div class="bar"><i style="width:${pc(i)}%"></i></div></div>`).join('')}</div>`).join('')}</div></div>${pro?'':`<div class="lockov"><span class="ico" style="color:var(--gold);background:var(--golds);border-color:rgba(228,190,122,.35);width:52px;height:52px;border-radius:17px">${I('lock','lg')}</span><b>Visibilidad y retención por red</b><span class="text-xs t2">Disponible solo en el plan Pro</span><button class="cta gold" onclick="upgrade('Las métricas de vistas y retención son del plan Pro.')">${I('crown','sm')} Desbloquear con Pro</button></div>`}</div>`:''}
- <div class="sec-label mt-6">Publicaciones</div><div class="grid gap-3">
+ ${ids.length?`<div class="mb-4 ${pro?'':'lockwrap'}"><div class="${pro?'':'blurme'}" ${pro?'':'aria-hidden="true"'}>${visChart(hfAgg(h,S.hf),kf)}<div class="grid gap-3">${ch.map(([t,f,pc])=>`<div class="card"><b>${t}</b>${ids.map(i=>`<div class="mt-4"><div class="flex justify-between items-center text-sm mb-2"><span class="inline-flex items-center gap-2"><span class="ico" style="width:24px;height:24px;border-radius:8px">${PL(i).l}</span>${PL(i).name}</span><b>${f(i)}</b></div><div class="bar"><i style="width:${pc(i)}%"></i></div></div>`).join('')}</div>`).join('')}</div></div>${pro?'':`<div class="lockov"><span class="ico" style="color:var(--gold);background:var(--golds);border-color:rgba(228,190,122,.35);width:52px;height:52px;border-radius:17px">${I('lock','lg')}</span><b>Visibilidad y retención por red</b><span class="text-xs t2">Disponible solo en el plan Pro</span><button class="cta gold" onclick="upgrade('Las métricas de vistas y retención son del plan Pro.')">${I('crown','sm')} Desbloquear con Pro</button></div>`}</div>`:''}
+ <div class="sec-label mt-6">Publicaciones recientes</div><div class="grid gap-3">
  ${h.map(e=>`<div class="card hist-item"><div class="hist-head"><div class="truncate font-semibold">${esc(e.name)}</div><div class="text-xs t2 mt-1">${e.date}${e.sched?` · programada ${fmtDate(e.sched.ts)}`:''}</div></div>
- ${e.nets.map((n,ni)=>`<div class="hist-net"><span class="ico">${PL(n.pid).l}</span><div class="min-w-0 flex-1"><div class="text-sm font-medium">${PL(n.pid).name}</div><div class="text-xs t2 truncate">${esc(n.h)}</div></div><span class="pill ${n.removed?'mu':'ok'}"><span class="dot"></span>${n.removed?'Eliminado':'Publicado'}</span>${n.removed?'':`<button class="iconbtn" style="width:38px;height:38px;border-radius:11px;color:var(--er)" aria-label="Eliminar de ${PL(n.pid).name}" onclick="netDelModal(${e.id},${ni})">${I('trash','sm')}</button>`}</div>`).join('')}
+ ${hmHead()}${e.nets.map((n,ni)=>hmRow(e,n,ni)).join('')}
  <div class="flex gap-2 p-3" style="border-top:1px solid var(--bd)">${e.nets.some(n=>!n.removed)?`<button class="btn sm danger flex-1" onclick="delModal(${e.id})">${I('trash','sm')} Eliminar de redes</button>`:''}<button class="btn sm flex-1" onclick="confirmModal('Quitar del historial','Se quita este registro de la app. Si sigue publicado en las redes, no se borra de ellas.','rmHist(${e.id})')">Quitar registro</button></div></div>`).join('')}</div>
- <p class="text-xs t3 mt-4">Métricas simuladas. TODO: APIs de analítica de cada red.</p>`}
+ <p class="text-xs t3 mt-4">Visualizaciones y me gustas de YouTube Shorts: datos reales de la API de YouTube. Resto de redes y retención: simulados (TODO: APIs de analítica de cada red).</p>`}
 function resetStudio(){if(S.url)URL.revokeObjectURL(S.url);S.imgs.forEach(i=>URL.revokeObjectURL(i.url));Object.assign(S,{file:null,url:null,meta:null,seek:0,cover:null,at:'',step:0,imgs:[],text:{title:'',desc:'',tags:''},nets:{},sel:new Set(),when:'now'})}
 function confirmModal(t,msg,act){modal(`<div class="grab"></div><div class="empty" style="padding:6px 0 18px"><div class="eic" style="color:var(--er);background:var(--ers);border-color:rgba(248,113,113,.3)">${I('alert')}</div><b>${t}</b><span class="text-sm" style="max-width:34ch">${msg}</span></div><div class="grid grid-cols-2 gap-3"><button class="btn" style="min-height:52px" onclick="closeModal()">Cancelar</button><button class="cta dangerbg" style="padding:13px" onclick="${act}">Confirmar</button></div>`,1)}
 function delModal(id){confirmModal('Eliminar de todas las redes','Se borra este contenido en cada red donde se publicó. Úsalo si subiste el video equivocado.',`delRemote(${id})`)}
@@ -525,7 +588,7 @@ function rmHist(id){social.saveHistory(social.history().filter(e=>e.id!==id));if
 function clearHist(){social.saveHistory([]);S.eid=null;closeModal();toast('Historial borrado');render()}
 /* Exportar CSV como archivo real: en la web se descarga; en la app Android se guarda y se abre el menú de compartir (Archivos, Drive, WhatsApp…) */
 const csvCell=v=>{let s=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'}; /* el apóstrofo evita que Excel ejecute texto que empiece con = + - @ */
-function csvText(){return'﻿'+['contenido,fecha,red,cuenta,estado,vistas,retencion_pct',...social.history().flatMap(e=>e.nets.map(n=>[e.name,e.date,PL(n.pid).name,n.h,n.removed?'Eliminado':'Publicado',n.views,n.ret].map(csvCell).join(',')))].join('\r\n')+'\r\n'} /* ﻿ = tildes y ñ bien en Excel */
+function csvText(){return'﻿'+['contenido,fecha,red,cuenta,estado,vistas,me_gustas,retencion_pct',...social.history().flatMap(e=>e.nets.map(n=>[e.name,e.date,PL(n.pid).name,n.h,n.removed?'Eliminado':'Publicado',nViews(n),nLikes(n),n.ret].map(csvCell).join(',')))].join('\r\n')+'\r\n'} /* ﻿ = tildes y ñ bien en Excel */
 async function exportCsv(){if(plan()==='free')return upgrade('Exportar a Excel es exclusivo del plan Pro.');return typeof exportXlsx==='function'?exportXlsx():exportCsvLegacy()}
 /* Respaldo: la exportación CSV de antes (se usa si el Excel no se pudo generar) */
 async function exportCsvLegacy(){

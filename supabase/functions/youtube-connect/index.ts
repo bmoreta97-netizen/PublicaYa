@@ -13,7 +13,7 @@ Deno.serve(async (req) => {
     const state = await signState({ uid: user.id, aws: String(b.app_ws || "w1").slice(0, 40), ret, exp: Date.now() + 10 * 60_000, n: crypto.randomUUID() });
     const p = new URLSearchParams({
       client_id: env("YT_CLIENT_ID"), redirect_uri: REDIRECT_URI(), response_type: "code",
-      scope: "https://www.googleapis.com/auth/youtube.upload openid email profile",
+      scope: "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly openid email profile",
       access_type: "offline", prompt: "consent select_account", include_granted_scopes: "true", state,
     });
     return json({ ok: true, url: "https://accounts.google.com/o/oauth2/v2/auth?" + p });

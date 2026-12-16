@@ -28,7 +28,8 @@ const MSG={
  offline:'Sin conexión. Revisa tu internet e inténtalo otra vez.',
  no_account:'Esa cuenta de YouTube ya no está conectada. Conéctala de nuevo.',
  file_missing:'El video no llegó al servidor. Vuelve a intentarlo.',
- forbidden:'YouTube rechazó la subida (permisos o proyecto de Google sin verificar).'};
+ forbidden:'YouTube rechazó la subida (permisos o proyecto de Google sin verificar).',
+ scope_stats:'Para ver las visualizaciones y me gustas reales de YouTube, desconecta y vuelve a conectar tu cuenta (se pide un permiso nuevo de solo lectura).'};
 const say=(c,d)=>MSG[c]||d||('No se pudo completar con YouTube ('+c+').');
 
 /* sesión del usuario (para llamar a las funciones de Supabase) */
@@ -147,5 +148,15 @@ document.addEventListener('visibilitychange',async()=>{
  if(document.visibilityState!=='visible'||!PENDING||Date.now()-PENDING>6e5)return;
  const n0=Object.keys(getMap()).length,n1=await sync();
  if(n1>n0){PENDING=0;toast('✓ YouTube conectado','ok');S.tab='acc';render()}});
-g.PYYouTube={connect,sync,upload};
+/* ---------- estadísticas reales (viewCount / likeCount) para Historial y métricas ---------- */
+/* items: [{id:'idDelVideo',handle:'cuenta'}] → {items:{idDelVideo:{views,likes}},missing:[ids],err:YtErr|null} */
+async function stats(items){
+ const by={},out={},miss=[];let err=null;
+ (items||[]).forEach(x=>{const a=accountId(x.handle);if(!a){err=err||new YtErr('not_real',MSG.not_real||'Esta cuenta de YouTube no está conectada con Google.');return}(by[a]||=[]).push(x.id)});
+ for(const a of Object.keys(by))for(let i=0;i<by[a].length;i+=50){
+  try{const j=await api('youtube-stats',{account_id:a,ids:by[a].slice(i,i+50)});Object.assign(out,j.items||{});(j.missing||[]).forEach(m=>miss.push(m))}
+  catch(e){err=e}}
+ return{items:out,missing:miss,err}}
+
+g.PYYouTube={connect,sync,upload,stats};
 })(window);

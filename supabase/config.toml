@@ -11,5 +11,7 @@ verify_jwt = false
 verify_jwt = false
 [functions.youtube-disconnect]
 verify_jwt = false
+[functions.youtube-stats]
+verify_jwt = false
 [functions.oauth-callback]
 verify_jwt = false
