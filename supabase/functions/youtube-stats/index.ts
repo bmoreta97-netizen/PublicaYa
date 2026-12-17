@@ -45,6 +45,10 @@ Deno.serve(async (req) => {
       items[it.id] = { views: Number(s.viewCount ?? 0), likes: s.likeCount != null ? Number(s.likeCount) : null };
     }
     const missing = ids.filter((x) => !(x in items)); // borrados, o aún sin procesar
-    return json({ ok: true, items, missing });
+    // Guarda las cifras leídas (best-effort: si aún no ejecutaste supabase/04-youtube-videos.sql, no pasa nada)
+    const fetched_at = new Date().toISOString();
+    await Promise.all(Object.entries(items).map(([vid, s]) =>
+      sb.from("youtube_videos").update({ views: s.views, likes: s.likes, stats_at: fetched_at }).eq("user_id", user.id).eq("youtube_video_id", vid).then(() => {}, () => {}))).catch(() => {});
+    return json({ ok: true, items, missing, fetched_at });
   } catch (e) { return fail(e); }
 });

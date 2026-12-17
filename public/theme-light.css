@@ -151,3 +151,15 @@
 :root[data-theme="light"] .pc-r{background:#F4F6FD;border-color:var(--bd)}
 :root[data-theme="light"] .pc-rv{border-color:var(--bd2)}
 :root[data-theme="light"] .pill.ok{color:#0A7A55}
+
+/* ===== v30 · tema claro: logo visible y estados seleccionados legibles ===== */
+/* El logo es blanco con fondo transparente: sobre fondo claro desaparecía. Se coloca en una pastilla con el degradado
+   de la marca, así solo se ve la parte blanca del interior del logo. */
+:root[data-theme="light"] .brand-logo{box-sizing:content-box;padding:5px 6px;border-radius:12px;background:var(--grad);box-shadow:0 8px 18px -8px rgba(76,95,224,.75)}
+/* Causa de las letras "invisibles": las reglas del tema claro (más específicas) dejaban el fondo BLANCO en lo seleccionado,
+   mientras que la regla de "seleccionado" ponía la letra blanca. Aquí se devuelve el degradado a lo seleccionado. */
+:root[data-theme="light"] .pb-d.on{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 12px 22px -10px rgba(76,95,224,.7)}
+:root[data-theme="light"] .pb-d.on small,:root[data-theme="light"] .pb-d.on b{color:#fff}
+:root[data-theme="light"] .fb-tool.on{background:var(--grad);border-color:transparent;color:#fff}
+:root[data-theme="light"] .ps-d.on b,:root[data-theme="light"] .ps-d.on small{color:#fff}
+:root[data-theme="light"] .langtg,:root[data-theme="light"] .yt-rf{background:#fff}

@@ -146,7 +146,7 @@ function render(){
   <nav class="hidden md:flex ml-4">${TABS.map(([k,l])=>`<button class="tab ${S.tab===k?'on':''}" onclick="S.tab='${k}';render()">${l+(k==='sched'&&nS?` (${nS})`:'')}</button>`).join('')}</nav>
   <div class="ml-auto flex items-center gap-2 py-2">
    <span class="badge ${pro?'pro':''}">${pro?I('crown','sm'):''}${pro?'Pro':'Free'}</span>
-   <span class="hidden md:flex items-center gap-2">${pro?`<select class="inp s" style="width:auto;min-height:40px;font-size:14px" onchange="S.ws=this.value;S.sel=new Set();render()">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button class="btn sm" onclick="wsModal()" title="Nuevo workspace">${I('plus','sm')}</button>`:''}
+   <span class="hidden md:flex items-center gap-2">${window.PYLang?PYLang.btn():''}${pro?`<select class="inp s" style="width:auto;min-height:40px;font-size:14px" onchange="S.ws=this.value;S.sel=new Set();render()">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button class="btn sm" onclick="wsModal()" title="Nuevo workspace">${I('plus','sm')}</button>`:''}
    ${PLAN_TEST()?`<div class="seg" style="width:130px"><button style="padding:6px" class="${!pro?'on':''}" onclick="setPlan('free')">Free</button><button style="padding:6px" class="${pro?'on':''}" onclick="setPlan('pro')">Pro</button></div>`:''}
    ${pro?'':'<button class="btn sm" onclick="upgrade()">Actualizar</button>'}
    <button class="btn sm" onclick="authService.signOut();render()">Salir</button></span>
@@ -159,7 +159,7 @@ function render(){
 }
 let authMode='login';
 function renderAuth(){$('#modal').innerHTML='';const lg=authMode==='login';
- $('#app').innerHTML=`<div class="auth"><div class="auth-hero">${BRAND}<h1>Publica en todas tus redes <em>con un clic</em></h1><p>Sube tu video una vez y envíalo a TikTok, Instagram, YouTube, Facebook y X.</p><div class="auth-nets">${PLATFORMS.map(p=>`<span class="ico">${p.l}</span>`).join('')}</div></div>
+ $('#app').innerHTML=`<div class="auth">${window.PYLang?`<div class="auth-lang">${PYLang.btn()}</div>`:''}<div class="auth-hero">${BRAND}<h1>Publica en todas tus redes <em>con un clic</em></h1><p>Sube tu video una vez y envíalo a TikTok, Instagram, YouTube, Facebook y X.</p><div class="auth-nets">${PLATFORMS.map(p=>`<span class="ico">${p.l}</span>`).join('')}</div></div>
  <div class="card auth-card"><h2 class="m-title">${lg?'Iniciar sesión':'Crear cuenta'}</h2><p class="text-sm t2 mb-4 mt-1">${lg?'Qué bueno verte de nuevo.':'Empieza gratis en menos de un minuto.'}</p>
  <label class="fld">Correo</label><input id="em" type="email" autocomplete="email" placeholder="correo@ejemplo.com" class="inp"><label class="fld">Contraseña</label><input id="pw" type="password" autocomplete="${lg?'current-password':'new-password'}" placeholder="Mínimo 6 caracteres" class="inp" onkeydown="if(event.key==='Enter')doAuth()">
  <p id="aerr" class="text-xs mt-2" style="color:var(--er);min-height:1.2em"></p>
@@ -367,11 +367,11 @@ function upd(j,i,pct,label){j.pct=pct;j.label=label;const a=$('#st-'+i),b=$('#pg
 async function runJob(i,attempt){const j=S.jobs[i],p=PL(j.pid),pro=plan()==='pro';Object.assign(j,{st:'run',err:null,pct:0,label:'Iniciando…'});paintQ();
  try{if(S.ff&&pro)await videoProcessorService.optimize(S.snap.media,p,pc=>upd(j,i,pc/3,'Optimizando '+pc+'%'));else upd(j,i,33,'Sin optimizar');
   let r,le;for(let a=0;a<3;a++){try{r=await social.publish(S.snap.media,p,j.text,pc=>upd(j,i,33+pc*.67,'Subiendo '+pc+'%'),attempt+a);break}catch(x){le=x;if(a<2){Object.assign(j,{label:`Reintentando (${a+2}/3)…`,pct:33});paintQ();await sleep(1500*(a+1))}}}if(!r)throw le;
-  Object.assign(j,{st:'ok',pct:100,label:'Publicado',url:r.url});addHist(j)}
+  Object.assign(j,{st:'ok',pct:100,label:'Publicado',url:r.url,vid:r.video_id||null});addHist(j)}
  catch(e){Object.assign(j,{st:'err',err:e.message,label:'Falló'});notify(`No se pudo publicar «${S.snap.name}» en ${p.name} (${j.h}) tras 3 intentos: ${e.message}`)}paintQ()}
 async function retry(i){await runJob(i,1);const j=S.jobs&&S.jobs[i];if(j&&j.st==='ok'){toast(PL(j.pid).name+' publicado ✓ · míralo en Historial','ok');S.jobs.splice(i,1);if(!S.jobs.length)S.jobs=null;render()}}
 function addHist(j){const h=social.history();let e=h.find(x=>x.id===S.eid);if(!e){e={id:S.eid=Date.now(),name:S.snap.name,date:new Date().toLocaleString('es'),nets:[]};h.unshift(e)}
- e.nets.push({pid:j.pid,h:j.h,url:j.url,views:rnd(300,48000),ret:rnd(28,78)});social.saveHistory(h)}
+ e.nets.push({pid:j.pid,h:j.h,url:j.url,vid:j.vid||null,views:j.vid?0:rnd(300,48000),ret:rnd(28,78)});social.saveHistory(h)}
 async function publish(){if(S.busy)return;const pro=plan()==='pro';const mx=maxStep();if(mx<3){go(mx);return toast(stepMsg(mx),'err')}
  if(S.mode==='video'&&!S.file)return toast('Sube un video primero.','err');if(S.mode==='image'&&!S.imgs.length)return toast('Sube al menos una imagen.','err');
  if(!S.sel.size)return toast('Selecciona al menos una red.','err');
@@ -411,9 +411,9 @@ function viewSched(){const l=social.sched().sort((a,b)=>a.ts-b.ts),fail=l.filter
 const SCHED_MEDIA={},RUNNING=new Set();
 async function runSched(id){if(RUNNING.has(id))return;const e=social.sched().find(x=>x.id===id);if(!e)return;RUNNING.add(id);if(S.tab==='sched')render();
  const t0=Date.now(),late=t0-e.ts>6e4;
- const res=await Promise.all(e.targets.map(async t=>{let err='';for(let a=0;a<3;a++){try{const r=await social.publish(SCHED_MEDIA[id],PL(t.pid),(e.texts||{})[t.pid],()=>{},a);return{...t,url:r.url}}catch(x){err=x.message;if(a<2)await sleep(1500*(a+1))}}return{...t,err}}));
+ const res=await Promise.all(e.targets.map(async t=>{let err='';for(let a=0;a<3;a++){try{const r=await social.publish(SCHED_MEDIA[id],PL(t.pid),(e.texts||{})[t.pid],()=>{},a);return{...t,url:r.url,vid:r.video_id||null}}catch(x){err=x.message;if(a<2)await sleep(1500*(a+1))}}return{...t,err}}));
  RUNNING.delete(id);const ok=res.filter(r=>!r.err),bad=res.filter(r=>r.err);
- if(ok.length){const h=social.history();h.unshift({id:Date.now(),name:e.name,date:new Date().toLocaleString('es'),sched:{ts:e.ts,at:t0},nets:ok.map(r=>({pid:r.pid,h:r.h,url:r.url,views:rnd(300,48000),ret:rnd(28,78)}))});social.saveHistory(h);
+ if(ok.length){const h=social.history();h.unshift({id:Date.now(),name:e.name,date:new Date().toLocaleString('es'),sched:{ts:e.ts,at:t0},nets:ok.map(r=>({pid:r.pid,h:r.h,url:r.url,vid:r.vid||null,views:r.vid?0:rnd(300,48000),ret:rnd(28,78)}))});social.saveHistory(h);
   toast(`Publicada${late?' (con retraso)':''}: ${e.name} → ${ok.map(r=>PL(r.pid).name).join(', ')}`,'ok');sysNotify('PublicaYa · Publicado',`«${e.name}» ya está en ${ok.map(r=>PL(r.pid).name).join(', ')}`)}
  if(bad.length){const l=social.sched(),x=l.find(y=>y.id===id);if(x){x.targets=bad.map(({pid,h})=>({pid,h}));x.state='failed';x.errs=Object.fromEntries(bad.map(b=>[b.pid+'|'+b.h,b.err]));social.saveSched(l)}
   bad.forEach(b=>notify(`Falló la publicación programada «${e.name}» en ${PL(b.pid).name} (${b.h}) tras 3 intentos: ${b.err}`))}
@@ -495,7 +495,8 @@ const NETC={tiktok:['#25F4EE','#FE2C55'],instagram:['#F9A03F','#E1306C'],youtube
 /* ---- Métricas por red: visualizaciones y me gustas. YouTube Shorts = datos REALES (API de YouTube); el resto de redes, simulados ---- */
 IC.heart='<path d="M12 21s-7.5-4.6-9.5-9.2C1.3 8.6 3.2 5 6.6 5c2 0 3.4 1.1 4.4 2.6C12 6.1 13.4 5 15.4 5c3.4 0 5.3 3.6 4.1 6.8C19.5 16.4 12 21 12 21z"/>';
 const ytIdOf=u=>{const m=/^https:\/\/(?:www\.)?youtube\.com\/(?:shorts\/|watch\?v=)([\w-]{11})/.exec(u||'');return m?m[1]:null};
-const isRealYt=n=>n.pid==='youtube'&&!!ytIdOf(n.url);                       /* subido de verdad a YouTube (no simulado) */
+const ytVid=n=>/^[\w-]{11}$/.test(n.vid||'')?n.vid:ytIdOf(n.url);   /* youtube_video_id guardado al publicar (si no hay, se saca del enlace) */
+const isRealYt=n=>n.pid==='youtube'&&!!ytVid(n);                       /* subido de verdad a YouTube (no simulado) */
 const hashStr=s=>{let h=0;for(const c of String(s||''))h=(h*31+c.charCodeAt(0))>>>0;return h};
 const simLikes=n=>Math.round((n.views||0)*(0.03+(hashStr(n.url||n.h)%60)/1000));   /* estimado simulado: 3–9 % de las vistas */
 const nViews=n=>isRealYt(n)?(n.real?n.views:null):n.views;                 /* null = aún sin dato real */
@@ -507,18 +508,18 @@ function ytKick(h){YTS.has=h.some(e=>e.nets.some(n=>!n.removed&&isRealYt(n)));if
 async function ytRefresh(force){
  if(YTS.busy||!session()||plan()!=='pro'||!window.PYYouTube||!PYYouTube.stats)return;
  if(!force&&Date.now()-YTS.tried<60000)return;
- const now=Date.now(),L=[];social.history().forEach(e=>e.nets.forEach(n=>{if(!n.removed&&isRealYt(n)&&(force||!n.statsAt||now-n.statsAt>3e5))L.push({id:ytIdOf(n.url),handle:n.h})}));
+ const now=Date.now(),L=[];social.history().forEach(e=>e.nets.forEach(n=>{if(!n.removed&&isRealYt(n)&&(force||!n.statsAt||now-n.statsAt>3e5))L.push({id:ytVid(n),handle:n.h})}));
  if(!L.length)return;
- YTS.busy=true;YTS.tried=now;YTS.err='';
+ YTS.busy=true;YTS.tried=now;YTS.err='';if(force&&S.tab==='hist')render();
  try{const r=await PYYouTube.stats(L),h=social.history();let ch=0;
-  h.forEach(e=>e.nets.forEach(n=>{if(n.removed||!isRealYt(n))return;const s=r.items[ytIdOf(n.url)];if(!s)return;Object.assign(n,{real:true,views:s.views,likes:s.likes,statsAt:Date.now()});ch=1}));
+  h.forEach(e=>e.nets.forEach(n=>{if(n.removed||!isRealYt(n))return;const s=r.items[ytVid(n)];if(!s)return;Object.assign(n,{real:true,views:s.views,likes:s.likes,statsAt:Date.now()});ch=1}));
   if(ch)social.saveHistory(h);
   if(r.err)YTS.err=r.err.message||'No se pudieron leer las estadísticas de YouTube.';else YTS.at=Date.now()}
  catch(e){YTS.err=(e&&e.message)||'No se pudieron leer las estadísticas de YouTube.'}
- YTS.busy=false;if(S.tab==='hist')render()}
+ YTS.busy=false;if(force&&!YTS.err)toast('Métricas de YouTube actualizadas ✓','ok');if(S.tab==='hist')render()}
 function ytNote(){if(!YTS.has)return'';
  if(YTS.err)return`<div class="tip" style="margin-top:12px">${I('alert','sm')}<span>${esc(YTS.err)}</span><button class="link" style="margin-left:auto;white-space:nowrap" onclick="ytRefresh(true)">Reintentar</button></div>`;
- return`<div class="text-xs t3" style="margin-top:12px">${YTS.busy?'Actualizando datos reales de YouTube…':YTS.at?'YouTube Shorts: datos reales · actualizado '+new Date(YTS.at).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'}):'YouTube Shorts: leyendo datos reales…'}</div>`}
+ return`<div class="text-xs t3" style="margin-top:12px;display:flex;align-items:center;gap:8px"><span class="flex-1">${YTS.busy?'Actualizando datos reales de YouTube…':YTS.at?'YouTube Shorts: datos reales · actualizado '+new Date(YTS.at).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'}):'YouTube Shorts: leyendo datos reales…'}</span><button type="button" class="yt-rf ${YTS.busy?'spin':''}" aria-label="Actualizar métricas" title="Actualizar métricas" ${YTS.busy?'disabled':''} onclick="ytRefresh(true)">${I('refresh','sm')}</button></div>`}
 /* Filtro por fecha de la tarjeta "Visibilidad por red" (se identifica cada publicación por su fecha de creación e.id) */
 function hfRange(f){if(!f||f.k==='all')return null;const D=864e5,n=new Date(),t0=new Date(n.getFullYear(),n.getMonth(),n.getDate()).getTime();
  if(f.k==='today')return[t0,t0+D-1];if(f.k==='7')return[t0-6*D,t0+D-1];if(f.k==='30')return[t0-29*D,t0+D-1];
@@ -711,6 +712,7 @@ if(CAPAPP){try{CAPAPP.addListener('appUrlOpen',e=>onLink(e.url));CAPAPP.getLaunc
  await sleep(500);hideSplash()})();
 setTimeout(hideSplash,8000);
 </script>
+<script src="i18n.js"></script>
 <script src="drawer.js"></script>
 <script src="youtube.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>

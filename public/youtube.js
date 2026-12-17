@@ -120,7 +120,7 @@ async function upload(media,text,onPct,handle){
  const j=await api('youtube-upload',{account_id:id,path,title:(t.title||String(media.name||'Video').replace(/\.[^.]+$/,'')).slice(0,100),description:[t.desc,t.tags].filter(Boolean).join('\n\n'),tags,privacy:cfg().YT_PRIVACY||'private',shorts:true});
  UPLOADED.delete(media);onPct(100);
  if(j.note)toast(j.note);
- return{url:j.url}}
+ return{url:j.url,video_id:j.video_id||null}}
 
 /* ---------- enganches (las demás redes no se tocan) ---------- */
 const pub0=social.publish.bind(social);

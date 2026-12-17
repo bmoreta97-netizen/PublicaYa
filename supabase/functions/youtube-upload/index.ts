@@ -71,6 +71,8 @@ Deno.serve(async (req) => {
 
     await sb.storage.from("media").remove([path]).catch(() => {});
     const real = j.status?.privacyStatus || privacy;
+    // Guarda el id real del video (best-effort: si aún no ejecutaste supabase/04-youtube-videos.sql, la subida NO se ve afectada)
+    await sb.from("youtube_videos").upsert({ user_id: user.id, account_id: accountId, youtube_video_id: j.id, title, privacy: real }, { onConflict: "user_id,youtube_video_id" }).then(() => {}, () => {});
     return json({
       ok: true, video_id: j.id, url: `https://www.youtube.com/shorts/${j.id}`, watch_url: `https://www.youtube.com/watch?v=${j.id}`, privacy: real,
       note: real !== privacy ? "YouTube dejó el video en privado: tu proyecto de Google aún no está verificado para publicar en público." : undefined,

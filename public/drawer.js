@@ -165,6 +165,8 @@ window.openDrawer=openDrawer;window.closeDrawer=closeDrawer;
 
 const row=(a,ic,t,sub,cls)=>`<button type="button" class="dw-r ${cls||''}" data-a="${a}"><span class="dw-i">${I(ic)}</span><span class="dw-t"><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span>${I('chevR','sm')}</button>`;
 const tgl=(k,ic,t,sub,on,dis)=>`<label class="dw-r ${dis?'off':''}"><span class="dw-i">${I(ic)}</span><span class="dw-t"><b>${t}</b><small>${sub}</small></span><input type="checkbox" class="sw" data-sw="${k}" ${on?'checked':''} ${dis?'disabled':''}></label>`;
+function langBlock(){if(!window.PYLang)return'';const L=PYLang.get();
+ return`<div class="dw-r static"><span class="dw-i">${I('msg')}</span><span class="dw-t"><b>Idioma</b><small>${L==='en'?'English':'Español'}</small></span></div><div style="padding:0 14px 14px"><div class="seg">${[['es','ES'],['en','EN']].map(([k,l])=>`<button type="button" class="${L===k?'on':''}" data-a="lang-${k}">${l}</button>`).join('')}</div></div>`}
 function themeBlock(){const th=themePref(),ef=effTheme();
  const sub=th==='auto'?'Automático · sigue al sistema ('+(ef==='dark'?'oscuro':'claro')+')':th==='dark'?'Oscuro · el tema de siempre':'Claro';
  return`<div class="dw-r static"><span class="dw-i">${I(ef==='dark'?'moon':'sun')}</span><span class="dw-t"><b>Tema de la app</b><small>${sub}</small></span></div><div style="padding:0 14px 14px"><div class="seg">${[['auto','Automático'],['dark','Oscuro'],['light','Claro']].map(([k,l])=>`<button type="button" class="${th===k?'on':''}" data-a="theme-${k}">${l}</button>`).join('')}</div></div>`}
@@ -182,7 +184,7 @@ function paint(){const s=session();if(!s||!root)return;
  <div class="sec-label dw-l">Plan y workspace</div>
  <div class="dw-c">${row('plans','crown','Ver planes y suscripción',pro?'Plan Pro activo':'Free · pasa a Pro por $12/mes')}${test}${wsb}</div>
  <div class="sec-label dw-l">Configuración de la APK</div>
- <div class="dw-c">${themeBlock()}${tgl('confirm','shield','Confirmar antes de publicar','Muestra un resumen antes de enviar',pref('confirm'))}${tgl('lastnet','link','Recordar última red usada','Preselecciona tus redes de la última vez',pref('lastnet'))}${tgl('histopen','chart','Ver historial al abrir','La app abre directo en Historial',pref('histopen'))}${row('export','download','Exportar historial','CSV / Excel · '+nh+' publicaci'+(nh===1?'ón':'ones'))}</div>
+ <div class="dw-c">${themeBlock()}${langBlock()}${tgl('confirm','shield','Confirmar antes de publicar','Muestra un resumen antes de enviar',pref('confirm'))}${tgl('lastnet','link','Recordar última red usada','Preselecciona tus redes de la última vez',pref('lastnet'))}${tgl('histopen','chart','Ver historial al abrir','La app abre directo en Historial',pref('histopen'))}${row('export','download','Exportar historial','CSV / Excel · '+nh+' publicaci'+(nh===1?'ón':'ones'))}</div>
  <div class="sec-label dw-l">Soporte y legal</div>
  <div class="dw-c">${row('feedback','msg','Enviar sugerencia / Reportar error','Cuéntanos qué mejorar')}${row('help','help','Centro de ayuda y tutoriales','Preguntas frecuentes y recorrido')}${row('legal','doc','Términos, Condiciones y Privacidad','Léelos dentro de la app')}${row('del','trash','Eliminar mi cuenta y datos','Borrado en 2 pasos','dng')}</div>
  <button type="button" class="btn dw-out w-full" data-a="logout">${I('logout','sm')} Cerrar sesión</button>
@@ -202,7 +204,7 @@ const ACT={
  help:()=>{closeDrawer();helpModal()},
  legal:()=>{closeDrawer();legalModal('terminos')},
  del:()=>{closeDrawer();delStep1()},
- 'theme-auto':()=>setTheme('auto'),'theme-dark':()=>setTheme('dark'),'theme-light':()=>setTheme('light'),
+ 'theme-auto':()=>setTheme('auto'),'theme-dark':()=>setTheme('dark'),'theme-light':()=>setTheme('light'),'lang-es':()=>{PYLang.set('es');paint()},'lang-en':()=>{PYLang.set('en');paint()},
  logout:()=>doLogout()};
 function onChange(e){const t=e.target;if(!t)return;
  if(t.dataset.ws!==undefined){S.ws=t.value;S.sel=new Set();applyLast();closeDrawer();render();
