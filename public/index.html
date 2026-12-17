@@ -364,14 +364,14 @@ function queueHTML(){return(S.jobs||[]).map((j,i)=>{const p=PL(j.pid);return`<di
  ${j.url?`<div class="text-xs t3 mt-2 truncate">${j.url}</div>`:''}</div>`}).join('')}
 const paintQ=()=>{const q=$('#queue');if(q)q.innerHTML=queueHTML()};
 function upd(j,i,pct,label){j.pct=pct;j.label=label;const a=$('#st-'+i),b=$('#pg-'+i);if(a)a.textContent=label;if(b)b.style.width=pct+'%'}
-async function runJob(i,attempt){const j=S.jobs[i],p=PL(j.pid),pro=plan()==='pro';Object.assign(j,{st:'run',err:null,pct:0,label:'Iniciando…'});paintQ();
+async function runJob(i,attempt){const j=S.jobs[i],p=PL(j.pid),pro=plan()==='pro';if(j.pid==='x')return shareJob(i);Object.assign(j,{st:'run',err:null,pct:0,label:'Iniciando…'});paintQ();
  try{if(S.ff&&pro)await videoProcessorService.optimize(S.snap.media,p,pc=>upd(j,i,pc/3,'Optimizando '+pc+'%'));else upd(j,i,33,'Sin optimizar');
   let r,le;for(let a=0;a<3;a++){try{r=await social.publish(S.snap.media,p,j.text,pc=>upd(j,i,33+pc*.67,'Subiendo '+pc+'%'),attempt+a);break}catch(x){le=x;if(a<2){Object.assign(j,{label:`Reintentando (${a+2}/3)…`,pct:33});paintQ();await sleep(1500*(a+1))}}}if(!r)throw le;
   Object.assign(j,{st:'ok',pct:100,label:'Publicado',url:r.url,vid:r.video_id||null});addHist(j)}
  catch(e){Object.assign(j,{st:'err',err:e.message,label:'Falló'});notify(`No se pudo publicar «${S.snap.name}» en ${p.name} (${j.h}) tras 3 intentos: ${e.message}`)}paintQ()}
 async function retry(i){await runJob(i,1);const j=S.jobs&&S.jobs[i];if(j&&j.st==='ok'){toast(PL(j.pid).name+' publicado ✓ · míralo en Historial','ok');S.jobs.splice(i,1);if(!S.jobs.length)S.jobs=null;render()}}
 function addHist(j){const h=social.history();let e=h.find(x=>x.id===S.eid);if(!e){e={id:S.eid=Date.now(),name:S.snap.name,date:new Date().toLocaleString('es'),nets:[]};h.unshift(e)}
- e.nets.push({pid:j.pid,h:j.h,url:j.url,vid:j.vid||null,views:j.vid?0:rnd(300,48000),ret:rnd(28,78)});social.saveHistory(h)}
+ e.nets.push({pid:j.pid,h:j.h,url:j.url,vid:j.vid||null,views:(j.vid||j.shared)?0:rnd(300,48000),ret:rnd(28,78),...(j.shared?{shared:true,likes:0}:{})});social.saveHistory(h)}
 async function publish(){if(S.busy)return;const pro=plan()==='pro';const mx=maxStep();if(mx<3){go(mx);return toast(stepMsg(mx),'err')}
  if(S.mode==='video'&&!S.file)return toast('Sube un video primero.','err');if(S.mode==='image'&&!S.imgs.length)return toast('Sube al menos una imagen.','err');
  if(!S.sel.size)return toast('Selecciona al menos una red.','err');
@@ -383,11 +383,32 @@ async function publish(){if(S.busy)return;const pro=plan()==='pro';const mx=maxS
   const l=social.sched();l.push({id,ts,at:S.at,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,name:S.mode==='video'?S.file.name:S.imgs.length+' imagen(es)',targets:targets(),texts});social.saveSched(l);SCHED_MEDIA[id]=media();
   askNotifPerm();if(!pro)store.set('py_used',used()+1);
   toast('Programada para '+fmtDate(ts),'ok');resetStudio();S.tab='sched';return render()} // TODO: subir el archivo a Storage y crear el job programado en el backend
+ if(pids().includes('x')&&!S.xok)return xNotice();S.xok=false;
  if(!pro)store.set('py_used',used()+1);
  S.busy=true;S.eid=null;S.snap={name:S.mode==='video'?S.file.name:S.imgs.length+' imagen(es)',media:media()};S.jobs=targets().map(t=>({...t,text:textFor(t.pid),st:'wait',pct:0,label:'En espera'}));render();
- await Promise.all(S.jobs.map((_,i)=>runJob(i,0)));S.busy=false;resetStudio();
+ const xi=[],oi=[];S.jobs.forEach((j,i)=>(j.pid==='x'?xi:oi).push(i));
+ await Promise.all(oi.map(i=>runJob(i,0)));for(const i of xi)await runJob(i,0);S.busy=false;resetStudio();
  const tot=S.jobs.length,bad=S.jobs.filter(j=>j.st==='err');S.jobs=bad.length?bad:null;render();
  toast(bad.length?`${tot-bad.length} publicadas, ${bad.length} con error`:'¡Publicado! Lo encuentras en Historial',bad.length?'err':'ok')}
+/* ---- X (Twitter) · MODO RÁPIDO (gratis): la API de X es de pago, así que se abre el menú nativo de compartir (@capacitor/share) con tu texto y archivo; solo eliges X y pulsas Publicar ---- */
+const publishCore=publish;   /* publicar sin volver a pasar por el aviso de confirmación del menú */
+function xNotice(){modal(`<div class="grab"></div><div class="empty" style="padding:6px 0 18px"><div class="eic">${I('send')}</div><b>Publicar en X</b><span class="text-sm" style="max-width:34ch">Debido a las políticas de la API de X, abriremos la app de X con tu texto y archivo listos para que solo pulses Publicar.</span></div><div class="grid grid-cols-2 gap-3"><button class="btn" style="min-height:52px" onclick="closeModal()">Cancelar</button><button class="cta" style="padding:13px" onclick="xGo()">Continuar a X</button></div>`,1)}
+async function xGo(){S.xok=true;closeModal();try{await publishCore()}finally{S.xok=false}}
+const xExt=f=>(/\.([a-z0-9]{2,5})$/i.exec(f.name||'')||[])[1]||(f.type||'').split('/')[1]||'bin',
+ xB64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=()=>no(r.error);r.readAsDataURL(f)}),
+ xText=t=>[(t&&t.title)||'',(t&&t.desc)||'',(t&&t.tags)||''].map(x=>x.trim()).filter(Boolean).join('\n\n'),
+ xTr=s=>window.PYLang&&PYLang.get()==='en'?PYLang.t(s):s;
+async function xShare(text,media){const P=(window.Capacitor&&Capacitor.Plugins)||{},txt=xText(text),files=[].concat(media||[]).filter(Boolean);
+ if(!(Cloud.native()&&P.Share)){window.open('https://x.com/intent/post?text='+encodeURIComponent(txt),'_blank','noopener');if(files.length)toast('Desde el navegador no se puede adjuntar el archivo: súbelo en X.');return}
+ let uris=[];
+ if(files.length){if(files.some(f=>f.size>80*1024*1024))toast('Tu video es muy grande para adjuntarlo automáticamente. Elígelo desde tu galería en X.');
+  else if(P.Filesystem){try{uris=await Promise.all(files.map(async(f,i)=>(await P.Filesystem.writeFile({path:`publicaya-x-${Date.now()}-${i}.${xExt(f)}`,data:await xB64(f),directory:'CACHE'})).uri))}catch{uris=[];toast('No se pudo adjuntar el archivo: elígelo desde tu galería en X.','err')}}
+  else toast('No se pudo adjuntar el archivo: elígelo desde tu galería en X.','err')}
+ await P.Share.share({title:'PublicaYa',text:txt||undefined,files:uris.length?uris:undefined,dialogTitle:xTr('Compartir en X')})}
+async function shareJob(i){const j=S.jobs[i];Object.assign(j,{st:'run',err:null,pct:40,label:'Abriendo X…'});paintQ();
+ try{await xShare(j.text,S.snap.media);Object.assign(j,{st:'ok',pct:100,label:'Compartido en X',shared:true});addHist(j)}
+ catch(e){const m=(e&&e.message)||'',c=/cancel|dismiss/i.test(m);Object.assign(j,{st:'err',err:c?'Cancelaste el menú de compartir. Pulsa “Reintentar esta red” para abrirlo otra vez.':(m||'No se pudo abrir el menú de compartir.'),label:'Falló'});if(!c)toast('X: '+j.err,'err')}
+ paintQ()}
 function finishSched(id){const l=social.sched(),e=l.find(x=>x.id===id);if(!e)return;social.saveSched(l.filter(x=>x.id!==id));const h=social.history();
  h.unshift({id:Date.now(),name:e.name,date:new Date().toLocaleString('es'),nets:e.targets.map(t=>({...t,url:`https://${t.pid}.example.com/v/${Math.random().toString(36).slice(2,9)}`,views:rnd(300,48000),ret:rnd(28,78)}))});social.saveHistory(h);return e}
 function viewSched(){const l=social.sched().sort((a,b)=>a.ts-b.ts),fail=l.filter(e=>e.state==='failed'),up=l.filter(e=>e.state!=='failed');
@@ -479,7 +500,7 @@ function pkSave(){const now=Date.now(),cur=S.at||'',m=PK.mode,nh=()=>{const b=ne
 
 /* ================= CUENTAS ================= */
 function viewAcc(){const pro=plan()==='pro',a=social.acc()[S.ws]||{},n=social.list(S.ws).length,tot=PLATFORMS.length,on=PLATFORMS.filter(p=>(a[p.id]||[]).length),off=PLATFORMS.filter(p=>!(a[p.id]||[]).length),conn=on.length;
- const pc=p=>{const accs=a[p.id]||[],c=accs.length,col=(NETC[p.id]||['#8097FF','#5068F0'])[1];return`<div class="ac-c ${c?'on':''}" style="--nc:${col}"><div class="ac-h"><span class="ico">${p.l}</span><div class="min-w-0 flex-1"><b class="block truncate">${p.name}</b><span class="ac-sp">${p.fps} fps · ${p.mbps} Mbps</span></div>${c?`<span class="pill ok"><span class="dot"></span>Conectada</span><button class="ac-plus" aria-label="Agregar otra cuenta" title="Otra cuenta" onclick="connectModal('${p.id}')">${I('plus','sm')}</button>`:`<button class="ac-go" onclick="connectModal('${p.id}')">${I('plus','sm')} Conectar</button>`}</div>
+ const pc=p=>{const accs=a[p.id]||[],c=accs.length,col=(NETC[p.id]||['#8097FF','#5068F0'])[1];return`<div class="ac-c ${c?'on':''}" style="--nc:${col}"><div class="ac-h"><span class="ico">${p.l}</span><div class="min-w-0 flex-1"><b class="block truncate">${p.name}</b><span class="ac-sp"${p.id==='x'?' style="color:var(--ok)"':''}>${p.id==='x'?I('bolt','sm')+' Modo rápido (gratis)':p.fps+' fps · '+p.mbps+' Mbps'}</span></div>${c?`<span class="pill ok"><span class="dot"></span>Conectada</span><button class="ac-plus" aria-label="Agregar otra cuenta" title="Otra cuenta" onclick="connectModal('${p.id}')">${I('plus','sm')}</button>`:`<button class="ac-go" onclick="connectModal('${p.id}')">${I('plus','sm')} Conectar</button>`}</div>
   ${accs.map(h=>`<div class="ac-sub"><span class="ac-av">${esc(h.replace(/^@/,'').charAt(0).toUpperCase()||'?')}</span><span class="truncate flex-1">${esc(h)}</span><button class="link" onclick="social.disconnect('${S.ws}','${p.id}','${esc(h)}');S.sel.delete('${p.id}|${esc(h)}');render()">Desconectar</button></div>`).join('')}</div>`};
  return`<h1 class="h-page mb-1">Cuentas conectadas</h1><p class="lead mb-3">${pro?`Workspace: <b style="color:var(--tx)">${esc(social.wsList().find(w=>w.id===S.ws).name)}</b> · varias cuentas por red`:`Plan Free: ${n}/5 redes · 1 cuenta por red`}</p>
  <div class="ac-sum"><div class="ac-ring" style="--p:${conn/tot*100}"><b>${conn}/${tot}</b></div><div class="min-w-0"><b class="block">Redes conectadas</b><span class="ac-sp">${conn===tot?'Publicas en todas tus redes':`Conecta ${tot-conn} más para publicar en todas`}</span></div></div>
@@ -545,14 +566,14 @@ function hfClear(){S.hf=null;closeModal();render()}
 /* Tabla de cada publicación: Red · Estado · Visualizaciones · Me gustas (candado Pro si el plan es Free) */
 function mCell(n,k){
  if(plan()!=='pro')return`<button type="button" class="hm-lk" aria-label="Solo plan Pro" onclick="upgrade('Las visualizaciones y los me gustas de cada red son del plan Pro.')">${I('lock','sm')}Pro</button>`;
- if(n.removed)return'<span class="hm-v mu">—</span>';
+ if(n.removed||n.shared)return'<span class="hm-v mu"'+(n.shared?' title="X no comparte estos datos con la app"':'')+'>—</span>';
  const real=isRealYt(n),v=k==='v'?nViews(n):nLikes(n);
  if(real&&!n.real)return`<span class="hm-v mu" title="${YTS.err?'No disponible':'Leyendo datos reales de YouTube…'}">${YTS.busy||(!YTS.err&&!YTS.at)?'…':'—'}</span>`;
  if(v==null)return`<span class="hm-v mu" title="YouTube no comparte este dato">${k==='l'?'Oculto':'—'}</span>`;
  return`<span class="hm-v" ${real?'title="Dato real de YouTube"':''}>${mfmt(v)}</span>`}
 const hmHead=()=>`<div class="hm-r hm-h"><span>Red</span><span>Estado</span><span class="r">Visualizaciones</span><span class="r">Me gustas</span><span></span></div>`;
 function hmRow(e,n,ni){const p=PL(n.pid),nm=p.name.replace(/ (Reels|Shorts)$/,'');
- return`<div class="hm-r"><div class="hm-n"><span class="ico">${p.l}</span><div class="min-w-0"><b>${nm}</b><small>${esc(n.h)}</small></div></div><div class="hm-s"><span class="pill ${n.removed?'mu':'ok'}"><span class="dot"></span>${n.removed?'Eliminado':'Publicado'}</span></div><div class="hm-c">${mCell(n,'v')}</div><div class="hm-c">${mCell(n,'l')}</div><div class="hm-x">${n.removed?'':`<button class="iconbtn" aria-label="Eliminar de ${p.name}" onclick="netDelModal(${e.id},${ni})">${I('trash','sm')}</button>`}</div></div>`}
+ return`<div class="hm-r"><div class="hm-n"><span class="ico">${p.l}</span><div class="min-w-0"><b>${nm}</b><small>${esc(n.h)}</small></div></div><div class="hm-s"><span class="pill ${n.removed?'mu':'ok'}"><span class="dot"></span>${n.removed?'Eliminado':n.shared?'Compartido en X':'Publicado'}</span></div><div class="hm-c">${mCell(n,'v')}</div><div class="hm-c">${mCell(n,'l')}</div><div class="hm-x">${n.removed||n.shared?'':`<button class="iconbtn" aria-label="Eliminar de ${p.name}" onclick="netDelModal(${e.id},${ni})">${I('trash','sm')}</button>`}</div></div>`}
 function visChart(vc,kf){const{ids,ag,mv,tv,tl}=vc,top=ids.slice().sort((a,b)=>ag[b].v-ag[a].v)[0],lab=hfLabel(S.hf),pc=i=>tv?Math.round(ag[i].v/tv*100):0;
  return`<div class="card vis mb-3"><div class="flex items-start justify-between gap-3 flex-wrap"><div class="min-w-0"><b style="font-size:16px">Visibilidad por red</b><div class="text-xs t2 mt-1">${lab?esc(lab):'Vistas y me gustas de cada red'}</div></div>
  <div class="vh-r"><span class="pill ok"><span class="dot"></span>${kf(tv)} vistas</span><span class="pill vh-lk">${I('heart','sm')}${kf(tl)}</span><button type="button" class="vh-cal ${lab?'on':''}" aria-label="Filtrar por fecha" title="Filtrar por fecha" onclick="hfOpen()">${I('calendar','sm')}</button></div></div>
