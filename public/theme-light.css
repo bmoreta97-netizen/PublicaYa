@@ -153,9 +153,9 @@
 :root[data-theme="light"] .pill.ok{color:#0A7A55}
 
 /* ===== v30 · tema claro: logo visible y estados seleccionados legibles ===== */
-/* El logo es blanco con fondo transparente: sobre fondo claro desaparecía. Se coloca en una pastilla con el degradado
+/* El logo es blanco con fondo transparente: sobre fondo claro desaparecía. Se coloca en una pastilla negra, como el logo original; antes llevaba el degradado
    de la marca, así solo se ve la parte blanca del interior del logo. */
-:root[data-theme="light"] .brand-logo{box-sizing:content-box;padding:5px 6px;border-radius:12px;background:var(--grad);box-shadow:0 8px 18px -8px rgba(76,95,224,.75)}
+:root[data-theme="light"] .brand-logo{box-sizing:content-box;padding:5px 6px;border-radius:12px;background:#000;box-shadow:0 8px 18px -8px rgba(0,0,0,.45)}
 /* Causa de las letras "invisibles": las reglas del tema claro (más específicas) dejaban el fondo BLANCO en lo seleccionado,
    mientras que la regla de "seleccionado" ponía la letra blanca. Aquí se devuelve el degradado a lo seleccionado. */
 :root[data-theme="light"] .pb-d.on{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 12px 22px -10px rgba(76,95,224,.7)}
