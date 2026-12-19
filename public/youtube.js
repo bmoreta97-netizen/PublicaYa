@@ -158,5 +158,13 @@ async function stats(items){
   catch(e){err=e}}
  return{items:out,missing:miss,err}}
 
-g.PYYouTube={connect,sync,upload,stats};
+/* ---------- borrar un video de YouTube (función youtube-delete → videos.delete) ---------- */
+/* Devuelve {ok:true,deleted:true} o {ok:true,deleted:false,already:true} (ya no existía en YouTube).
+   Si la cuenta no tiene el permiso de borrado lanza YtErr('scope_missing') con el aviso para desconectar y volver a conectar. */
+async function remove(id){
+ if(!live())throw new YtErr('no_session',MSG.no_session);
+ if(!/^[\w-]{11}$/.test(String(id||'')))throw new YtErr('bad_request','No se encontró el identificador real del video de YouTube.');
+ return api('youtube-delete',{id})}
+
+g.PYYouTube={connect,sync,upload,stats,remove};
 })(window);
