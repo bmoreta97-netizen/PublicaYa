@@ -402,7 +402,13 @@ async function xShare(text,media){const P=(window.Capacitor&&Capacitor.Plugins)|
  if(!(Cloud.native()&&P.Share)){window.open('https://x.com/intent/post?text='+encodeURIComponent(txt),'_blank','noopener');if(files.length)toast('Desde el navegador no se puede adjuntar el archivo: súbelo en X.');return}
  let uris=[];
  if(files.length){if(files.some(f=>f.size>80*1024*1024))toast('Tu video es muy grande para adjuntarlo automáticamente. Elígelo desde tu galería en X.');
-  else if(P.Filesystem){try{uris=await Promise.all(files.map(async(f,i)=>(await P.Filesystem.writeFile({path:`publicaya-x-${Date.now()}-${i}.${xExt(f)}`,data:await xB64(f),directory:'CACHE'})).uri))}catch{uris=[];toast('No se pudo adjuntar el archivo: elígelo desde tu galería en X.','err')}}
+  else if(P.Filesystem){try{
+   /* Videos: se guardan con extensión .mp4 en la carpeta externa propia de la app (EXTERNAL) y no en la caché, porque X rechazaba los videos que venían de CACHE. Los archivos de intentos anteriores se borran antes. Las imágenes siguen igual (CACHE). */
+   const isV=f=>/^video\//.test(f.type||'')||/\.(mp4|mov|m4v|webm|3gp|mkv)$/i.test(f.name||''),FS=P.Filesystem;
+   if(files.some(isV))try{const l=await FS.readdir({path:'',directory:'EXTERNAL'});for(const e of (l.files||[])){const n=typeof e==='string'?e:e.name;if(/^publicaya-x-.*\.mp4$/.test(n||''))await FS.deleteFile({path:n,directory:'EXTERNAL'}).catch(()=>{})}}catch{}
+   uris=await Promise.all(files.map(async(f,i)=>{const v=isV(f),nm=`publicaya-x-${Date.now()}-${i}.${v?'mp4':xExt(f)}`,data=await xB64(f);
+    for(const dir of v?['EXTERNAL','CACHE']:['CACHE']){try{return(await FS.writeFile({path:nm,data,directory:dir})).uri}catch(e){if(dir==='CACHE')throw e}}}))
+  }catch{uris=[];toast('No se pudo adjuntar el archivo: elígelo desde tu galería en X.','err')}}
   else toast('No se pudo adjuntar el archivo: elígelo desde tu galería en X.','err')}
  await P.Share.share({title:'PublicaYa',text:txt||undefined,files:uris.length?uris:undefined,dialogTitle:xTr('Compartir en X')})}
 async function shareJob(i){const j=S.jobs[i];Object.assign(j,{st:'run',err:null,pct:40,label:'Abriendo X…'});paintQ();
