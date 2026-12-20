@@ -406,8 +406,11 @@ async function xShare(text,media){const P=(window.Capacitor&&Capacitor.Plugins)|
    /* Videos: se guardan con extensión .mp4 en la carpeta externa propia de la app (EXTERNAL) y no en la caché, porque X rechazaba los videos que venían de CACHE. Los archivos de intentos anteriores se borran antes. Las imágenes siguen igual (CACHE). */
    const isV=f=>/^video\//.test(f.type||'')||/\.(mp4|mov|m4v|webm|3gp|mkv)$/i.test(f.name||''),FS=P.Filesystem;
    if(files.some(isV))try{const l=await FS.readdir({path:'',directory:'EXTERNAL'});for(const e of (l.files||[])){const n=typeof e==='string'?e:e.name;if(/^publicaya-x-.*\.mp4$/.test(n||''))await FS.deleteFile({path:n,directory:'EXTERNAL'}).catch(()=>{})}}catch{}
-   uris=await Promise.all(files.map(async(f,i)=>{const v=isV(f),nm=`publicaya-x-${Date.now()}-${i}.${v?'mp4':xExt(f)}`,data=await xB64(f);
-    for(const dir of v?['EXTERNAL','CACHE']:['CACHE']){try{return(await FS.writeFile({path:nm,data,directory:dir})).uri}catch(e){if(dir==='CACHE')throw e}}}))
+   const CH=3*1024*1024,   /* se copia por trozos de 3 MB y se comprueba el tamaño: un video entero en un solo mensaje a Android se corta o falla y X recibía un archivo incompleto ("no se pudo publicar el video") */
+    put=async(f,nm,dir)=>{let uri='';for(let a=0,k=0;a<Math.max(f.size,1);a+=CH,k++){const d=await xB64(f.slice(a,a+CH));if(k===0)uri=(await FS.writeFile({path:nm,data:d,directory:dir})).uri;else await FS.appendFile({path:nm,data:d,directory:dir})}
+     const st=await FS.stat({path:nm,directory:dir});if(+st.size!==f.size)throw new Error('copia incompleta');return uri};
+   uris=await Promise.all(files.map(async(f,i)=>{const v=isV(f),nm=`publicaya-x-${Date.now()}-${i}.${v?'mp4':xExt(f)}`;
+    for(const dir of v?['EXTERNAL','CACHE']:['CACHE']){try{return await put(f,nm,dir)}catch(e){if(dir==='CACHE')throw e}}}))
   }catch{uris=[];toast('No se pudo adjuntar el archivo: elígelo desde tu galería en X.','err')}}
   else toast('No se pudo adjuntar el archivo: elígelo desde tu galería en X.','err')}
  await P.Share.share({title:'PublicaYa',text:txt||undefined,files:uris.length?uris:undefined,dialogTitle:xTr('Compartir en X')})}
