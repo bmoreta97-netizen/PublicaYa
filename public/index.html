@@ -413,6 +413,9 @@ async function xShare(text,media){const P=(window.Capacitor&&Capacitor.Plugins)|
     for(const dir of v?['EXTERNAL','CACHE']:['CACHE']){try{return await put(f,nm,dir)}catch(e){if(dir==='CACHE')throw e}}}))
   }catch{uris=[];toast('No se pudo adjuntar el archivo: elígelo desde tu galería en X.','err')}}
   else toast('No se pudo adjuntar el archivo: elígelo desde tu galería en X.','err')}
+ /* Video: X lo sube DESPUÉS de cerrar el compositor, cuando el permiso temporal del menú de compartir ya no existe (por eso fallaba el video y no las fotos). El plugin nativo XShare lo copia a la galería (Movies/PublicaYa) y abre X directo, igual que compartir desde la galería. Si el APK es viejo o algo falla, se usa el menú de compartir de antes. */
+ if(uris.length===1&&files.length===1&&P.XShare&&(/^video\//.test(files[0].type||'')||/\.(mp4|mov|m4v|webm|3gp|mkv)$/i.test(files[0].name||''))){
+  try{await P.XShare.shareVideo({path:uris[0],text:txt||undefined,dialogTitle:xTr('Compartir en X')});return}catch(e){console.warn('XShare:',e)}}
  await P.Share.share({title:'PublicaYa',text:txt||undefined,files:uris.length?uris:undefined,dialogTitle:xTr('Compartir en X')})}
 async function shareJob(i){const j=S.jobs[i];Object.assign(j,{st:'run',err:null,pct:40,label:'Abriendo X…'});paintQ();
  try{await xShare(j.text,S.snap.media);Object.assign(j,{st:'ok',pct:100,label:'Compartido en X',shared:true});addHist(j)}
