@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Plugin nativo XShare: entrega el VIDEO a la app de X como lo hace la galería.
+"""Plugin nativo XShare: abre la app de X con el VIDEO en una tarea PROPIA (FLAG_ACTIVITY_NEW_TASK).
 
-Por qué existe: @capacitor/share entrega el video con un permiso temporal (FileProvider) y la app de X
-lo sube DESPUÉS de cerrar el compositor, cuando ese permiso ya no existe -> "no pudimos enviar tu post".
-Las fotos funcionan porque X las copia al instante. Este plugin copia el video a la galería del teléfono
-(MediaStore, carpeta Movies/PublicaYa), igual que cuando compartes desde la galería, y abre X directo.
+Por qué: con el menú de compartir de Capacitor, X se abre DENTRO de la tarea de PublicaYa. Al pulsar
+«Postear», Android devuelve a PublicaYa y X pierde el video antes de subirlo. Aquí X se abre como app
+independiente (como al compartir desde otra app) y se le concede permiso de lectura explícito sobre el
+archivo. NO copia nada a la galería: usa el archivo temporal de la app (se borra en el siguiente envío).
 
 Se ejecuta en el workflow después de `cap add android`. Se puede ejecutar más de una vez."""
 import pathlib, re, sys
@@ -25,21 +25,15 @@ pkg = pkg.group(1)
 JAVA = '''package %PKG%;
 
 import android.content.ClipData;
-import android.content.ContentResolver;
-import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
-import android.os.Build;
-import android.provider.MediaStore;
+import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
 
 @CapacitorPlugin(name = "XShare")
 public class XSharePlugin extends Plugin {
@@ -53,11 +47,6 @@ public class XSharePlugin extends Plugin {
             call.reject("Falta el archivo", "no_file");
             return;
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            call.reject("Android antiguo", "unsupported");
-            return;
-        }
-        Uri uri = null;
         try {
             String p = src.startsWith("file://") ? Uri.parse(src).getPath() : src;
             File f = new File(p);
@@ -65,60 +54,34 @@ public class XSharePlugin extends Plugin {
                 call.reject("El archivo no existe", "no_file");
                 return;
             }
-            ContentResolver cr = getContext().getContentResolver();
-            ContentValues v = new ContentValues();
-            v.put(MediaStore.MediaColumns.DISPLAY_NAME, f.getName());
-            v.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
-            v.put(MediaStore.MediaColumns.RELATIVE_PATH, "Movies/PublicaYa");
-            v.put(MediaStore.MediaColumns.IS_PENDING, 1);
-            Uri coll = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
-            uri = cr.insert(coll, v);
-            if (uri == null) {
-                call.reject("No se pudo crear el video en la galería", "insert");
-                return;
-            }
-            try (InputStream in = new FileInputStream(f); OutputStream out = cr.openOutputStream(uri)) {
-                if (out == null) throw new Exception("No se pudo abrir la galería para escribir");
-                byte[] buf = new byte[65536];
-                int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            }
-            ContentValues done = new ContentValues();
-            done.put(MediaStore.MediaColumns.IS_PENDING, 0);
-            cr.update(uri, done, null, null);
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
 
             Intent i = new Intent(Intent.ACTION_SEND);
             i.setType("video/mp4");
             i.putExtra(Intent.EXTRA_STREAM, uri);
             if (text != null && !text.isEmpty()) i.putExtra(Intent.EXTRA_TEXT, text);
             i.setClipData(ClipData.newRawUri("", uri));
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            try {
-                getContext().grantUriPermission(X_PKG, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            } catch (Exception ignore) {
-            }
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+
             boolean direct = false;
             try {
+                getContext().grantUriPermission(X_PKG, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 Intent d = new Intent(i);
                 d.setPackage(X_PKG);
-                getActivity().startActivity(d);
+                getContext().startActivity(d);
                 direct = true;
             } catch (Exception e) {
                 direct = false;
             }
             if (!direct) {
                 Intent c = Intent.createChooser(i, call.getString("dialogTitle", "Compartir en X"));
-                getActivity().startActivity(c);
+                c.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(c);
             }
             JSObject r = new JSObject();
-            r.put("uri", uri.toString());
             r.put("direct", direct);
             call.resolve(r);
         } catch (Exception e) {
-            try {
-                if (uri != null) getContext().getContentResolver().delete(uri, null, null);
-            } catch (Exception ignore) {
-            }
             call.reject(e.getMessage() == null ? "Error al compartir el video" : e.getMessage(), "share");
         }
     }
