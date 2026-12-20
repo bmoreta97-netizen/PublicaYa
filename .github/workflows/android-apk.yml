@@ -29,6 +29,13 @@ jobs:
           echo "Iconos aplicados:"; ls -la android/app/src/main/res/mipmap-xxxhdpi/
       - name: Enlace del correo de confirmación (abre la app)
         run: python3 scripts/deeplink-android.py
+      - name: Compartir video a X como la galería (plugin XShare)
+        run: |
+          python3 scripts/xshare-android.py
+          f=$(find android/app/src/main/java -name XSharePlugin.java)
+          test -n "$f" || { echo "::error::No se creó XSharePlugin.java (falta scripts/xshare-android.py en el repositorio)."; exit 1; }
+          grep -rq 'registerPlugin(XSharePlugin.class)' android/app/src/main/java || { echo "::error::XSharePlugin no quedó registrado en MainActivity."; exit 1; }
+          echo "Plugin XShare listo: $f"
       - name: Permiso de huella digital (BiometricPrompt)
         run: |
           grep -q 'USE_BIOMETRIC' android/app/src/main/AndroidManifest.xml || sed -i 's#<application#<uses-permission android:name="android.permission.USE_BIOMETRIC" />\n    <application#' android/app/src/main/AndroidManifest.xml
