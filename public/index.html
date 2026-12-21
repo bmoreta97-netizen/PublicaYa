@@ -450,7 +450,7 @@ function viewSched(){const l=social.sched().sort((a,b)=>a.ts-b.ts),fail=l.filter
 
 /* ---- Motor de programación: dispara en la hora exacta, reintenta y avisa ---- */
 const SCHED_MEDIA={},RUNNING=new Set();
-async function runSched(id){if(RUNNING.has(id))return;const e=social.sched().find(x=>x.id===id);if(!e)return;RUNNING.add(id);cancelAlarm(id);if(S.tab==='sched')render();
+async function runSched(id){if(RUNNING.has(id))return;const e=social.sched().find(x=>x.id===id);if(!e)return;RUNNING.add(id);if(!document.hidden)cancelAlarm(id);if(S.tab==='sched')render();
  const t0=Date.now(),late=t0-e.ts>6e4;
  const res=await Promise.all(e.targets.map(async t=>{let err='';for(let a=0;a<3;a++){try{const r=await social.publish(SCHED_MEDIA[id],PL(t.pid),(e.texts||{})[t.pid],()=>{},a);return{...t,url:r.url,vid:r.video_id||null}}catch(x){err=x.message;if(a<2)await sleep(1500*(a+1))}}return{...t,err}}));
  RUNNING.delete(id);const ok=res.filter(r=>!r.err),bad=res.filter(r=>r.err);
@@ -483,15 +483,20 @@ function notify(msg){store.set('py_notifs',[{id:Date.now()+rnd(0,999),msg,t:fmtD
 /* ---- Alarmas del sistema para las programadas: suenan aunque la app esté CERRADA (AlarmManager de Android). Si la app está abierta y publica sola, la alarma se cancela antes de sonar. Se repone al reiniciar el celular. ---- */
 const alarmId=id=>Math.abs(Math.floor(id))%2000000000+1;
 function cancelAlarm(id){const ln=LN();if(ln)ln.cancel({notifications:[{id:alarmId(id)}]}).catch(()=>{})}
-let ALARM_BUSY=false,ALARM_AGAIN=false;
+let ALARM_BUSY=false,ALARM_AGAIN=false;const ALARM_W=new Set(),warnAlarm=m=>{if(ALARM_W.has(m))return;ALARM_W.add(m);toast(m,'err')};
+/* Si la app está en SEGUNDO PLANO la alarma no se cancela al llegar la hora (el WebView de Android congela los temporizadores y la publicación quedaría a medias sin aviso): suena igual. Solo se cancela si la app está a la vista y publica sola. */
 async function syncAlarms(){const ln=LN();if(!ln)return;if(ALARM_BUSY){ALARM_AGAIN=true;return}ALARM_BUSY=true;
- try{const p=await ln.checkPermissions();if(p.display!=='granted')return;
+ try{const p=await ln.checkPermissions();
+  const now=Date.now(),list=session()?social.sched().filter(e=>e.state!=='failed'&&e.ts>now+3000).sort((a,b)=>a.ts-b.ts).slice(0,50):[];
+  if(p.display!=='granted'){if(list.length)warnAlarm('Las notificaciones de PublicaYa están bloqueadas. Permítelas en Ajustes de Android → Apps → PublicaYa → Notificaciones para recibir los avisos con la app cerrada.');return}
+  try{await ln.createChannel({id:'publicaya',name:'Avisos de publicación',importance:5,visibility:1,vibration:true})}catch{}
   const pend=(await ln.getPending()).notifications||[],mine=pend.filter(n=>n.extra&&n.extra.kind==='sched');
   if(mine.length)await ln.cancel({notifications:mine.map(n=>({id:n.id}))});
-  if(!session())return;
-  const now=Date.now(),list=social.sched().filter(e=>e.state!=='failed'&&e.ts>now+3000).sort((a,b)=>a.ts-b.ts).slice(0,50);
-  if(list.length)await ln.schedule({notifications:list.map(e=>({id:alarmId(e.id),title:'⏰ PublicaYa · Hora de publicar',body:`«${e.name}» → ${(e.targets||[]).map(t=>PL(t.pid).name).join(', ')}. Toca para abrir y publicar.`,channelId:'publicaya',schedule:{at:new Date(e.ts+15000),allowWhileIdle:true},extra:{kind:'sched',sid:e.id}}))})}
- catch(e){console.warn('alarmas:',e)}
+  if(!list.length)return;
+  try{const ex=await ln.checkExactNotificationSetting();if(ex&&ex.exact_alarm==='denied')warnAlarm('Android no permite alarmas exactas a PublicaYa: el aviso puede llegar con unos minutos de retraso. Actívalo en Ajustes → Apps → PublicaYa → Alarmas y recordatorios.')}catch{}
+  if(list.length)await ln.schedule({notifications:list.map(e=>({id:alarmId(e.id),title:'⏰ PublicaYa · Hora de publicar',body:`«${e.name}» → ${(e.targets||[]).map(t=>PL(t.pid).name).join(', ')}. Toca para abrir y publicar.`,channelId:'publicaya',schedule:{at:new Date(e.ts+15000),allowWhileIdle:true},extra:{kind:'sched',sid:e.id}}))});
+  const aft=(await ln.getPending()).notifications||[];if(list.length&&!aft.some(n=>n.id===alarmId(list[0].id)))warnAlarm('No se pudo crear el aviso del sistema para tu publicación programada.')}
+ catch(e){console.warn('alarmas:',e);warnAlarm('No se pudo crear el aviso del sistema: '+((e&&e.message)||'error desconocido'))}
  finally{ALARM_BUSY=false;if(ALARM_AGAIN){ALARM_AGAIN=false;syncAlarms()}}}
 
 /* ---- Quitar video / imágenes (OJO: en onclick="" "URL" es document.URL; se usa window.URL) ---- */
