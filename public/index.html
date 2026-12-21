@@ -604,6 +604,7 @@ function hfClear(){S.hf=null;closeModal();render()}
 /* Tabla de cada publicación: Red · Estado · Visualizaciones · Me gustas (candado Pro si el plan es Free) */
 function mCell(n,k){
  if(plan()!=='pro')return`<button type="button" class="hm-lk" aria-label="Solo plan Pro" onclick="upgrade('Las visualizaciones y los me gustas de cada red son del plan Pro.')">${I('lock','sm')}Pro</button>`;
+ if(n.pid==='tiktok'&&n.vid&&!n.removed)return'<span class="hm-v mu" title="TikTok aún no comparte estas cifras con la app">—</span>';
  if(n.removed||n.shared)return'<span class="hm-v mu"'+(n.shared?' title="X no comparte estos datos con la app"':'')+'>—</span>';
  const real=isRealYt(n),v=k==='v'?nViews(n):nLikes(n);
  if(real&&!n.real)return`<span class="hm-v mu" title="${YTS.err?'No disponible':'Leyendo datos reales de YouTube…'}">${YTS.busy||(!YTS.err&&!YTS.at)?'…':'—'}</span>`;
@@ -639,6 +640,7 @@ function confirmModal(t,msg,act){modal(`<div class="grab"></div><div class="empt
 /* ---- Borrado por red: SOLO se marca «Eliminado» si la red confirmó el borrado. YouTube real → función youtube-delete (videos.delete); X y las redes de prueba no tienen borrado remoto desde la app ---- */
 async function netRemove(n){
  if(n.pid==='x')return{ok:null,msg:'X no permite borrar desde la app: la publicación se hizo desde tu app de X. Ábrela allí y elimínala.'};
+ if(n.pid==='tiktok'&&n.vid)return{ok:null,msg:'TikTok no permite borrar videos desde otras apps. Ábrelo en la app de TikTok y elimínalo allí.'};
  if(n.pid==='youtube'&&isRealYt(n)){
   if(!window.PYYouTube||!PYYouTube.remove)return{ok:false,msg:'No se pudo preparar el borrado en YouTube. Actualiza la app.'};
   try{const r=await PYYouTube.remove(ytVid(n));return{ok:true,already:!!r.already}}
@@ -648,7 +650,7 @@ function noteNet(n,r){modal(`<div class="grab"></div><div class="empty" style="p
 function delModal(id){const e=social.history().find(x=>x.id===id);if(!e)return;const L=e.nets.map((n,i)=>({n,i})).filter(x=>!x.n.removed);if(!L.length)return;
  const real=n=>n.pid==='youtube'&&isRealYt(n);
  modal(`<div class="grab"></div><h2 class="m-title mb-1">Eliminar de redes</h2><p class="text-sm t2 mb-3">Elige en qué redes quieres borrar «${esc(e.name)}». Solo se borra en las que marques.</p>
- <div id="dl" class="grid gap-2">${L.map(({n,i})=>`<label class="row" style="gap:12px;padding:12px;border:1px solid var(--bd);border-radius:14px"><span class="ico">${PL(n.pid).l}</span><span class="min-w-0 flex-1"><b class="block truncate">${PL(n.pid).name}</b><span class="ac-sp">${esc(n.h)} · ${real(n)?'se borra de verdad':n.pid==='x'?'se borra desde la app de X':'modo de prueba'}</span></span><input type="checkbox" class="sw" data-i="${i}" ${real(n)?'checked':''}></label>`).join('')}</div>
+ <div id="dl" class="grid gap-2">${L.map(({n,i})=>`<label class="row" style="gap:12px;padding:12px;border:1px solid var(--bd);border-radius:14px"><span class="ico">${PL(n.pid).l}</span><span class="min-w-0 flex-1"><b class="block truncate">${PL(n.pid).name}</b><span class="ac-sp">${esc(n.h)} · ${real(n)?'se borra de verdad':n.pid==='x'?'se borra desde la app de X':n.pid==='tiktok'&&n.vid?'se borra desde la app de TikTok':'modo de prueba'}</span></span><input type="checkbox" class="sw" data-i="${i}" ${real(n)?'checked':''}></label>`).join('')}</div>
  <div class="grid grid-cols-2 gap-3 mt-4"><button class="btn" style="min-height:52px" onclick="closeModal()">Cancelar</button><button class="cta dangerbg" style="padding:13px" onclick="delRemote(${id})">Eliminar</button></div>`,1)}
 function netDelModal(id,i){const e=social.history().find(x=>x.id===id),n=e&&e.nets[i];if(!n)return;
  if(!(n.pid==='youtube'&&isRealYt(n)))return netRemove(n).then(r=>noteNet(n,r));
@@ -797,6 +799,7 @@ setTimeout(hideSplash,8000);
 <script src="i18n.js"></script>
 <script src="drawer.js"></script>
 <script src="youtube.js"></script>
+<script src="tiktok.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
 </html>

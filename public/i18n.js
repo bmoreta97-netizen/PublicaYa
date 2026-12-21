@@ -10,6 +10,26 @@ let LANG='es';try{LANG=localStorage.getItem(KEY)==='en'?'en':'es'}catch{}
 
 /* ---------- diccionario exacto (español → inglés) ---------- */
 const DICT={
+/* TikTok real */
+"Abriendo TikTok…":"Opening TikTok…","✓ TikTok conectado":"✓ TikTok connected",
+"TikTok aún no está configurado en el servidor (faltan secretos en Supabase).":"TikTok isn't configured on the server yet (Supabase secrets are missing).",
+"Cancelaste el permiso de TikTok. Vuelve a intentarlo y pulsa «Autorizar».":"You cancelled the TikTok permission. Try again and tap «Authorize».",
+"Falta un permiso de TikTok. Desconecta y vuelve a conectar la cuenta marcando todos los permisos.":"A TikTok permission is missing. Disconnect and reconnect the account, accepting all permissions.",
+"TikTok cerró el acceso a tu cuenta. Desconéctala y vuelve a conectarla.":"TikTok closed access to your account. Disconnect it and connect it again.",
+"Las funciones de TikTok no están desplegadas en Supabase. Ejecuta el workflow «Desplegar funciones de Supabase».":"The TikTok functions aren't deployed on Supabase. Run the «Deploy Supabase functions» workflow.",
+"Esa cuenta de TikTok ya no está conectada. Conéctala de nuevo.":"That TikTok account is no longer connected. Connect it again.",
+"En modo de prueba TikTok solo deja publicar a cuentas PRIVADAS. En TikTok: Perfil → Ajustes y privacidad → Privacidad → Cuenta privada.":"In test mode TikTok only lets PRIVATE accounts post. In TikTok: Profile → Settings and privacy → Privacy → Private account.",
+"TikTok limitó las solicitudes por ahora. Espera unos minutos e inténtalo otra vez.":"TikTok is limiting requests for now. Wait a few minutes and try again.",
+"Esta cuenta llegó al límite de publicaciones de hoy en TikTok. Inténtalo mañana.":"This account reached today's TikTok posting limit. Try again tomorrow.",
+"TikTok no aceptó el video. Usa MP4 (H.264 + AAC).":"TikTok didn't accept the video. Use MP4 (H.264 + AAC).",
+"Esta cuenta de TikTok es de prueba (no está conectada con TikTok). Desconéctala y pulsa «Conectar» para publicar videos reales.":"This TikTok account is a test one (not connected to TikTok). Disconnect it and tap «Connect» to post real videos.",
+"TikTok solo admite video por ahora, no imágenes.":"TikTok only supports video for now, not images.",
+"TikTok dejó el video como PRIVADO (solo tú lo ves): la app de TikTok aún está en modo de prueba.":"TikTok left the video as PRIVATE (only you can see it): the TikTok app is still in test mode.",
+"TikTok sigue procesando el video: aparecerá en tu perfil en unos minutos.":"TikTok is still processing the video: it will appear on your profile in a few minutes.",
+"El video está en tus borradores de TikTok: ábrelo en la app para publicarlo.":"The video is in your TikTok drafts: open it in the app to publish it.",
+"TikTok no permite borrar videos desde otras apps. Ábrelo en la app de TikTok y elimínalo allí.":"TikTok doesn't allow deleting videos from other apps. Open it in the TikTok app and delete it there.",
+"TikTok aún no comparte estas cifras con la app":"TikTok doesn't share these numbers with the app yet",
+"se borra desde la app de TikTok":"deleted from the TikTok app",
 /* barra y navegación */
 "Estudio":"Studio","Programadas":"Scheduled","Cuentas":"Accounts","Historial":"History","Actualizar":"Upgrade","Salir":"Sign out","Menú":"Menu","Nuevo workspace":"New workspace","Atrás":"Back","Cerrar":"Close","Cerrar menú":"Close menu","Cancelar":"Cancel","Confirmar":"Confirm","Entendido":"Got it","Continuar":"Continue","Guardar":"Save","Borrar":"Clear","Enviar":"Send","Otro":"Other",
 /* acceso */

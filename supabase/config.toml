@@ -15,3 +15,15 @@ verify_jwt = false
 verify_jwt = false
 [functions.oauth-callback]
 verify_jwt = false
+
+# TikTok (misma lógica: validan la sesión por dentro; tiktok-callback es pública porque la abre el navegador)
+[functions.tiktok-connect]
+verify_jwt = false
+[functions.tiktok-callback]
+verify_jwt = false
+[functions.tiktok-upload]
+verify_jwt = false
+[functions.tiktok-disconnect]
+verify_jwt = false
+[functions.tiktok-accounts]
+verify_jwt = false

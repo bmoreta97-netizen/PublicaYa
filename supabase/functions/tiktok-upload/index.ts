@@ -1,0 +1,102 @@
+// Paso 3: sube el video (ya guardado en Storage por la app) a TikTok con la Content Posting API (FILE_UPLOAD),
+// lo lee en streaming y BORRA el archivo temporal de Storage al terminar (con éxito o con error).
+// Mientras la app de TikTok esté en Sandbox / sin auditar, TikTok solo permite publicar en privado (SELF_ONLY).
+import { admin, cors, fail, Fail, json, userFrom } from "../_shared/util.ts";
+import { needTikTok, TT_API, ttCheck, ttFail, ttFreshToken } from "../_shared/tiktok.ts";
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const MAX_BYTES = 64 * 1024 * 1024; // hasta 64 MB TikTok admite el video en un solo trozo
+const PRIVACY = ["SELF_ONLY", "PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR"];
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const sb = admin();
+  let path = "", owned = false, body: ReadableStream<Uint8Array> | null = null;
+  try {
+    needTikTok();
+    const user = await userFrom(req);
+    if (!user) throw new Fail("no_session", "Inicia sesión en PublicaYa e inténtalo de nuevo.", 401);
+    const b = await req.json().catch(() => ({}));
+    path = String(b.path || "");
+    const accountId = String(b.account_id || "");
+    if (!accountId || !path) throw new Fail("bad_request", "Faltan datos de la subida.");
+    if (!path.startsWith(user.id + "/") || path.includes("..")) throw new Fail("forbidden", "Ese archivo no es tuyo.", 403);
+    owned = true; // el archivo es del usuario: se borrará de Storage al terminar
+
+    const { data: acc } = await sb.from("social_accounts").select("id,user_id,platform").eq("id", accountId).maybeSingle();
+    if (!acc || acc.user_id !== user.id || acc.platform !== "tiktok") throw new Fail("no_account", "Esa cuenta de TikTok no está conectada. Conéctala de nuevo.", 404);
+
+    // El video guardado en Storage (se lee en streaming, sin cargarlo entero en memoria)
+    const signed = await sb.storage.from("media").createSignedUrl(path, 900);
+    if (signed.error || !signed.data) throw new Fail("file_missing", "El video no llegó al servidor. Vuelve a intentarlo.", 404);
+    const src = await fetch(signed.data.signedUrl);
+    body = src.body;
+    const size = Number(src.headers.get("content-length") || 0);
+    if (!src.ok || !src.body || !size) throw new Fail("file_missing", "No se pudo leer el video guardado. Vuelve a intentarlo.", 404);
+    if (size > MAX_BYTES) throw new Fail("too_big", "El video pesa más de 64 MB. Comprímelo o usa uno más corto.");
+    const ct = src.headers.get("content-type") || "";
+    const type = /^video\/(mp4|quicktime|webm)$/.test(ct) ? ct : "video/mp4";
+
+    const token = await ttFreshToken(sb, accountId);
+    const auth = { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=UTF-8" };
+
+    // 1) datos del creador: opciones de privacidad permitidas (en Sandbox: solo SELF_ONLY)
+    const cr = await fetch(`${TT_API}/v2/post/publish/creator_info/query/`, { method: "POST", headers: auth, body: "{}" });
+    const info = ttCheck(await cr.json().catch(() => ({})), cr.status);
+    const opts: string[] = Array.isArray(info.privacy_level_options) ? info.privacy_level_options : [];
+    const want = PRIVACY.includes(b.privacy) ? b.privacy : "SELF_ONLY"; // por defecto PRIVADO (modo prueba)
+    const privacy = opts.includes(want) ? want : opts.includes("SELF_ONLY") ? "SELF_ONLY" : opts[0] || "SELF_ONLY";
+    const title = String(b.title || "").replace(/[<>]/g, "").trim().slice(0, 2200);
+
+    // 2) iniciar la publicación directa (FILE_UPLOAD, un solo trozo)
+    const init = await fetch(`${TT_API}/v2/post/publish/video/init/`, {
+      method: "POST", headers: auth,
+      body: JSON.stringify({
+        post_info: { title, privacy_level: privacy, disable_duet: !!info.duet_disabled, disable_comment: !!info.comment_disabled, disable_stitch: !!info.stitch_disabled },
+        source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: size, total_chunk_count: 1 },
+      }),
+    });
+    const d = ttCheck(await init.json().catch(() => ({})), init.status);
+    if (!d.upload_url || !d.publish_id) throw new Fail("tiktok_error", "TikTok no devolvió la dirección de subida.", 502);
+
+    // 3) enviar el video
+    const put = await fetch(d.upload_url, {
+      method: "PUT",
+      headers: { "Content-Type": type, "Content-Length": String(size), "Content-Range": `bytes 0-${size - 1}/${size}` },
+      body: src.body, duplex: "half",
+    } as any);
+    body = null;
+    if (![200, 201, 206].includes(put.status)) {
+      const t = await put.text().catch(() => "");
+      throw new Fail("upload_failed", `TikTok no recibió el video completo (${put.status}). ${t.slice(0, 120)}`.trim(), 502);
+    }
+
+    // 4) esperar un poco el resultado real (TikTok procesa el video)
+    let status = "PROCESSING_UPLOAD", reason = "", postId: string | null = null;
+    for (let i = 0; i < 8; i++) {
+      await sleep(i ? 3000 : 1500);
+      const sr = await fetch(`${TT_API}/v2/post/publish/status/fetch/`, { method: "POST", headers: auth, body: JSON.stringify({ publish_id: d.publish_id }) });
+      const sj = await sr.json().catch(() => ({}));
+      if (!sr.ok || (sj.error && sj.error.code && sj.error.code !== "ok")) continue; // un fallo al consultar no es un fallo de la publicación
+      const sd = sj.data || {};
+      status = sd.status || status;
+      if (status === "FAILED") { reason = String(sd.fail_reason || ""); break; }
+      if (status === "PUBLISH_COMPLETE" || status === "SEND_TO_USER_INBOX") { postId = (sd.publicaly_available_post_id || [])[0] || null; break; }
+    }
+    if (status === "FAILED") throw ttFail(reason || "internal", reason);
+
+    const done = status === "PUBLISH_COMPLETE" || status === "SEND_TO_USER_INBOX";
+    return json({
+      ok: true, publish_id: d.publish_id, status, privacy, post_id: postId, url: "https://www.tiktok.com/",
+      note: !done ? "TikTok sigue procesando el video: aparecerá en tu perfil en unos minutos."
+        : status === "SEND_TO_USER_INBOX" ? "El video está en tus borradores de TikTok: ábrelo en la app para publicarlo."
+        : privacy === "SELF_ONLY" ? "TikTok dejó el video como PRIVADO (solo tú lo ves): la app de TikTok aún está en modo de prueba." : undefined,
+    });
+  } catch (e) {
+    try { await body?.cancel(); } catch (_) { /* ignorar */ }
+    return fail(e);
+  } finally {
+    // el archivo temporal se borra siempre (si hay que reintentar, la app lo vuelve a subir)
+    if (owned && path) await sb.storage.from("media").remove([path]).catch(() => {});
+  }
+});
