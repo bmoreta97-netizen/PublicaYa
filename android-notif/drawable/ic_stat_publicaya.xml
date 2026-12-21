@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono de notificaciones de PublicaYa (silueta blanca del logo). Android lo tiñe con el color de acento. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="452"
+    android:viewportHeight="449">
+    <group android:translateX="28" android:translateY="28">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M96,284 L33,321 L33,391 L96,391 Z M13,97 L8,99 L1,108 L1,284 L7,292 L16,295 L25,292 L168,209 L175,200 L175,192 L168,183 L25,100 Z M227,33 L170,66 L223,98 L279,196 L222,295 L170,325 L226,359 L320,196 Z M33,20 L34,72 L183,158 L196,170 L204,189 L204,203 L195,223 L183,234 L98,283 L137,307 L142,308 L202,272 L245,195 L201,118 Z M282,0 L252,19 L354,196 L252,373 L281,391 L285,388 L395,196 Z" />
+    </group>
+</vector>

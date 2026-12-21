@@ -16,6 +16,10 @@
       "androidScaleType": "CENTER_CROP",
       "splashFullScreen": false,
       "splashImmersive": false
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_publicaya",
+      "iconColor": "#7C93FF"
     }
   }
 }

@@ -126,7 +126,7 @@ const social={
  /* TODO: borrar en cada red con su API (YouTube videos.delete, Facebook DELETE /{id}, X DELETE /2/tweets/:id). Verifica si TikTok e Instagram permiten borrar por API; si no, guía al usuario a borrarlo a mano. */
  async removeRemote(n){await sleep(rnd(300,700));return true},
  history(){return store.get('py_history',[])},saveHistory(h){store.set('py_history',h)},
- sched(){return store.get('py_sched',[])},saveSched(s){store.set('py_sched',s);ND_AT=0;NEXT_DUE=0}}; // TODO: guardar video en Storage y programar con un job (pg_cron / BullMQ delayed)
+ sched(){return store.get('py_sched',[])},saveSched(s){store.set('py_sched',s);ND_AT=0;NEXT_DUE=0;window.syncAlarms&&syncAlarms()}}; // TODO: guardar video en Storage y programar con un job (pg_cron / BullMQ delayed)
 
 /* ================= ESTADO ================= */
 const S={intro:true,tab:'studio',step:0,ws:'w1',mode:'video',imgs:[],file:null,url:null,meta:null,seek:0,cover:null,safe:null,sel:new Set(),perNet:false,
@@ -400,6 +400,14 @@ const xExt=f=>(/\.([a-z0-9]{2,5})$/i.exec(f.name||'')||[])[1]||(f.type||'').spli
  xTr=s=>window.PYLang&&PYLang.get()==='en'?PYLang.t(s):s;
 async function xShare(text,media){const P=(window.Capacitor&&Capacitor.Plugins)||{},txt=xText(text),files=[].concat(media||[]).filter(Boolean);
  if(!(Cloud.native()&&P.Share)){window.open('https://x.com/intent/post?text='+encodeURIComponent(txt),'_blank','noopener');if(files.length)toast('Desde el navegador no se puede adjuntar el archivo: súbelo en X.');return}
+ /* Diagnóstico antes de copiar: X solo admite MP4/MOV con H.264. Se detiene si el video es WebM/MKV (X lo rechaza) y se avisa si es HEVC (suele fallar). */
+ const vf=files.find(f=>/^video\//.test(f.type||'')||/\.(mp4|mov|m4v|webm|3gp|mkv)$/i.test(f.name||''));let fm='';
+ if(vf)try{const H=new Uint8Array(await vf.slice(0,8).arrayBuffer());
+  if(H[0]===0x1A&&H[1]===0x45&&H[2]===0xDF&&H[3]===0xA3)fm='webm';
+  else{const rd=async b=>new TextDecoder('latin1').decode(new Uint8Array(await b.arrayBuffer())),N=2*1024*1024,t=vf.size<=2*N?await rd(vf):await rd(vf.slice(0,N))+await rd(vf.slice(-N));
+   if(/hvc1|hev1/.test(t)&&!/avc1|avc3/.test(t))fm='hevc'}}catch{}
+ if(fm==='webm')throw new Error('Este video está en formato WebM/MKV y X no lo admite. Conviértelo a MP4 (H.264) y vuelve a intentarlo.');
+ if(fm==='hevc')toast('Este video usa el códec HEVC (H.265): X suele rechazarlo. Si falla, conviértelo a MP4 con H.264.');
  let uris=[];
  if(files.length){if(files.some(f=>f.size>80*1024*1024))toast('Tu video es muy grande para adjuntarlo automáticamente. Elígelo desde tu galería en X.');
   else if(P.Filesystem){try{
@@ -442,7 +450,7 @@ function viewSched(){const l=social.sched().sort((a,b)=>a.ts-b.ts),fail=l.filter
 
 /* ---- Motor de programación: dispara en la hora exacta, reintenta y avisa ---- */
 const SCHED_MEDIA={},RUNNING=new Set();
-async function runSched(id){if(RUNNING.has(id))return;const e=social.sched().find(x=>x.id===id);if(!e)return;RUNNING.add(id);if(S.tab==='sched')render();
+async function runSched(id){if(RUNNING.has(id))return;const e=social.sched().find(x=>x.id===id);if(!e)return;RUNNING.add(id);cancelAlarm(id);if(S.tab==='sched')render();
  const t0=Date.now(),late=t0-e.ts>6e4;
  const res=await Promise.all(e.targets.map(async t=>{let err='';for(let a=0;a<3;a++){try{const r=await social.publish(SCHED_MEDIA[id],PL(t.pid),(e.texts||{})[t.pid],()=>{},a);return{...t,url:r.url,vid:r.video_id||null}}catch(x){err=x.message;if(a<2)await sleep(1500*(a+1))}}return{...t,err}}));
  RUNNING.delete(id);const ok=res.filter(r=>!r.err),bad=res.filter(r=>r.err);
@@ -465,13 +473,26 @@ function dismissN(id){store.set('py_notifs',store.get('py_notifs',[]).filter(n=>
 /* Notificación del sistema: nativa en la APK (Capacitor LocalNotifications) o web en el navegador */
 const LN=()=>window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;
 async function askNotifPerm(){try{const ln=LN();if(ln){const p=await ln.checkPermissions();if(p.display!=='granted')await ln.requestPermissions();
-  try{await ln.createChannel({id:'publicaya',name:'Avisos de publicación',importance:5,visibility:1,vibration:true})}catch{}return}
+  try{await ln.createChannel({id:'publicaya',name:'Avisos de publicación',importance:5,visibility:1,vibration:true})}catch{}syncAlarms();return}
  if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch{}}
 async function sysNotify(title,body){try{const ln=LN();if(ln){const p=await ln.checkPermissions();if(p.display!=='granted')return;
   await ln.schedule({notifications:[{id:Math.floor(Date.now()%2147483000),title,body,channelId:'publicaya'}]});return}
  if('Notification' in window&&Notification.permission==='granted'){const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg)return reg.showNotification(title,{body,icon:'icons/icon-192.png'});new Notification(title,{body})}}catch{}}
 function notify(msg){store.set('py_notifs',[{id:Date.now()+rnd(0,999),msg,t:fmtDate(Date.now())},...store.get('py_notifs',[])].slice(0,20));toast('⚠ '+msg,'err');
  sysNotify('PublicaYa · Falló una publicación',msg);paintN()}
+/* ---- Alarmas del sistema para las programadas: suenan aunque la app esté CERRADA (AlarmManager de Android). Si la app está abierta y publica sola, la alarma se cancela antes de sonar. Se repone al reiniciar el celular. ---- */
+const alarmId=id=>Math.abs(Math.floor(id))%2000000000+1;
+function cancelAlarm(id){const ln=LN();if(ln)ln.cancel({notifications:[{id:alarmId(id)}]}).catch(()=>{})}
+let ALARM_BUSY=false,ALARM_AGAIN=false;
+async function syncAlarms(){const ln=LN();if(!ln)return;if(ALARM_BUSY){ALARM_AGAIN=true;return}ALARM_BUSY=true;
+ try{const p=await ln.checkPermissions();if(p.display!=='granted')return;
+  const pend=(await ln.getPending()).notifications||[],mine=pend.filter(n=>n.extra&&n.extra.kind==='sched');
+  if(mine.length)await ln.cancel({notifications:mine.map(n=>({id:n.id}))});
+  if(!session())return;
+  const now=Date.now(),list=social.sched().filter(e=>e.state!=='failed'&&e.ts>now+3000).sort((a,b)=>a.ts-b.ts).slice(0,50);
+  if(list.length)await ln.schedule({notifications:list.map(e=>({id:alarmId(e.id),title:'⏰ PublicaYa · Hora de publicar',body:`«${e.name}» → ${(e.targets||[]).map(t=>PL(t.pid).name).join(', ')}. Toca para abrir y publicar.`,channelId:'publicaya',schedule:{at:new Date(e.ts+15000),allowWhileIdle:true},extra:{kind:'sched',sid:e.id}}))})}
+ catch(e){console.warn('alarmas:',e)}
+ finally{ALARM_BUSY=false;if(ALARM_AGAIN){ALARM_AGAIN=false;syncAlarms()}}}
 
 /* ---- Quitar video / imágenes (OJO: en onclick="" "URL" es document.URL; se usa window.URL) ---- */
 function rmVideo(){if(S.url)window.URL.revokeObjectURL(S.url);Object.assign(S,{file:null,url:null,meta:null,cover:null,seek:0});toast('Video quitado');render()}
@@ -742,7 +763,7 @@ function paintIntro(){const el=$('#intro'),p=PS[INTRO],last=p.k==='plan',[tl,tk]
  document.addEventListener('touchstart',e=>{const a=document.activeElement;if(isT(a)&&!isT(e.target)&&!e.target.closest('label'))a.blur()},{passive:true});})();
 
 function hideSplash(){const e=document.getElementById('splash');if(e){e.classList.add('out');setTimeout(()=>e.remove(),500)}}
-Cloud.onChange(ev=>{if(ev==='out'){render();return}if(ev==='plan'&&session()){const m=$('#modal');if(!m.firstElementChild)render()}});
+Cloud.onChange(ev=>{if(ev==='out'){syncAlarms();render();return}if(ev==='plan'&&session()){const m=$('#modal');if(!m.firstElementChild)render()}});
 /* ---- enlace del correo de confirmación ---- */
 let LASTLINK='';
 async function onLink(url){if(!/^publicaya:/i.test(url||'')||url===LASTLINK)return;LASTLINK=url;
@@ -754,6 +775,8 @@ function openInApp(){const h=Cloud.landing().hash||'';
  if(/Android/i.test(navigator.userAgent)){const q=h.replace(/^#/,'');location.href='intent://auth'+(q?'?'+q:'')+'#Intent;scheme=publicaya;package=app.publicaya.movil;end'}
  else location.href='publicaya://auth'+h}
 function confirmedModal(){modal(`<div class="grab"></div><div class="text-center"><span class="ico" style="width:60px;height:60px;border-radius:20px;margin:0 auto 14px;color:var(--ok,#6EE7B7)">${I('check','lg')}</span><h2 class="m-title mb-1">¡Correo confirmado!</h2><p class="text-sm t2 mb-5">Tu cuenta ya está activa. Si tienes la app de PublicaYa en tu celular, ábrela desde aquí.</p></div><button class="cta mb-3" onclick="openInApp()">${I('send','sm')} Abrir en la app PublicaYa</button><button class="btn w-full" style="min-height:50px" onclick="closeModal()">Seguir en la web</button>`,'center')}
+/* Al tocar la notificación de una programada se abre la pestaña Programadas */
+try{const ln=LN();ln&&ln.addListener('localNotificationActionPerformed',a=>{const x=a&&a.notification&&a.notification.extra;if(!session())return;if(x&&x.kind==='sched'){S.tab='sched';window.scrollTo(0,0);render()}})}catch(e){console.warn('notif:',e)}
 const CAPAPP=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;
 if(CAPAPP){try{CAPAPP.addListener('appUrlOpen',e=>onLink(e.url));CAPAPP.getLaunchUrl&&CAPAPP.getLaunchUrl().then(r=>r&&r.url&&onLink(r.url)).catch(()=>{})}catch(e){console.warn('app:',e)}}
 (async()=>{try{await Cloud.init()}catch(e){console.warn('nube:',e)}
