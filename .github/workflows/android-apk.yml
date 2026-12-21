@@ -27,6 +27,12 @@ jobs:
           cp -r android-res/. android/app/src/main/res/
           python3 scripts/brand-android.py
           echo "Iconos aplicados:"; ls -la android/app/src/main/res/mipmap-xxxhdpi/
+      - name: Icono de las notificaciones (logo de PublicaYa)
+        run: |
+          test -f android-notif/drawable/ic_stat_publicaya.xml || { echo "::error::Falta android-notif/drawable/ic_stat_publicaya.xml (icono de notificaciones). Sube el proyecto completo al repositorio."; exit 1; }
+          mkdir -p android/app/src/main/res/drawable
+          cp android-notif/drawable/ic_stat_publicaya.xml android/app/src/main/res/drawable/
+          echo "Icono de notificaciones listo:"; ls -la android/app/src/main/res/drawable/ic_stat_publicaya.xml
       - name: Enlace del correo de confirmación (abre la app)
         run: python3 scripts/deeplink-android.py
       - name: Abrir X en su propia tarea (plugin XShare)
@@ -36,6 +42,16 @@ jobs:
           test -n "$f" || { echo "::error::No se creó XSharePlugin.java (falta scripts/xshare-android.py en el repositorio)."; exit 1; }
           grep -rq 'registerPlugin(XSharePlugin.class)' android/app/src/main/java || { echo "::error::XSharePlugin no quedó registrado en MainActivity."; exit 1; }
           echo "Plugin XShare listo: $f"
+      - name: Permiso de alarmas exactas (avisos con la app cerrada)
+        run: |
+          grep -q 'USE_EXACT_ALARM' android/app/src/main/AndroidManifest.xml || sed -i 's#<application#<uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          grep -n 'EXACT_ALARM' android/app/src/main/AndroidManifest.xml
+      - name: Icono y color de las notificaciones (marca de PublicaYa)
+        run: |
+          pip install --quiet pillow
+          python3 scripts/notif-icon-android.py
+          ls android/app/src/main/res/drawable-xxxhdpi/ic_stat_publicaya.png
+          grep -q 'ic_stat_publicaya' capacitor.config.json || { echo "::error::capacitor.config.json no quedó con el icono de notificaciones."; exit 1; }
       - name: Permiso de huella digital (BiometricPrompt)
         run: |
           grep -q 'USE_BIOMETRIC' android/app/src/main/AndroidManifest.xml || sed -i 's#<application#<uses-permission android:name="android.permission.USE_BIOMETRIC" />\n    <application#' android/app/src/main/AndroidManifest.xml
@@ -48,6 +64,8 @@ jobs:
           grep -q "publicaya://auth" android/app/src/main/assets/public/cloud.js || { echo "::error::La web que lleva el APK es vieja: falta public/cloud.js nuevo."; exit 1; }
           grep -qi 'filesystem' android/capacitor.settings.gradle && grep -qi 'share' android/capacitor.settings.gradle || { echo "::error::Faltan los plugins Filesystem y Share en el APK (exportar CSV). Sube el package.json nuevo."; exit 1; }
           grep -qi 'biometric' android/capacitor.settings.gradle || { echo "::error::Falta el plugin de huella (@aparajita/capacitor-biometric-auth) en el APK. Sube el package.json nuevo al repositorio y vuelve a ejecutar."; exit 1; }
+          grep -q 'ic_stat_publicaya' android/app/src/main/assets/capacitor.config.json || { echo "::error::El APK no lleva el icono de notificaciones (smallIcon)."; exit 1; }
+          test -f android/app/src/main/res/drawable-xxxhdpi/ic_stat_publicaya.png || { echo "::error::Falta el recurso ic_stat_publicaya en el APK."; exit 1; }
           grep -o "const APP_V='[0-9]*'" android/app/src/main/assets/public/index.html
           echo "Icono aplicado:"; md5sum android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png android-res/mipmap-xxxhdpi/ic_launcher.png
       - name: Cache de Gradle (descargas más rápidas y menos errores)
