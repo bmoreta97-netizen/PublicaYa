@@ -22,7 +22,7 @@ const MSG={
  bad_return:'La dirección de retorno no está permitida en el servidor (secreto ALLOWED_RETURNS).',
  db_setup:'Falta preparar la base de datos: ejecuta supabase/03-youtube.sql en Supabase.',
  not_deployed:'Las funciones de TikTok no están desplegadas en Supabase. Ejecuta el workflow «Desplegar funciones de Supabase».',
- offline:'Sin conexión. Revisa tu internet e inténtalo otra vez.',
+ offline:'Sin conexión con el servidor: no se pudo llegar a Supabase desde este teléfono. Revisa tu internet o VPN e inténtalo otra vez.',
  no_account:'Esa cuenta de TikTok ya no está conectada. Conéctala de nuevo.',
  file_missing:'El video no llegó al servidor. Vuelve a intentarlo.',
  private_only:'En modo de prueba TikTok solo deja publicar a cuentas PRIVADAS. En TikTok: Perfil → Ajustes y privacidad → Privacidad → Cuenta privada.',
@@ -37,14 +37,26 @@ async function token(){
  try{if(Cloud.token)return await Cloud.token()}catch{}
  try{const k=Object.keys(localStorage).find(x=>/^sb-.*-auth-token$/.test(x));return k?(JSON.parse(localStorage.getItem(k)).access_token||null):null}catch{return null}}
 
+/* ¿Llega el teléfono a Supabase? Un GET "no-cors" devuelve una respuesta opaca si el servidor contesta (con cualquier código) y falla SOLO si no hay red.
+   Es mucho más fiable que navigator.onLine, que en Android WebView a veces dice false teniendo internet. */
+async function reachable(name){
+ const ac=typeof AbortController!=='undefined'?new AbortController():null,tm=setTimeout(()=>{try{ac&&ac.abort()}catch{}},7000);
+ try{await fetch(cfg().SUPABASE_URL+'/functions/v1/'+name,{method:'GET',mode:'no-cors',cache:'no-store',signal:ac?ac.signal:undefined});return true}
+ catch{return false}finally{clearTimeout(tm)}}
+const why=e=>String((e&&e.message)||e||'sin detalle');
+
 async function api(name,body){
  const t=await token();if(!t)throw new TtErr('no_session',MSG.no_session);
  let res;
  try{res=await fetch(cfg().SUPABASE_URL+'/functions/v1/'+name,{method:'POST',headers:{Authorization:'Bearer '+t,apikey:cfg().SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(body||{})})}
- catch{throw new TtErr('offline',MSG.offline)}
- let j=null;try{j=await res.json()}catch{}
- if(res.status===404&&(!j||typeof j.code!=='string'))throw new TtErr('not_deployed',MSG.not_deployed);
- if(!res.ok||!j||j.ok===false){const c=(j&&typeof j.code==='string')?j.code:'http_'+res.status;throw new TtErr(c,(j&&j.message)||say(c))}
+ catch(e){
+  /* El fetch falló sin respuesta HTTP. NO se asume "sin internet": se comprueba de verdad si Supabase es alcanzable. */
+  if(!(await reachable(name)))throw new TtErr('offline',MSG.offline+' ('+why(e)+')');
+  /* Hay red y el servidor contesta, pero el navegador bloqueó la respuesta (casi siempre CORS): la función no está desplegada o falló al arrancar y Supabase respondió sin cabeceras CORS. */
+  throw new TtErr('unreachable','La función «'+name+'» de Supabase respondió, pero el navegador bloqueó la respuesta ('+why(e)+'). Suele significar que no está desplegada o que falló al arrancar: despliégala en GitHub → Actions → «Desplegar funciones de Supabase» y revisa sus registros en Supabase → Edge Functions → '+name+' → Logs.')}
+ let raw='',j=null;try{raw=await res.text();j=raw?JSON.parse(raw):null}catch{}
+ if(res.status===404&&(!j||typeof j.code!=='string'||j.code==='NOT_FOUND'))throw new TtErr('not_deployed',MSG.not_deployed);
+ if(!res.ok||!j||j.ok===false){const c=(j&&typeof j.code==='string')?j.code:'http_'+res.status;throw new TtErr(c,(j&&j.message)||MSG[c]||('Supabase respondió con error HTTP '+res.status+(raw&&!j?': '+raw.trim().slice(0,200):'')))}   /* el error REAL del servidor, no un mensaje genérico */
  return j}
 
 async function openExternal(url){

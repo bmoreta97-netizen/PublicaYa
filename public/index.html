@@ -180,7 +180,7 @@ function upgrade(why){modal(`<div class="grab"></div><div class="pro-hero"><span
  <p class="text-xs t3 mb-4">${Cloud.enabled&&!Cloud.testMode?'El pago se conectará pronto; el plan se activa automáticamente al pagar.':'Simulación de pruebas. En producción el pago crea la suscripción y el plan cambia solo.'}</p>
  <button id="pay" class="cta gold mb-3" onclick="pay()">Pagar $12/mes</button><button class="btn w-full" style="min-height:50px" onclick="closeModal()">Ahora no</button>`)}
 async function pay(){const b=$('#pay');b.textContent='Procesando pago…';try{await billingService.checkout()}catch(e){b.textContent='Pagar $12/mes';return toast(e.message,'err')}closeModal();toast('Ahora eres Pro 🎉','ok');render()}
-const APP_V='29';
+const APP_V='30';
 function syncLine(){if(!Cloud.enabled)return'';if(Cloud.noTable())return`<div class="tip mb-4" style="margin-top:0">${I('alert','sm')}<span>La base de datos aún no está lista: tus datos se guardan solo en este teléfono.</span></div>`;const st=Cloud.status(),n=Cloud.pending(),ok=st==='ok'||st==='idle'&&!n;
  return`<div class="tip mb-4" style="margin-top:0">${I(ok?'check':st==='error'?'alert':'refresh','sm')}<span>${ok?'Tus datos están guardados en la nube.':st==='error'?'Sin conexión: tus cambios se subirán cuando vuelva internet.':'Guardando en la nube…'}</span></div>`}
 function menuModal(){const pro=plan()==='pro',ws=social.wsList(),em=(session().email||'');
@@ -566,6 +566,7 @@ const nViews=n=>(isRealYt(n)||isRealTt(n))?(n.real?n.views:null):n.views;       
 const nLikes=n=>(isRealYt(n)||isRealTt(n))?(n.real&&typeof n.likes==='number'?n.likes:null):(typeof n.likes==='number'?n.likes:simLikes(n));
 const mfmt=v=>v==null?'—':v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(v>=1e4?0:1)+'K':String(v);
 const YTS={busy:false,at:0,err:'',has:false,tried:0};
+let STATS_Q=false;   /* true mientras el botón único actualiza varias redes: así cada red no lanza su propio aviso */
 function ytKick(h){YTS.has=h.some(e=>e.nets.some(n=>!n.removed&&isRealYt(n)));if(YTS.has&&plan()==='pro')setTimeout(()=>ytRefresh(),0)}
 /* Lee viewCount y likeCount reales (videos.list part=statistics, vía la función youtube-stats) y los GUARDA en el historial */
 async function ytRefresh(force){
@@ -579,13 +580,11 @@ async function ytRefresh(force){
   if(ch)social.saveHistory(h);
   if(r.err)YTS.err=r.err.message||'No se pudieron leer las estadísticas de YouTube.';else YTS.at=Date.now()}
  catch(e){YTS.err=(e&&e.message)||'No se pudieron leer las estadísticas de YouTube.'}
- YTS.busy=false;if(force&&!YTS.err)toast('Métricas de YouTube actualizadas ✓','ok');if(S.tab==='hist')render()}
-function ytNote(){if(!YTS.has)return'';
- if(YTS.err)return`<div class="tip" style="margin-top:12px">${I('alert','sm')}<span>${esc(YTS.err)}</span><button class="link" style="margin-left:auto;white-space:nowrap" onclick="ytRefresh(true)">Reintentar</button></div>`;
- return`<div class="text-xs t3" style="margin-top:12px;display:flex;align-items:center;gap:8px"><span class="flex-1">${YTS.busy?'Actualizando datos reales de YouTube…':YTS.at?'YouTube Shorts: datos reales · actualizado '+new Date(YTS.at).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'}):'YouTube Shorts: leyendo datos reales…'}</span><button type="button" class="yt-rf ${YTS.busy?'spin':''}" aria-label="Actualizar métricas" title="Actualizar métricas" ${YTS.busy?'disabled':''} onclick="ytRefresh(true)">${I('refresh','sm')}</button></div>`}
+ YTS.busy=false;if(force&&!YTS.err&&!STATS_Q)toast('Métricas de YouTube actualizadas ✓','ok');if(S.tab==='hist')render()}
 /* ---- Métricas reales de TikTok (visualizaciones, me gusta y comentarios) vía la función tiktok-stats (Display API, permiso video.list).
    TikTok solo comparte las cifras de videos PÚBLICOS: en modo de prueba (todo privado) salen como «—». ---- */
 const TTS={busy:false,at:0,err:'',has:false,tried:0,priv:false};
+const ttErr=(e,d)=>{const m=(e&&e.message)||d,c=e&&e.code;return c&&!/^(offline|unreachable|not_deployed|no_session|not_real)$/.test(String(c))?m+' ['+c+']':m};   /* muestra el error REAL del servidor (con su código), nunca uno genérico */
 function ttHint(){return TTS.err||(TTS.busy?'Leyendo datos de TikTok…':TTS.priv?'TikTok solo comparte cifras de videos públicos. En modo de prueba tus videos son privados.':'Leyendo datos de TikTok…')}
 function ttKick(h){TTS.has=h.some(e=>e.nets.some(n=>!n.removed&&isRealTt(n)));if(TTS.has&&plan()==='pro')setTimeout(()=>ttRefresh(),0)}
 async function ttRefresh(force){
@@ -602,12 +601,24 @@ async function ttRefresh(force){
    if(s){Object.assign(n,{real:true,views:s.views,likes:s.likes,comments:s.comments,ttid:s.video_id,statsAt:Date.now()});if(s.url)n.url=s.url;delete n.ttTry}else n.ttTry=Date.now();ch=1}));
   if(ch)social.saveHistory(h);
   TTS.priv=!r.err&&r.missing.length>0;
-  if(r.err)TTS.err=r.err.message||'No se pudieron leer las estadísticas de TikTok.';else TTS.at=Date.now()}
- catch(e){TTS.err=(e&&e.message)||'No se pudieron leer las estadísticas de TikTok.'}
- TTS.busy=false;if(force&&!TTS.err)toast(TTS.priv?'TikTok no compartió las cifras de algunos videos (son privados).':'Métricas de TikTok actualizadas ✓',TTS.priv?undefined:'ok');if(S.tab==='hist')render()}
-function ttNote(){if(!TTS.has)return'';
- if(TTS.err)return`<div class="tip" style="margin-top:12px">${I('alert','sm')}<span>${esc(TTS.err)}</span><button class="link" style="margin-left:auto;white-space:nowrap" onclick="ttRefresh(true)">Reintentar</button></div>`;
- return`<div class="text-xs t3" style="margin-top:12px;display:flex;align-items:center;gap:8px"><span class="flex-1">${TTS.busy?'Actualizando datos de TikTok…':TTS.priv?'TikTok solo comparte cifras de videos públicos':TTS.at?'TikTok: datos reales · actualizado '+new Date(TTS.at).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'}):'TikTok: leyendo datos…'}</span><button type="button" class="yt-rf ${TTS.busy?'spin':''}" aria-label="Actualizar métricas de TikTok" title="Actualizar métricas de TikTok" ${TTS.busy?'disabled':''} onclick="ttRefresh(true)">${I('refresh','sm')}</button></div>`}
+  if(r.err)TTS.err=ttErr(r.err,'No se pudieron leer las estadísticas de TikTok.');else TTS.at=Date.now()}
+ catch(e){TTS.err=ttErr(e,'No se pudieron leer las estadísticas de TikTok.')}
+ TTS.busy=false;if(force&&!TTS.err&&!STATS_Q)toast(TTS.priv?'TikTok no compartió las cifras de algunos videos (son privados).':'Métricas de TikTok actualizadas ✓',TTS.priv?undefined:'ok');if(S.tab==='hist')render()}
+/* ---- UN solo botón y UNA sola línea de estado para todas las redes con cifras reales.
+   Cada fuente se consulta EN PARALELO (youtube-stats, tiktok-stats…). Para sumar otra red con cifras reales: agrega aquí una fila {n:nombre, s:estado, run:función(force), ok:()=>hay datos}. ---- */
+const STAT_SRC=[
+ {n:'YouTube',s:YTS,run:force=>ytRefresh(force),ok:()=>true},
+ {n:'TikTok',s:TTS,run:force=>ttRefresh(force),ok:()=>social.history().some(e=>e.nets.some(n=>isRealTt(n)&&n.real))}];   /* TikTok solo cuenta como "con datos" si devolvió algún video */
+async function statsRefresh(force){STATS_Q=true;try{await Promise.allSettled(STAT_SRC.map(x=>x.run(force)))}finally{STATS_Q=false}
+ if(force&&STAT_SRC.some(x=>x.s.has)&&!STAT_SRC.some(x=>x.s.err))toast('Métricas actualizadas ✓','ok');if(S.tab==='hist')render()}
+function statsNote(){const A=STAT_SRC.filter(x=>x.s.has);if(!A.length)return'';
+ const busy=A.some(x=>x.s.busy),er=A.filter(x=>x.s.err),pv=A.filter(x=>x.s.priv&&!x.s.err);
+ const ok=A.filter(x=>x.s.at&&!x.s.err&&x.ok()),at=Math.max(0,...ok.map(x=>x.s.at));
+ const parts=busy?['Actualizando métricas…']:[
+  ok.length?'Datos reales ('+ok.map(x=>x.n).join(', ')+') · actualizado '+new Date(at).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'}):(er.length||pv.length?'':'Leyendo datos reales…'),
+  ...er.map(x=>`<span style="color:var(--wr)"><b>${x.n}:</b> ${esc(x.s.err)}</span>`),   /* el error real que devolvió el servidor */
+  ...pv.map(x=>x.n+' solo comparte cifras de videos públicos')].filter(Boolean);
+ return`<div class="text-xs t3" style="margin-top:12px;display:flex;align-items:flex-start;gap:8px"><span class="flex-1 min-w-0">${parts.join(' · ')}</span><button type="button" class="yt-rf ${busy?'spin':''}" aria-label="Actualizar métricas" title="Actualizar métricas" ${busy?'disabled':''} onclick="statsRefresh(true)">${I('refresh','sm')}</button></div>`}
 /* Filtro por fecha de la tarjeta "Visibilidad por red" (se identifica cada publicación por su fecha de creación e.id) */
 function hfRange(f){if(!f||f.k==='all')return null;const D=864e5,n=new Date(),t0=new Date(n.getFullYear(),n.getMonth(),n.getDate()).getTime();
  if(f.k==='today')return[t0,t0+D-1];if(f.k==='7')return[t0-6*D,t0+D-1];if(f.k==='30')return[t0-29*D,t0+D-1];
@@ -651,7 +662,7 @@ function visChart(vc,kf){const{ids,ag,mv,tv,tl}=vc,top=ids.slice().sort((a,b)=>a
  <div class="vh-r"><span class="pill ok"><span class="dot"></span>${kf(tv)} vistas</span><span class="pill vh-lk">${I('heart','sm')}${kf(tl)}</span><button type="button" class="vh-cal ${lab?'on':''}" aria-label="Filtrar por fecha" title="Filtrar por fecha" onclick="hfOpen()">${I('calendar','sm')}</button></div></div>
  ${ids.length?`<div class="vbars">${ids.map(i=>{const c=NETC[i]||['#8097FF','#5068F0'],h=Math.max(8,ag[i].v/mv*100);return`<div class="vb ${i===top?'top':''}"><span class="vv">${kf(ag[i].v)}</span><div class="vcol"><i style="height:${h}%;background:linear-gradient(180deg,${c[0]},${c[1]})"></i></div><span class="ico vi">${PL(i).l}</span><span class="vp">${pc(i)}%</span><span class="vl">${I('heart','sm')}${kf(ag[i].l)}</span></div>`}).join('')}</div>
  <div class="vlead">${I('bolt','sm')}<span><b>${PL(top).name}</b> es tu red con más alcance (${pc(top)}% de las vistas)</span></div>`:`<div class="vempty">${I('calendar')}<b>Sin publicaciones en ese periodo</b><button class="btn sm" onclick="hfClear()">Quitar filtro</button></div>`}
- ${ytNote()}${ttNote()}</div>`}
+ ${statsNote()}</div>`}
 /* ================= HISTORIAL Y MÉTRICAS ================= */
 function viewHist(){const h=social.history(),pro=plan()==='pro';
  if(!h.length)return`<h1 class="h-page mb-4">Historial y métricas</h1><div class="card"><div class="empty"><div class="eic">${I('chart')}</div><b>Aún no hay publicaciones</b><span class="text-sm">Cuando publiques desde el Estudio, verás aquí tus resultados.</span><button class="btn mt-3" onclick="S.tab='studio';render()">Ir al Estudio</button></div></div>`;

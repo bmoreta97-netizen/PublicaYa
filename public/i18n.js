@@ -32,6 +32,7 @@ const DICT={
 "se borra desde la app de TikTok":"deleted from the TikTok app",
 /* TikTok: métricas reales y borrado solo del registro */
 "La API oficial de TikTok no permite borrar videos desde apps externas. Solo se eliminará este registro de tu historial; si quieres borrar el video real, hazlo directamente en la app de TikTok.":"TikTok's official API doesn't allow deleting videos from external apps. Only this record will be removed from your history; if you want to delete the real video, do it directly in the TikTok app.",
+"Actualizando métricas…":"Updating metrics…","Leyendo datos reales…":"Reading real data…","Métricas actualizadas ✓":"Metrics updated ✓",
 "Quitar de tu historial":"Remove from your history","Quitado de tu historial ✓":"Removed from your history ✓","solo se quita de tu historial":"only removed from your history",
 "Se quitó de tu historial; el video sigue en TikTok":"Removed from your history; the video is still on TikTok",
 "Leyendo datos de TikTok…":"Reading TikTok data…","TikTok: leyendo datos…":"TikTok: reading data…","Actualizando datos de TikTok…":"Updating TikTok data…",
@@ -164,7 +165,9 @@ const PAT=[
  [/^(.+) vistas$/,'$1 views'],
  [/^es tu red con más alcance \((\d+)% de las vistas\)$/,'is your network with the most reach ($1% of views)'],
  [/^YouTube Shorts: datos reales · actualizado (.+)$/,'YouTube Shorts: real data · updated $1'],
- [/^TikTok: datos reales · actualizado (.+)$/,'TikTok: real data · updated $1'],
+ [/^Datos reales \((.+)\) · actualizado (.+)$/,'Real data ($1) · updated $2'],
+ [/^No se pudo contactar con la función «(.+?)» de Supabase \((.*)\)\. Si acaba de crearse, .+$/,(m,a,b)=>'Couldn’t reach the Supabase function «'+a+'» ('+b+'). If it was just created, deploy it in GitHub → Actions → «Deploy Supabase functions»; if it is already deployed, check its logs in Supabase → Edge Functions → '+a+' → Logs.'],
+ [/^Supabase respondió con error HTTP (\d+)(?:: (.*))?$/,(m,a,b)=>'Supabase responded with HTTP error '+a+(b?': '+b:'')],
  [/^(.+) · (\S+) coment\.$/,'$1 · $2 comments'],
  [/^(.*) · programada (.+)$/,'$1 · scheduled $2'],
  [/^(⚠ )?No se pudo publicar «(.+)» en (.+?) \((.+?)\) tras 3 intentos: (.+)$/,(m,w,a,b,c,d)=>(w||'')+'Couldn’t publish «'+a+'» to '+b+' ('+c+') after 3 attempts: '+tr(d)],
