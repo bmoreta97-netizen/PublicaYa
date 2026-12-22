@@ -1,6 +1,6 @@
 /* PublicaYa · service worker: la app se abre aunque no haya internet.
    Cambia CACHE (v1 -> v2) cada vez que publiques una versión nueva. */
-const CACHE='publicaya-v38';
+const CACHE='publicaya-v39';
 const SHELL=['./config.js','./legal.css','./drawer.css','./drawer.js','./theme-light.css','./historial.css','./legal.js','./privacidad.html','./terminos.html','./eliminar-datos.html','./cloud.js','./xlsx-export.js','./youtube.js','./tiktok.js','./i18n.js','./vendor/supabase.js','./','./index.html','./manifest.webmanifest','./tailwind.css','./app.css','./theme.css','./icons/logo-mark.png','./icons/logo-full.png','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))));self.clients.claim()});

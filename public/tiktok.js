@@ -28,7 +28,9 @@ const MSG={
  private_only:'En modo de prueba TikTok solo deja publicar a cuentas PRIVADAS. En TikTok: Perfil → Ajustes y privacidad → Privacidad → Cuenta privada.',
  rate_limit:'TikTok limitó las solicitudes por ahora. Espera unos minutos e inténtalo otra vez.',
  daily_limit:'Esta cuenta llegó al límite de publicaciones de hoy en TikTok. Inténtalo mañana.',
- bad_video:'TikTok no aceptó el video. Usa MP4 (H.264 + AAC).'};
+ bad_video:'TikTok no aceptó el video. Usa MP4 (H.264 + AAC).',
+ scope_stats:'Para ver las visualizaciones, los me gusta y los comentarios de TikTok, desconecta y vuelve a conectar tu cuenta (se pide un permiso nuevo de solo lectura).',
+ not_real:'Esta cuenta de TikTok no está conectada con TikTok. Desconéctala y pulsa «Conectar» para ver cifras reales.'};
 const say=(c,d)=>MSG[c]||d||('No se pudo completar con TikTok ('+c+').');
 
 async function token(){
@@ -150,5 +152,17 @@ document.addEventListener('visibilitychange',async()=>{
  const n0=Object.keys(getMap()).length,n1=await sync();
  if(n1>n0){PENDING=0;toast('✓ TikTok conectado','ok');S.tab='acc';render()}});
 
-g.PYTikTok={connect,sync,upload};
+/* ---------- estadísticas reales (view_count / like_count / comment_count) para Historial y métricas ---------- */
+/* items: [{k,ts,title,vid,handle}] → {items:{k:{video_id,views,likes,comments,shares,url}},missing:[k],err:TtErr|null}
+   TikTok solo comparte las cifras de videos PÚBLICOS: en Sandbox (todo privado) los videos salen en «missing». */
+async function stats(items){
+ const by={},out={},miss=[];let err=null;
+ (items||[]).forEach(x=>{const a=accountId(x.handle);if(!a){err=err||new TtErr('not_real',MSG.not_real);miss.push(x.k);return}(by[a]||=[]).push({k:x.k,ts:x.ts,title:x.title,vid:x.vid})});
+ for(const a of Object.keys(by))for(let i=0;i<by[a].length;i+=50){
+  const part=by[a].slice(i,i+50);
+  try{const j=await api('tiktok-stats',{account_id:a,items:part});Object.assign(out,j.items||{});(j.missing||[]).forEach(m=>miss.push(m))}
+  catch(e){err=e;part.forEach(x=>miss.push(x.k))}}
+ return{items:out,missing:miss,err}}
+
+g.PYTikTok={connect,sync,upload,stats};
 })(window);

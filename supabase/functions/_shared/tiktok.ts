@@ -3,7 +3,7 @@
 import { env, Fail, open, seal } from "./util.ts";
 
 export const TT_REDIRECT = () => `${env("SUPABASE_URL")}/functions/v1/tiktok-callback`;
-export const TT_SCOPES = "user.info.basic,video.upload,video.publish";
+export const TT_SCOPES = "user.info.basic,video.upload,video.publish,video.list"; // video.list = leer visualizaciones, me gusta y comentarios (tiktok-stats)
 export const TT_API = "https://open.tiktokapis.com";
 
 /** Comprueba los secretos obligatorios; si falta alguno, dice exactamente cuáles. */

@@ -27,3 +27,5 @@ verify_jwt = false
 verify_jwt = false
 [functions.tiktok-accounts]
 verify_jwt = false
+[functions.tiktok-stats]
+verify_jwt = false
