@@ -345,3 +345,7 @@ html.bgp *{animation-play-state:paused!important}
 .yt-rf.spin svg{animation:ytspin 1s linear infinite}
 .yt-rf:disabled{opacity:.6}
 @keyframes ytspin{to{transform:rotate(360deg)}}
+
+/* ===== Programadas: miniatura real (portada, fotograma o foto) ===== */
+.ps-th.ps-img{overflow:hidden;padding:0;background:#0B1228}
+.ps-th.ps-img img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}

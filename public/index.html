@@ -180,7 +180,7 @@ function upgrade(why){modal(`<div class="grab"></div><div class="pro-hero"><span
  <p class="text-xs t3 mb-4">${Cloud.enabled&&!Cloud.testMode?'El pago se conectará pronto; el plan se activa automáticamente al pagar.':'Simulación de pruebas. En producción el pago crea la suscripción y el plan cambia solo.'}</p>
  <button id="pay" class="cta gold mb-3" onclick="pay()">Pagar $12/mes</button><button class="btn w-full" style="min-height:50px" onclick="closeModal()">Ahora no</button>`)}
 async function pay(){const b=$('#pay');b.textContent='Procesando pago…';try{await billingService.checkout()}catch(e){b.textContent='Pagar $12/mes';return toast(e.message,'err')}closeModal();toast('Ahora eres Pro 🎉','ok');render()}
-const APP_V='30';
+const APP_V='31';
 function syncLine(){if(!Cloud.enabled)return'';if(Cloud.noTable())return`<div class="tip mb-4" style="margin-top:0">${I('alert','sm')}<span>La base de datos aún no está lista: tus datos se guardan solo en este teléfono.</span></div>`;const st=Cloud.status(),n=Cloud.pending(),ok=st==='ok'||st==='idle'&&!n;
  return`<div class="tip mb-4" style="margin-top:0">${I(ok?'check':st==='error'?'alert':'refresh','sm')}<span>${ok?'Tus datos están guardados en la nube.':st==='error'?'Sin conexión: tus cambios se subirán cuando vuelva internet.':'Guardando en la nube…'}</span></div>`}
 function menuModal(){const pro=plan()==='pro',ws=social.wsList(),em=(session().email||'');
@@ -318,6 +318,24 @@ function subEl(){return`<div id="sub" class="absolute inset-x-2 text-center font
 function subSet(k,v){S.sub[k]=v;const e=$('#sub');if(e)e.outerHTML=subEl()}
 function subTick(){const v=$('#vid'),e=$('#sub');if(v&&e)e.textContent=SUBS[Math.floor(v.currentTime/2)%SUBS.length]}
 function useFrame(){const v=$('#vid');if(!v||!S.meta)return toast('El video aún no está listo.','err');const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);S.cover=c.toDataURL('image/jpeg',.85);toast('Portada guardada ✓','ok');render()}
+/* Miniatura comprimida (JPEG, máx. 240 px de lado) de una publicación programada: portada elegida > fotograma del video > primera foto.
+   Se guarda en la propia programada (unos pocos KB), no el archivo; así persiste al recargar o cerrar la app sin llenar el almacenamiento. */
+function thumbFrom(src,w,h){if(!w||!h)return null;const s=Math.min(1,240/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.72)}
+const loadImg=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
+function frameThumb(url,at){return new Promise(ok=>{const v=document.createElement('video');let done=0;
+  const end=r=>{if(done)return;done=1;clearTimeout(tm);try{v.pause();v.removeAttribute('src');v.load()}catch{}ok(r)},tm=setTimeout(()=>end(null),4500);
+  v.muted=true;v.playsInline=true;v.preload='auto';v.setAttribute('playsinline','');
+  v.onerror=()=>end(null);
+  v.onloadedmetadata=()=>{try{const d=isFinite(v.duration)?v.duration:1;v.currentTime=Math.min(Math.max(at,.1),Math.max(d-.1,.1))}catch{end(null)}};
+  v.onseeked=()=>{try{end(thumbFrom(v,v.videoWidth,v.videoHeight))}catch{end(null)}};
+  v.src=url})}
+async function mkThumb(){
+ try{
+  if(S.mode==='image'){const i=S.imgs[0];if(!i)return null;const im=await loadImg(i.url);return thumbFrom(im,im.naturalWidth,im.naturalHeight)}
+  if(S.cover){const im=await loadImg(S.cover);return thumbFrom(im,im.naturalWidth,im.naturalHeight)}
+  if(S.url)return await frameThumb(S.url,S.seek>0?S.seek+.1:1)
+ }catch{}
+ return null}
 function upCover(f){if(!f)return;const r=new FileReader();r.onload=()=>{S.cover=r.result;toast('Portada subida ✓','ok');render()};r.readAsDataURL(f)} // TODO subir portada a Storage
 const VEXT=/\.(mp4|mov|m4v|webm|mkv|3gp|avi)$/i,IEXT=/\.(jpe?g|png|webp|gif|heic|heif)$/i;
 function loadVideo(f){if(!f)return;
@@ -380,7 +398,9 @@ async function publish(){if(S.busy)return;const pro=plan()==='pro';const mx=maxS
  if(S.when!=='sched'&&navigator.onLine===false)return toast('Sin conexión a internet. Conéctate y vuelve a intentar.','err');
  if(S.when==='sched'){const ts=S.at?new Date(S.at).getTime():0;if(!ts||ts<Date.now()+6e4)return toast('Elige y guarda una fecha y hora futuras (mínimo 1 minuto desde ahora).','err');
   const id=Date.now(),texts={};pids().forEach(i=>texts[i]=textFor(i)||S.text);
-  const l=social.sched();l.push({id,ts,at:S.at,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,name:S.mode==='video'?S.file.name:S.imgs.length+' imagen(es)',targets:targets(),texts});social.saveSched(l);SCHED_MEDIA[id]=media();
+  const at0=S.at,md0=media(),tg0=targets(),nm0=S.mode==='video'?S.file.name:S.imgs.length+' imagen(es)';
+  S.busy=true;let thumb=null;try{thumb=await mkThumb()}catch{}S.busy=false;   /* miniatura ANTES de limpiar el Estudio (resetStudio libera el video) */
+  const l=social.sched();l.push({id,ts,at:at0,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,name:nm0,targets:tg0,texts,...(thumb?{thumb}:{})});social.saveSched(l);SCHED_MEDIA[id]=md0;
   askNotifPerm();if(!pro)store.set('py_used',used()+1);
   toast('Programada para '+fmtDate(ts),'ok');resetStudio();S.tab='sched';return render()} // TODO: subir el archivo a Storage y crear el job programado en el backend
  if(pids().includes('x')&&!S.xok)return xNotice();S.xok=false;
@@ -437,7 +457,7 @@ function viewSched(){const l=social.sched().sort((a,b)=>a.ts-b.ts),fail=l.filter
  const items=up.filter(e=>k(new Date(e.ts))===S.sday),later=up.filter(e=>!keys.has(k(new Date(e.ts)))),hm=d=>d.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit',hour12:false});
  const st=e=>{const run=RUNNING.has(e.id),bad=e.state==='failed',soon=e.ts-Date.now()<36e5;return run?`<span class="ps-st r"><span class="dot"></span>Procesando</span>`:bad?`<span class="ps-st f">${I('alert','sm')}Falló</span>`:soon?`<span class="ps-st q">${I('bolt','sm')}En cola</span>`:`<span class="ps-st p">${I('clock','sm')}Programado</span>`};
  const card=(e,showDate)=>{const run=RUNNING.has(e.id),bad=e.state==='failed',d=new Date(e.ts),img=/imagen/.test(e.name),h=e.id%360,pids=[...new Set(e.targets.map(t=>t.pid))];
-  return`<div class="ps-row"><div class="ps-time">${hm(d)}${showDate?`<small>${d.toLocaleDateString('es',{day:'numeric',month:'short'}).replace('.','')}</small>`:''}</div><div class="ps-dot ${bad?'bad':''}"></div><div class="card ps-card"><div class="flex gap-3"><div class="ps-th" style="background:linear-gradient(160deg,hsl(${h},75%,60%),hsl(${(h+60)%360},70%,32%))">${I(img?'image':'video')}</div><div class="min-w-0 flex-1"><b class="block truncate">${esc(e.name)}</b><div class="flex flex-wrap items-center gap-1 mt-1">${pids.map(x=>`<span class="chip ps-ch">${PL(x).name.replace(/ (Reels|Shorts)$/,'')}</span>`).join('')}${st(e)}</div></div><div class="ps-act"><button class="iconbtn" ${run?'disabled':''} aria-label="${bad?'Reintentar':'Adelantar'}" title="${bad?'Reintentar':'Adelantar'}" onclick="runSched(${e.id})">${I(bad?'refresh':'bolt','sm')}</button><button class="iconbtn dng" ${run?'disabled':''} aria-label="Cancelar programación" title="Cancelar" onclick="social.saveSched(social.sched().filter(x=>x.id!==${e.id}));toast('Programación cancelada');render()">${I('trash','sm')}</button></div></div>
+  return`<div class="ps-row"><div class="ps-time">${hm(d)}${showDate?`<small>${d.toLocaleDateString('es',{day:'numeric',month:'short'}).replace('.','')}</small>`:''}</div><div class="ps-dot ${bad?'bad':''}"></div><div class="card ps-card"><div class="flex gap-3">${/^data:image\//.test(e.thumb||'')?`<div class="ps-th ps-img"><img src="${e.thumb}" alt="" decoding="async"></div>`:`<div class="ps-th" style="background:linear-gradient(160deg,hsl(${h},75%,60%),hsl(${(h+60)%360},70%,32%))">${I(img?'image':'video')}</div>`}<div class="min-w-0 flex-1"><b class="block truncate">${esc(e.name)}</b><div class="flex flex-wrap items-center gap-1 mt-1">${pids.map(x=>`<span class="chip ps-ch">${PL(x).name.replace(/ (Reels|Shorts)$/,'')}</span>`).join('')}${st(e)}</div></div><div class="ps-act"><button class="iconbtn" ${run?'disabled':''} aria-label="${bad?'Reintentar':'Adelantar'}" title="${bad?'Reintentar':'Adelantar'}" onclick="runSched(${e.id})">${I(bad?'refresh':'bolt','sm')}</button><button class="iconbtn dng" ${run?'disabled':''} aria-label="Cancelar programación" title="Cancelar" onclick="social.saveSched(social.sched().filter(x=>x.id!==${e.id}));toast('Programación cancelada');render()">${I('trash','sm')}</button></div></div>
   ${bad?`<div class="text-xs mt-3 p-3" style="color:var(--er);background:var(--ers);border-radius:12px">Falló tras 3 intentos:${e.targets.map(t=>`<br>• ${PL(t.pid).name} (${esc(t.h)}): ${esc((e.errs||{})[t.pid+'|'+t.h]||'error')}`).join('')}</div>`:''}
 </div></div>`};
  if(!l.length)return`<h1 class="h-page mb-4">Programadas</h1><div class="card"><div class="empty"><div class="eic">${I('calendar')}</div><b>Nada programado</b><span class="text-sm">Elige “Programar fecha y hora” al publicar desde el Estudio.</span><button class="btn mt-3" onclick="S.tab='studio';render()">Ir al Estudio</button></div></div>`;
