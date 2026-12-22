@@ -28,6 +28,6 @@ jobs:
           done
       - name: Desplegar funciones de TikTok
         run: |
-          for f in tiktok-connect tiktok-callback tiktok-upload tiktok-disconnect tiktok-accounts; do
+          for f in tiktok-connect tiktok-callback tiktok-upload tiktok-disconnect tiktok-accounts tiktok-stats; do
             supabase functions deploy "$f" --project-ref "$PROJECT_REF" --no-verify-jwt --yes
           done
