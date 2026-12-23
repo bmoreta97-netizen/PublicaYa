@@ -239,7 +239,7 @@ function mediaView(pro){const vid=S.mode==='video',m=S.meta,mq=vid&&m&&S.file?[[
  const vtools=vid&&S.url?`<div class="grid grid-cols-2 gap-2 mt-4"><label class="btn cursor-pointer">${I('refresh','sm')} Cambiar<input type="file" accept="video/*" class="hidden" onchange="loadVideo(this.files[0]);this.value=''"></label><button class="btn danger" onclick="rmVideo()">${I('trash','sm')} Quitar</button></div>
   ${S.safe?`<div class="sec-label mt-4">Zonas seguras 9:16</div><div class="seg">${Object.entries(SZ).map(([k,z])=>`<button class="${S.safe===k?'on':''}" onclick="S.safe='${k}';render()">${z.n}</button>`).join('')}</div>`:''}
   <div class="opt mt-4" style="margin-top:16px"><label class="row"><span class="ot">${I('captions')}Subtítulos automáticos${pro?'':'<span class="pro">PRO</span>'}</span><input type="checkbox" class="sw" ${S.subs&&pro?'checked':''} onchange="gate('subs',this)"></label>
-  <div class="od">${S.subs&&pro?'Así se verán sobre tu video. Reproduce el video para ver el cambio de frases.':'Transcripción automática grabada en el video.'}</div>
+  <div class="od">${S.subs&&pro?'Así se verán sobre tu video. Reproduce el video para ver el cambio de frases.':'Transcripción automática grabada en el video.'}</div>${S.subs&&pro?subPanel():''}
   ${S.subs&&pro?`<div class="grid gap-2 mt-3"><select class="inp s" onchange="subSet('size',+this.value)">${[[14,'Tamaño pequeño'],[18,'Tamaño medio'],[24,'Tamaño grande']].map(([v,l])=>`<option value="${v}" ${S.sub.size===v?'selected':''}>${l}</option>`).join('')}</select><select class="inp s" onchange="subSet('color',this.value)"><option value="#fff" ${S.sub.color==='#fff'?'selected':''}>Color blanco</option><option value="#facc15" ${S.sub.color!=='#fff'?'selected':''}>Color amarillo</option></select><select class="inp s" onchange="subSet('pos',this.value)">${[['b','Posición abajo'],['c','Posición centro'],['t','Posición arriba']].map(([v,l])=>`<option value="${v}" ${S.sub.pos===v?'selected':''}>${l}</option>`).join('')}</select></div>`:''}</div>
 `:'';
  const strip=typeof cvStrip==='function'?cvStrip(vid,m):'';
@@ -300,7 +300,7 @@ function mediaPanel(){
   <div class="grid grid-cols-2 gap-2 mt-3"><label class="btn cursor-pointer">${I('refresh','sm')} Cambiar<input type="file" accept="video/*" class="hidden" onchange="loadVideo(this.files[0]);this.value=''"></label><button class="btn danger" onclick="rmVideo()">${I('trash','sm')} Quitar</button></div>
   <div class="divider"></div>
   <div class="opt" style="margin-top:0"><label class="row"><span class="ot">${I('captions')}Subtítulos automáticos${plan()==='pro'?'':'<span class="pro">PRO</span>'}</span><input type="checkbox" class="sw" ${S.subs&&plan()==='pro'?'checked':''} onchange="gate('subs',this)"></label>
-  <div class="od">${S.subs&&plan()==='pro'?'Así se verán sobre tu video. Reproduce el video para ver el cambio de frases.':'Transcripción automática grabada en el video.'}</div>
+  <div class="od">${S.subs&&plan()==='pro'?'Así se verán sobre tu video. Reproduce el video para ver el cambio de frases.':'Transcripción automática grabada en el video.'}</div>${S.subs&&plan()==='pro'?subPanel():''}
   ${S.subs&&plan()==='pro'?`<div class="grid gap-2 mt-3"><select class="inp s" onchange="subSet('size',+this.value)">${[[14,'Tamaño pequeño'],[18,'Tamaño medio'],[24,'Tamaño grande']].map(([v,l])=>`<option value="${v}" ${S.sub.size===v?'selected':''}>${l}</option>`).join('')}</select>
   <select class="inp s" onchange="subSet('color',this.value)"><option value="#fff" ${S.sub.color==='#fff'?'selected':''}>Color blanco</option><option value="#facc15" ${S.sub.color!=='#fff'?'selected':''}>Color amarillo</option></select>
   <select class="inp s" onchange="subSet('pos',this.value)">${[['b','Posición abajo'],['c','Posición centro'],['t','Posición arriba']].map(([v,l])=>`<option value="${v}" ${S.sub.pos===v?'selected':''}>${l}</option>`).join('')}</select></div>`:''}</div>
@@ -313,9 +313,30 @@ function overlay(){const z=SZ[S.safe];return`<div class="absolute inset-0 pointe
  <div class="absolute left-3 bottom-12 right-16 space-y-1"><div class="h-2 w-1/3 rounded" style="background:#fff6"></div><div class="h-2 w-2/3 rounded" style="background:#fff4"></div></div>
  <div class="absolute rounded" style="border:1px dashed var(--ok);top:${z.t}%;bottom:${z.b}%;left:${z.l}%;right:${z.r}%"></div></div>`}
 const subPos={b:'bottom:16%',c:'top:46%',t:'top:14%'};
-function subEl(){return`<div id="sub" class="absolute inset-x-2 text-center font-bold pointer-events-none" style="${subPos[S.sub.pos]};color:${S.sub.color};font-size:${S.sub.size}px;text-shadow:0 1px 4px #000">${SUBS[0]}</div>`}
+function subEl(){return`<div id="sub" class="absolute inset-x-2 text-center font-bold pointer-events-none" style="${subPos[S.sub.pos]};color:${S.sub.color};font-size:${S.sub.size}px;text-shadow:0 1px 4px #000">${esc(subText((($('#vid'))||{}).currentTime||0))}</div>`}
 function subSet(k,v){S.sub[k]=v;const e=$('#sub');if(e)e.outerHTML=subEl()}
-function subTick(){const v=$('#vid'),e=$('#sub');if(v&&e)e.textContent=SUBS[Math.floor(v.currentTime/2)%SUBS.length]}
+function subTick(){const v=$('#vid'),e=$('#sub');if(v&&e)e.textContent=subText(v.currentTime)}
+/* Subtítulos reales (Gemini): S.subList=[{start,end,text}] sincronizados con currentTime del <video>; el texto se puede editar a mano. */
+function subText(t){const L=S.subList;if(!L||!L.length)return'';t=+t||0;const s=L.find(x=>t>=x.start-.05&&t<x.end+.15);return s?s.text:''}
+const subFmt=s=>{s=Math.max(0,Math.round(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+function subPanel(){
+ if(S.subBusy)return`<div class="od" style="margin-top:12px">${I('refresh','sm')} Transcribiendo con IA… puede tardar unos segundos.</div>`;
+ if(S.mode!=='video'||!S.file)return'';
+ const L=S.subList||[],lg=S.subLang||'es';
+ return`<div style="margin-top:12px"><div class="flex gap-2"><select class="inp s" style="flex:1" onchange="S.subLang=this.value">${[['es','Idioma: español'],['en','Idioma: inglés'],['pt','Idioma: portugués'],['fr','Idioma: francés'],['auto','Detectar idioma']].map(([v,l])=>`<option value="${v}" ${lg===v?'selected':''}>${l}</option>`).join('')}</select><button class="btn sm" onclick="subGen(true)">${I('refresh','sm')} ${L.length?'Volver a transcribir':'Transcribir'}</button></div>
+ ${S.subErr?`<div class="text-xs mt-2" style="color:var(--er)">${esc(S.subErr)}</div>`:''}
+ ${L.length?`<div class="text-xs t3 mt-3">Toca la hora para ir a ese momento. Edita el texto si hace falta.</div><div class="grid gap-2" style="max-height:220px;overflow:auto;margin-top:8px">${L.map((x,i)=>`<div class="flex items-center gap-2"><button class="btn sm" style="min-width:60px" onclick="subSeek(${i})">${subFmt(x.start)}</button><input class="inp s" style="flex:1" value="${esc(x.text)}" oninput="subEdit(${i},this.value)"></div>`).join('')}</div>`:''}</div>`}
+function subSeek(i){const v=$('#vid'),x=(S.subList||[])[i];if(v&&x){v.currentTime=x.start+.05;subTick()}}
+function subEdit(i,t){if(S.subList&&S.subList[i]){S.subList[i].text=t;subTick()}}
+async function subGen(force){
+ if(S.subBusy||S.mode!=='video'||!S.file||(S.subList&&!force))return;
+ const f=S.file;S.subBusy=true;S.subErr='';render();
+ try{const L=await PYGemini.subtitles(f,{lang:S.subLang||'es',duration:S.meta&&S.meta.d});
+  if(S.file!==f)return;S.subList=L;
+  toast(L.length?'Subtítulos listos ✓':'No se detectó voz en el video',L.length?'ok':'err');
+  if(L.length&&f.size>12*1024*1024&&S.meta&&S.meta.d>PYGemini.MAX_AUDIO_SEC)toast('Solo se transcribieron los primeros '+PYGemini.MAX_AUDIO_SEC/60+' minutos.')}
+ catch(e){if(S.file===f){S.subErr=e.message||'No se pudo transcribir.';toast(S.subErr,'err')}}
+ finally{if(S.file===f){S.subBusy=false;render()}else S.subBusy=false}}
 function useFrame(){const v=$('#vid');if(!v||!S.meta)return toast('El video aún no está listo.','err');const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);S.cover=c.toDataURL('image/jpeg',.85);toast('Portada guardada ✓','ok');render()}
 /* Miniatura comprimida (JPEG, máx. 240 px de lado) de una publicación programada: portada elegida > fotograma del video > primera foto.
    Se guarda en la propia programada (unos pocos KB), no el archivo; así persiste al recargar o cerrar la app sin llenar el almacenamiento. */
@@ -341,7 +362,7 @@ function loadVideo(f){if(!f)return;
  if(!(f.type||'').startsWith('video/')&&!VEXT.test(f.name||''))return toast('Elige un archivo de video (MP4, MOV o WebM).','err');
  if(!f.size)return toast('No se pudo leer ese archivo. Vuelve a elegirlo desde la galería.','err');
  if(f.size>2*1024**3)return toast('El video pesa más de 2 GB. Elige uno más corto o comprímelo.','err');
- if(S.url)URL.revokeObjectURL(S.url);S.file=f;S.url=URL.createObjectURL(f);S.meta=null;S.seek=0;S.cover=null;render();
+ if(S.url)URL.revokeObjectURL(S.url);S.file=f;S.url=URL.createObjectURL(f);S.meta=null;S.seek=0;S.cover=null;S.subList=null;S.subErr='';render();
  const u=S.url,v=document.createElement('video');let fin=0;const done=()=>{fin=1;v.onloadedmetadata=v.onerror=null;v.removeAttribute('src');try{v.load()}catch{}};
  v.preload='metadata';v.muted=true;v.src=u;
  v.onloadedmetadata=()=>{if(S.url===u){S.meta={d:v.duration,w:v.videoWidth,h:v.videoHeight};if(S.tab==='studio'&&!S.busy)render()}done()};
@@ -353,7 +374,7 @@ function tiles(){const L=social.list(S.ws);if(!L.length)return`<div class="empty
 function pick(k){const p=PL(k.split('|')[0]);if(S.mode==='image'&&!p.img)return toast(p.name+' solo admite video.','err');
  if(S.sel.has(k))S.sel.delete(k);else{S.sel.add(k)}render()}
 function textCard(){const pro=plan()==='pro',ps=pids();
- return`<div class="opt" style="margin-top:0"><div class="ot">${I('sparkles')}Asistente IA${pro?'':'<span class="pro">PRO</span>'}</div><div class="flex gap-2 mt-3"><input id="aitopic" class="inp" placeholder="Tema o palabras clave"><button class="btn shrink-0" style="min-height:48px" onclick="aiFill()">Generar</button></div></div>
+ return`<div class="opt" style="margin-top:0"><div class="ot">${I('sparkles')}Asistente IA${pro?'':'<span class="pro">PRO</span>'}</div><div class="flex gap-2 mt-3"><input id="aitopic" class="inp" placeholder="Tema o palabras clave"><button class="btn shrink-0" style="min-height:48px" onclick="aiFill()">${I('sparkles','sm')} Generar con IA</button></div></div>
  <div class="mt-4 mb-3"><div class="seg"><button class="${!S.perNet?'on':''}" onclick="S.perNet=false;render()">Mismo texto</button><button class="${S.perNet?'on':''}" onclick="setPer()">Por red</button></div>
  <div class="text-xs t3 mt-2">${S.perNet?'Cada red con su propio texto':'El mismo texto en todas las redes'+(S.sel.size&&pids().includes('x')?' · X admite 280 caracteres':'')}</div></div>
  ${S.perNet?(ps.map(tf).join('')||'<p class="text-xs t2">Selecciona redes para personalizar.</p>'):tf('all')}`}
@@ -361,8 +382,15 @@ function tf(k){const t=k==='all'?S.text:(S.nets[k]||={...S.text}),p=k==='all'?nu
  return`${p?`<div class="flex items-center gap-2 mt-5"><span class="ico" style="width:30px;height:30px;border-radius:9px">${p.l}</span><b>${p.name}</b><span class="text-xs t3 ml-auto">límite ${p.cap} <span id="cc-${k}"></span></span></div><div class="tip">${I('info','sm')}<span>${p.tip}</span></div>`:''}${e('title','Título','Escribe un título')}${e('desc','Descripción','Cuenta de qué trata…',1)}${e('tags','Hashtags','#hashtags separados por espacios')}${e('first','Primer comentario (opcional)','Ej: ¿Cuál probarás primero? 👇')}`}
 function setT(k,n,v){(k==='all'?S.text:S.nets[k])[n]=v;if(k==='all')txLive();const e=$('#cc-'+k);if(e){const t=S.nets[k],c=(t.desc+' '+t.tags).length,cap=PL(k).cap;e.textContent='· '+c+'/'+cap;e.style.color=c>cap?'var(--er)':''}}
 function setPer(){S.perNet=true;pids().forEach(i=>{const t=S.nets[i]||={...S.text};for(const k in t)if(!t[k])t[k]=S.text[k]});render()}
-async function aiFill(){if(plan()==='free')return upgrade('El generador con IA es exclusivo del plan Pro.');const tp=$('#aitopic').value.trim();if(!tp)return toast('Escribe un tema o palabras clave.','err');
- if(S.perNet&&pids().length)for(const i of pids())S.nets[i]=await aiService.generate(tp,i);else{S.perNet=false;S.text={...await aiService.generate(tp,pids()[0]||'instagram'),first:S.text.first||''}}toast('Texto generado ✨','ok');render()}
+async function aiFill(){if(plan()==='free')return upgrade('El generador con IA es exclusivo del plan Pro.');const tp=($('#aitopic').value||'').trim()||S.text.title||'',tr=(S.subList||[]).map(x=>x.text).join(' ').trim();
+ if(!tp&&!tr)return toast('Escribe un tema o palabras clave.','err');
+ if(S.aiBusy)return;const nets=pids().length?pids():['instagram'];S.aiBusy=true;toast('Generando con IA…');
+ /* Una sola llamada a Gemini para todas las redes; si ya hay subtítulos se manda la transcripción (menos tokens) y no el video. */
+ try{const c=await PYGemini.captions({topic:tp,transcript:tr,nets,lang:S.subLang==='auto'?'es':(S.subLang||'es')});
+  if(nets.length>1||S.perNet){S.perNet=true;nets.forEach(i=>{if(c[i])S.nets[i]={...(S.nets[i]||S.text),...c[i]}})}else{S.perNet=false;S.text={...S.text,...c[nets[0]]}}
+  toast('Texto generado ✨','ok')}
+ catch(e){toast(e.message||'No se pudo generar el texto.','err')}
+ finally{S.aiBusy=false}render()}
 function whenCard(){return`<div class="sec-label">Publicación</div><div class="seg"><button class="${S.when==='now'?'on':''}" onclick="S.when='now';render()">${I('send','sm')} Ahora</button><button class="${S.when==='sched'?'on':''}" onclick="S.when='sched';render()">${I('calendar','sm')} Programar</button></div>
  ${S.when==='sched'?`<button class="pkb mt-3 ${S.at?'ok':''}" onclick="pkOpen()"><span class="${S.at?'':'t3'}">${S.at?S.at.slice(8,10)+'/'+S.at.slice(5,7)+'/'+S.at.slice(0,4)+'  ·  '+S.at.slice(11):'dd/mm/aaaa'}</span>${I('calendar')}</button>${S.at?`<div class="text-xs mt-2" style="color:var(--ok)">✓ Se publicará el ${new Date(S.at).toLocaleString('es',{dateStyle:'long',timeStyle:'short'})} (${Intl.DateTimeFormat().resolvedOptions().timeZone})</div>`:'<div class="text-xs mt-2 t3">Aún no hay fecha guardada.</div>'}`:''}`}
 function procCard(){const pro=plan()==='pro',st=S.sub;
@@ -371,7 +399,7 @@ function procCard(){const pro=plan()==='pro',st=S.sub;
  ${S.ff&&pro?pids().map(i=>`<details class="text-xs mt-2"><summary>${PL(i).name}</summary><ul class="list-disc pl-5 t2 mb-2">${(S.mode==='image'?videoProcessorService.planImg():videoProcessorService.plan(PL(i),S.meta,S.subs)).map(l=>`<li>${l}</li>`).join('')}</ul></details>`).join(''):''}</div>
 `}
 /* TODO backend: subtítulos → subtitles=subs.srt:force_style='FontSize=..,PrimaryColour=..,Alignment=..' (Whisper → SRT) */
-function gate(k,el){if(plan()==='free'){el.checked=false;return upgrade(k==='ff'?'La optimización con FFmpeg es exclusiva del plan Pro.':'Los subtítulos automáticos son exclusivos del plan Pro.')}S[k]=el.checked;render()}
+function gate(k,el){if(plan()==='free'){el.checked=false;return upgrade(k==='ff'?'La optimización con FFmpeg es exclusiva del plan Pro.':'Los subtítulos automáticos son exclusivos del plan Pro.')}S[k]=el.checked;render();if(k==='subs'&&S.subs)subGen()}
 
 /* ================= COLA, REINTENTOS Y PROGRAMACIÓN ================= */
 function queueHTML(){return(S.jobs||[]).map((j,i)=>{const p=PL(j.pid);return`<div class="job">
@@ -519,7 +547,7 @@ async function syncAlarms(){const ln=LN();if(!ln)return;if(ALARM_BUSY){ALARM_AGA
  finally{ALARM_BUSY=false;if(ALARM_AGAIN){ALARM_AGAIN=false;syncAlarms()}}}
 
 /* ---- Quitar video / imágenes (OJO: en onclick="" "URL" es document.URL; se usa window.URL) ---- */
-function rmVideo(){if(S.url)window.URL.revokeObjectURL(S.url);Object.assign(S,{file:null,url:null,meta:null,cover:null,seek:0});toast('Video quitado');render()}
+function rmVideo(){if(S.url)window.URL.revokeObjectURL(S.url);Object.assign(S,{file:null,url:null,meta:null,cover:null,seek:0,subList:null,subErr:'',subBusy:false});toast('Video quitado');render()}
 function rmImg(i){const m=S.imgs[i];if(m)window.URL.revokeObjectURL(m.url);S.imgs.splice(i,1);render()}
 function rmImgs(){S.imgs.forEach(m=>window.URL.revokeObjectURL(m.url));S.imgs=[];toast('Imágenes quitadas');render()}
 
@@ -867,6 +895,7 @@ setTimeout(hideSplash,8000);
 <script src="youtube.js"></script>
 <script src="cover-strip.js"></script>
 <script src="tiktok.js"></script>
+<script src="gemini.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
 </html>

@@ -29,3 +29,9 @@ verify_jwt = false
 verify_jwt = false
 [functions.tiktok-stats]
 verify_jwt = false
+
+# IA (Google Gemini): validan la sesión por dentro; el secreto GEMINI_API_KEY solo vive en Supabase
+[functions.gemini-subtitles]
+verify_jwt = false
+[functions.gemini-captions]
+verify_jwt = false
