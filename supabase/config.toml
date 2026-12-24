@@ -13,6 +13,10 @@ verify_jwt = false
 verify_jwt = false
 [functions.youtube-stats]
 verify_jwt = false
+[functions.youtube-delete]
+verify_jwt = false
+[functions.youtube-comment]
+verify_jwt = false
 [functions.oauth-callback]
 verify_jwt = false
 

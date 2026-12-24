@@ -16,6 +16,7 @@ const MSG={
  no_session:'Tu sesión venció. Cierra sesión, entra otra vez e inténtalo de nuevo.',
  denied:'Cancelaste el permiso de Google. Vuelve a intentarlo y pulsa «Permitir».',
  scope_missing:'Debes marcar el permiso «Subir videos a YouTube» al conectar.',
+ scope_force_ssl:'En la pantalla de Google marca TODOS los permisos de YouTube (incluido «Administrar tu cuenta de YouTube»). Sin ese permiso no se puede comentar ni borrar videos. Vuelve a pulsar «Conectar».',
  auth_expired:'Google cerró el acceso a tu cuenta. Desconéctala y vuelve a conectarla.',
  quota_exceeded:'Se agotó el cupo diario de la API de YouTube. Inténtalo mañana.',
  upload_limit:'Tu canal llegó al límite de subidas de hoy. Inténtalo mañana.',

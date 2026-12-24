@@ -6,6 +6,7 @@
 import { admin, cors, fail, Fail, freshToken, json, needSecrets, userFrom } from "../_shared/util.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const corto = (s: string[]) => s.map((x) => x.split("/").pop()).join(", ") || "ninguno";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -20,18 +21,33 @@ Deno.serve(async (req) => {
     if (!text) throw new Fail("bad_request", "El comentario está vacío.", 400);
 
     const sb = admin();
-    // Cuentas candidatas: primero la que subió el video (si quedó guardada) y luego las demás de YouTube del usuario.
-    const ids: string[] = [];
     const { data: row } = await sb.from("youtube_videos").select("account_id").eq("user_id", user.id).eq("youtube_video_id", videoId).maybeSingle();
-    if (row?.account_id) ids.push(row.account_id);
-    const { data: accs } = await sb.from("social_accounts").select("id").eq("user_id", user.id).eq("platform", "youtube");
-    for (const a of accs || []) if (!ids.includes(a.id)) ids.push(a.id);
-    if (!ids.length) throw new Fail("no_account", "No hay ninguna cuenta de YouTube conectada.", 404);
+    const { data: accs } = await sb.from("social_accounts").select("id,handle,external_id").eq("user_id", user.id).eq("platform", "youtube").order("created_at");
+    const list: any[] = accs || [];
+    const owner = row?.account_id ? list.find((a) => a.id === row.account_id) : null;
 
-    let scope = false, last: Fail | null = null;
-    for (const accountId of ids) {
+    // Orden de prueba:
+    //  1) la cuenta que subió el video;
+    //  2) las demás filas de ESA MISMA persona de Google (mismo external_id): si la fila que subió el video quedó vieja o repetida,
+    //     la fila reconectada, que sí tiene el permiso, la sustituye (antes se probaba SOLO la primera y el aviso de reconectar no se iba nunca);
+    //  3) si no se sabe quién lo subió (o esa cuenta ya no existe), todas las cuentas de YouTube del usuario.
+    const ordered: any[] = [];
+    const push = (a: any) => { if (a && !ordered.includes(a)) ordered.push(a); };
+    if (owner) { push(owner); list.filter((a) => a.external_id && a.external_id === owner.external_id).forEach(push); }
+    else list.forEach(push);
+    if (!ordered.length) throw new Fail("no_account", "No hay ninguna cuenta de YouTube conectada.", 404);
+
+    const sinScope: string[] = [];   // cuentas a las que les falta el permiso de comentar (con lo que tienen guardado)
+    let googleRechazo = false;       // Google dijo «permisos insuficientes» aunque la base los muestre
+    let last: Fail | null = null;    // último error REAL (no de permisos)
+    for (const acc of ordered) {
+      const nombre = acc.handle || acc.id;
       try {
-        const token = await freshToken(sb, accountId);
+        // ¿El token guardado tiene el permiso de comentar? (se guarda al conectar). Si no, ni se llama a Google.
+        const { data: tkRow } = await sb.from("social_tokens").select("scopes").eq("account_id", acc.id).maybeSingle();
+        const sc: string[] = Array.isArray(tkRow?.scopes) ? tkRow!.scopes : [];
+        if (sc.length && !sc.some((s) => s.endsWith("/youtube.force-ssl"))) { sinScope.push(`${nombre} (permisos guardados: ${corto(sc)})`); continue; }
+        const token = await freshToken(sb, acc.id);
         // Un video recién subido puede tardar unos segundos en aceptar comentarios: se reintenta una vez.
         for (let intento = 0; intento < 2; intento++) {
           const r = await fetch("https://www.googleapis.com/youtube/v3/commentThreads?part=snippet", {
@@ -43,7 +59,7 @@ Deno.serve(async (req) => {
           if (r.ok) return json({ ok: true, comment_id: j?.id || null });
           const reason = String(j?.error?.errors?.[0]?.reason || "");
           const msg = String(j?.error?.message || r.status);
-          if (r.status === 403 && /insufficient|scope/i.test(reason + " " + msg)) { scope = true; break; }
+          if (r.status === 403 && /insufficient|scope/i.test(reason + " " + msg)) { googleRechazo = true; sinScope.push(`${nombre} (Google rechazó el permiso; en la base figura: ${corto(sc)})`); break; }
           if (reason === "commentsDisabled") throw new Fail("comments_disabled", "Los comentarios están desactivados en este video.", 403);
           if ((r.status === 404 || reason === "processingFailure" || reason === "videoNotFound") && intento === 0) { await sleep(4000); continue; }
           if (reason === "quotaExceeded") throw new Fail("quota_exceeded", "Se agotó el cupo diario de la API de YouTube. Inténtalo mañana.", 502);
@@ -55,8 +71,15 @@ Deno.serve(async (req) => {
         last = e instanceof Fail ? e : new Fail("google_error", String((e as Error)?.message || e), 502);
       }
     }
-    if (scope) throw new Fail("scope_missing", "Para comentar en YouTube hay que volver a conectar tu cuenta: desconéctala y conéctala otra vez para dar el permiso.", 403);
-    throw last || new Fail("google_error", "No se pudo publicar el comentario en YouTube.", 502);
+
+    // Un error REAL de Google (video no encontrado, token vencido…) no se disfraza de «reconecta con más permisos».
+    if (last) throw last;
+    if (sinScope.length) {
+      throw new Fail("scope_missing", googleRechazo
+        ? `Google rechazó el permiso de comentar: ${sinScope.join("; ")}. Entra a myaccount.google.com/permissions, quita PublicaYa, y vuelve a conectar la cuenta marcando TODOS los permisos de YouTube (incluido «Administrar tu cuenta de YouTube»).`
+        : `Esta cuenta se conectó sin el permiso de comentar: ${sinScope.join("; ")}. Desconéctala y conéctala otra vez, y en la pantalla de Google marca TODOS los permisos de YouTube (incluido «Administrar tu cuenta de YouTube»).`, 403);
+    }
+    throw new Fail("google_error", "No se pudo publicar el comentario en YouTube.", 502);
   } catch (e) {
     return fail(e);
   }
