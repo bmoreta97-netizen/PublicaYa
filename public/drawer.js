@@ -52,6 +52,7 @@ applyTheme();
 let asking=false,hidAt=0,skipUntil=0;
 const GRACE=30000;                                  /* tiempo fuera de la app antes de volver a pedir la huella */
 const skipLock=ms=>{skipUntil=Date.now()+ms};       /* galería / compartir pausan la app: no bloquear al volver */
+DW.skipLock=skipLock;   /* lo usa el envío a X para no mostrar el bloqueo con huella al volver de X */
 document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;const l=t.closest('label,input[type=file]');
  if(l&&(l.matches('input[type=file]')||l.querySelector('input[type=file]')))skipLock(180000)},true);
 const Bio={

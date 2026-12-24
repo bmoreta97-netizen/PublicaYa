@@ -34,6 +34,8 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 
 @CapacitorPlugin(name = "XShare")
 public class XSharePlugin extends Plugin {
@@ -83,6 +85,89 @@ public class XSharePlugin extends Plugin {
             call.resolve(r);
         } catch (Exception e) {
             call.reject(e.getMessage() == null ? "Error al compartir el video" : e.getMessage(), "share");
+        }
+    }
+
+    private static String mimeOf(String name) {
+        String n = name == null ? "" : name.toLowerCase();
+        if (n.endsWith(".png")) return "image/png";
+        if (n.endsWith(".gif")) return "image/gif";
+        if (n.endsWith(".webp")) return "image/webp";
+        if (n.endsWith(".jpg") || n.endsWith(".jpeg")) return "image/jpeg";
+        if (n.endsWith(".mov")) return "video/quicktime";
+        if (n.endsWith(".mp4") || n.endsWith(".m4v")) return "video/mp4";
+        return "application/octet-stream";
+    }
+
+    /* 1 a 4 archivos (imagenes): X se abre en su propia tarea, con ClipData y permiso de lectura sobre CADA URI.
+       Los archivos NO se borran aqui: la app los limpia mas tarde (cleanup diferido). */
+    @PluginMethod
+    public void shareFiles(PluginCall call) {
+        try {
+            if (call.getArray("paths") == null) {
+                call.reject("Faltan los archivos", "no_file");
+                return;
+            }
+            List<Object> paths = call.getArray("paths").toList();
+            if (paths == null || paths.isEmpty()) {
+                call.reject("Faltan los archivos", "no_file");
+                return;
+            }
+            if (paths.size() > 4) paths = paths.subList(0, 4);
+            String text = call.getString("text");
+            ArrayList<Uri> uris = new ArrayList<>();
+            ClipData clip = null;
+            String mime = null;
+            for (Object o : paths) {
+                String src = String.valueOf(o);
+                String p = src.startsWith("file://") ? Uri.parse(src).getPath() : src;
+                File f = new File(p);
+                if (!f.exists() || f.length() == 0) {
+                    call.reject("Un archivo no existe: " + f.getName(), "no_file");
+                    return;
+                }
+                Uri u = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+                uris.add(u);
+                String m = mimeOf(f.getName());
+                if (mime == null) mime = m;
+                else if (!mime.equals(m)) mime = (m.startsWith("image/") && mime.startsWith("image/")) ? "image/*" : "*/*";
+                if (clip == null) clip = ClipData.newRawUri("", u);
+                else clip.addItem(new ClipData.Item(u));
+            }
+            Intent i;
+            if (uris.size() == 1) {
+                i = new Intent(Intent.ACTION_SEND);
+                i.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+            } else {
+                i = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+            }
+            i.setType(mime);
+            if (text != null && !text.isEmpty()) i.putExtra(Intent.EXTRA_TEXT, text);
+            i.setClipData(clip);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+
+            boolean direct = false;
+            try {
+                for (Uri u : uris) getContext().grantUriPermission(X_PKG, u, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent d = new Intent(i);
+                d.setPackage(X_PKG);
+                getContext().startActivity(d);
+                direct = true;
+            } catch (Exception e) {
+                direct = false;
+            }
+            if (!direct) {
+                Intent c = Intent.createChooser(i, call.getString("dialogTitle", "Compartir en X"));
+                c.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(c);
+            }
+            JSObject r = new JSObject();
+            r.put("direct", direct);
+            r.put("count", uris.size());
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject(e.getMessage() == null ? "Error al compartir los archivos" : e.getMessage(), "share");
         }
     }
 }

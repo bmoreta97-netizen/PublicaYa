@@ -201,7 +201,7 @@ function viewStudio(){const pro=plan()==='pro',left=Math.max(3-used(),0),mx=maxS
  const body='';
  const _b=
   '';
- const q=S.jobs?`<div class="card mb-4"><div class="flex items-center justify-between gap-2 flex-wrap"><b>${S.busy?'Subiendo a tus redes…':'No se pudo publicar en estas redes'}</b>${S.busy?'<span class="pill ac"><span class="dot"></span> En curso</span>':`<button class="btn sm" onclick="S.jobs=null;render()">Descartar</button>`}</div><div id="queue" class="grid gap-3 mt-3">${queueHTML()}</div></div>`:'';
+ const q=S.jobs?`<div class="card mb-4"><div class="flex items-center justify-between gap-2 flex-wrap"><b>${S.busy?'Subiendo a tus redes…':S.xHold?'Abriste X · tu borrador sigue aquí':'No se pudo publicar en estas redes'}</b>${S.busy?'<span class="pill ac"><span class="dot"></span> En curso</span>':S.xHold?`<button class="btn sm" onclick="finishPub()">Listo, limpiar</button>`:`<button class="btn sm" onclick="S.jobs=null;render()">Descartar</button>`}</div><div id="queue" class="grid gap-3 mt-3">${queueHTML()}</div></div>`:'';
  return`<div class="max-w-xl mx-auto">${q}<div class="steps">${info.map((x,i)=>`<button class="sp ${i===st?'on':''} ${done[i]&&i!==st?'ok':''} ${i<st?'pass':''} ${i>mx?'locked':''}" aria-disabled="${i>mx}" aria-label="Paso ${i+1}: ${x[0]}" title="${x[0]}" onclick="go(${i})"><b></b></button>`).join('')}</div>
  ${st===3?pubView(left,pro):st===2?textView(pro):st===0?mediaView(pro):st===1?netsView(pro):`<div class="card"><div class="flex items-start justify-between gap-3 mb-5"><div><div class="sec-label" style="margin-bottom:4px">Paso ${st+1} de 4</div><h2 class="stt">${info[st][0]}</h2><p class="text-sm t2 mt-1">${info[st][1]}</p></div></div>${body}</div>`}
  <div class="abar"><div class="max-w-xl mx-auto flex gap-3">${st>0?`<button class="btn bk" onclick="go(${st-1})" aria-label="Atrás">${I('arrowL')}</button>`:''}${st<3?`<button class="cta" onclick="nextStep()">Siguiente ${I('arrowR')}</button>`:`<button class="cta" ${S.busy?'disabled':''} onclick="publish()">${S.busy?'Publicando…':S.when==='sched'?`${I('calendar')} Programar publicación`:`${I('send')} Publicar ahora`}</button>`}</div></div></div>`}
@@ -417,7 +417,7 @@ async function runJob(i,attempt){const j=S.jobs[i],p=PL(j.pid),pro=plan()==='pro
 async function retry(i){await runJob(i,1);const j=S.jobs&&S.jobs[i];if(j&&j.st==='ok'){toast(PL(j.pid).name+' publicado ✓ · míralo en Historial','ok');S.jobs.splice(i,1);if(!S.jobs.length)S.jobs=null;render()}}
 function addHist(j){const h=social.history();let e=h.find(x=>x.id===S.eid);if(!e){e={id:S.eid=Date.now(),name:S.snap.name,date:new Date().toLocaleString('es'),nets:[]};h.unshift(e)}
  e.nets.push({pid:j.pid,h:j.h,url:j.url,vid:j.vid||null,views:(j.vid||j.shared)?0:rnd(300,48000),ret:rnd(28,78),...(j.shared?{shared:true,likes:0}:{}),...(j.pid==='tiktok'&&j.vid?{ts:Date.now(),cap:ttCap(j)}:{})});social.saveHistory(h)}
-async function publish(){if(S.busy)return;const pro=plan()==='pro';const mx=maxStep();if(mx<3){go(mx);return toast(stepMsg(mx),'err')}
+async function publish(){if(S.busy)return;S.xHold=false;const pro=plan()==='pro';const mx=maxStep();if(mx<3){go(mx);return toast(stepMsg(mx),'err')}
  if(S.mode==='video'&&!S.file)return toast('Sube un video primero.','err');if(S.mode==='image'&&!S.imgs.length)return toast('Sube al menos una imagen.','err');
  if(!S.sel.size)return toast('Selecciona al menos una red.','err');
  if(S.mode==='image'){const bad=pids().filter(i=>S.imgs.length>PL(i).img);if(bad.length)return toast('Demasiadas imágenes para: '+bad.map(i=>PL(i).name).join(', '),'err')}
@@ -434,9 +434,13 @@ async function publish(){if(S.busy)return;const pro=plan()==='pro';const mx=maxS
  if(!pro)store.set('py_used',used()+1);
  S.busy=true;S.eid=null;S.snap={name:S.mode==='video'?S.file.name:S.imgs.length+' imagen(es)',media:media()};S.jobs=targets().map(t=>({...t,text:textFor(t.pid),st:'wait',pct:0,label:'En espera'}));render();
  const xi=[],oi=[];S.jobs.forEach((j,i)=>(j.pid==='x'?xi:oi).push(i));
- await Promise.all(oi.map(i=>runJob(i,0)));for(const i of xi)await runJob(i,0);S.busy=false;resetStudio();
- const tot=S.jobs.length,bad=S.jobs.filter(j=>j.st==='err');S.jobs=bad.length?bad:null;render();
- toast(bad.length?`${tot-bad.length} publicadas, ${bad.length} con error`:'¡Publicado! Lo encuentras en Historial',bad.length?'err':'ok')}
+ await Promise.all(oi.map(i=>runJob(i,0)));for(const i of xi)await runJob(i,0);S.busy=false;
+ /* X ya se abrió (el envío queda registrado en Historial como «Compartido en X»): NO se limpia el Estudio ni la cola mientras el usuario publica allí. Nada depende de volver a la app (sin listeners de resume); el borrador se limpia cuando el usuario pulsa «Listo, limpiar». */
+ if(S.jobs.some(j=>j.pid==='x'&&j.shared)){S.xHold=true;return render()}
+ finishPub()}
+function finishPub(){S.xHold=false;resetStudio();
+ const tot=S.jobs?S.jobs.length:0,bad=(S.jobs||[]).filter(j=>j.st==='err');S.jobs=bad.length?bad:null;render();
+ if(tot)toast(bad.length?`${tot-bad.length} publicadas, ${bad.length} con error`:'¡Publicado! Lo encuentras en Historial',bad.length?'err':'ok')}
 /* ---- X (Twitter) · MODO RÁPIDO (gratis): la API de X es de pago, así que se abre el menú nativo de compartir (@capacitor/share) con tu texto y archivo; solo eliges X y pulsas Publicar ---- */
 const publishCore=publish;   /* publicar sin volver a pasar por el aviso de confirmación del menú */
 function xNotice(){modal(`<div class="grab"></div><div class="empty" style="padding:6px 0 18px"><div class="eic">${I('send')}</div><b>Publicar en X</b><span class="text-sm" style="max-width:34ch">Debido a las políticas de la API de X, abriremos la app de X con tu texto y archivo listos para que solo pulses Publicar.</span></div><div class="grid grid-cols-2 gap-3"><button class="btn" style="min-height:52px" onclick="closeModal()">Cancelar</button><button class="cta" style="padding:13px" onclick="xGo()">Continuar a X</button></div>`,1)}
@@ -460,7 +464,7 @@ async function xShare(text,media){const P=(window.Capacitor&&Capacitor.Plugins)|
   else if(P.Filesystem){try{
    /* Videos: se guardan con extensión .mp4 en la carpeta externa propia de la app (EXTERNAL) y no en la caché, porque X rechazaba los videos que venían de CACHE. Los archivos de intentos anteriores se borran antes. Las imágenes siguen igual (CACHE). */
    const isV=f=>/^video\//.test(f.type||'')||/\.(mp4|mov|m4v|webm|3gp|mkv)$/i.test(f.name||''),FS=P.Filesystem;
-   if(files.some(isV))try{const l=await FS.readdir({path:'',directory:'EXTERNAL'});for(const e of (l.files||[])){const n=typeof e==='string'?e:e.name;if(/^publicaya-x-.*\.mp4$/.test(n||''))await FS.deleteFile({path:n,directory:'EXTERNAL'}).catch(()=>{})}}catch{}
+   await xSweep(10*60*1000);   /* limpieza diferida: solo borra lo de envíos de hace más de 10 min (videos e imágenes, EXTERNAL y CACHE) */
    const CH=3*1024*1024,   /* se copia por trozos de 3 MB y se comprueba el tamaño: un video entero en un solo mensaje a Android se corta o falla y X recibía un archivo incompleto ("no se pudo publicar el video") */
     put=async(f,nm,dir)=>{let uri='';for(let a=0,k=0;a<Math.max(f.size,1);a+=CH,k++){const d=await xB64(f.slice(a,a+CH));if(k===0)uri=(await FS.writeFile({path:nm,data:d,directory:dir})).uri;else await FS.appendFile({path:nm,data:d,directory:dir})}
      const st=await FS.stat({path:nm,directory:dir});if(+st.size!==f.size)throw new Error('copia incompleta');return uri};
@@ -468,10 +472,18 @@ async function xShare(text,media){const P=(window.Capacitor&&Capacitor.Plugins)|
     for(const dir of v?['EXTERNAL','CACHE']:['CACHE']){try{return await put(f,nm,dir)}catch(e){if(dir==='CACHE')throw e}}}))
   }catch{uris=[];toast('No se pudo adjuntar el archivo: elígelo desde tu galería en X.','err')}}
   else toast('No se pudo adjuntar el archivo: elígelo desde tu galería en X.','err')}
+ /* X se abre en su propia tarea y el usuario se queda allí: se pausa el bloqueo con huella al volver y los archivos temporales se conservan; se borran más tarde (xSweep), no al lanzar el Intent. */
+ if(uris.length){try{window.DW&&DW.skipLock&&DW.skipLock(10*60*1000)}catch{}setTimeout(()=>xSweep(10*60*1000),11*60*1000)}
  /* Video: el menú de compartir abre X DENTRO de la tarea de PublicaYa y, al pulsar Postear, Android te devuelve a la app y X pierde el video. El plugin nativo XShare abre X en su propia tarea y con permiso explícito sobre el archivo (sin copiarlo a la galería). Si el APK es viejo o falla, se usa el menú de compartir de antes. */
  if(uris.length===1&&files.length===1&&P.XShare&&(/^video\//.test(files[0].type||'')||/\.(mp4|mov|m4v|webm|3gp|mkv)$/i.test(files[0].name||''))){
   try{await P.XShare.shareVideo({path:uris[0],text:txt||undefined,dialogTitle:xTr('Compartir en X')});return}catch(e){console.warn('XShare:',e)}}
+ /* Imágenes (1 a 4): el plugin nativo abre X en su propia tarea con ClipData + permiso de lectura sobre TODAS las URIs. Si el APK es viejo (sin shareFiles) cae al menú de siempre. */
+ if(uris.length&&P.XShare&&P.XShare.shareFiles){try{await P.XShare.shareFiles({paths:uris,text:txt||undefined,dialogTitle:xTr('Compartir en X')});return}catch(e){console.warn('XShare:',e)}}
  await P.Share.share({title:'PublicaYa',text:txt||undefined,files:uris.length?uris:undefined,dialogTitle:xTr('Compartir en X')})}
+/* Borra los temporales publicaya-x-<timestamp>-N.* más viejos que maxAge ms. */
+async function xSweep(maxAge){const FS=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Filesystem;if(!FS)return;
+ for(const directory of['EXTERNAL','CACHE'])try{const l=await FS.readdir({path:'',directory});for(const e of(l.files||[])){const n=typeof e==='string'?e:e.name,m=/^publicaya-x-(\d+)-/.exec(n||'');if(m&&Date.now()-(+m[1])>maxAge)await FS.deleteFile({path:n,directory}).catch(()=>{})}}catch{}}
+try{setTimeout(()=>{try{if(Cloud.native())xSweep(60*60*1000)}catch{}},8000)}catch{}
 async function shareJob(i){const j=S.jobs[i];Object.assign(j,{st:'run',err:null,pct:40,label:'Abriendo X…'});paintQ();
  try{await xShare(j.text,S.snap.media);Object.assign(j,{st:'ok',pct:100,label:'Compartido en X',shared:true});addHist(j)}
  catch(e){const m=(e&&e.message)||'',c=/cancel|dismiss/i.test(m);Object.assign(j,{st:'err',err:c?'Cancelaste el menú de compartir. Pulsa “Reintentar esta red” para abrirlo otra vez.':(m||'No se pudo abrir el menú de compartir.'),label:'Falló'});if(!c)toast('X: '+j.err,'err')}
