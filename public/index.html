@@ -201,7 +201,7 @@ function viewStudio(){const pro=plan()==='pro',left=Math.max(3-used(),0),mx=maxS
  const body='';
  const _b=
   '';
- const q=S.jobs?`<div class="card mb-4"><div class="flex items-center justify-between gap-2 flex-wrap"><b>${S.busy?'Subiendo a tus redes…':S.xHold?'Abriste X · tu borrador sigue aquí':'No se pudo publicar en estas redes'}</b>${S.busy?'<span class="pill ac"><span class="dot"></span> En curso</span>':S.xHold?`<button class="btn sm" onclick="finishPub()">Listo, limpiar</button>`:`<button class="btn sm" onclick="S.jobs=null;render()">Descartar</button>`}</div><div id="queue" class="grid gap-3 mt-3">${queueHTML()}</div></div>`:'';
+ const q=S.jobs?`<div class="card mb-4"><div class="flex items-center justify-between gap-2 flex-wrap"><b>${S.busy?'Subiendo a tus redes…':'No se pudo publicar en estas redes'}</b>${S.busy?'<span class="pill ac"><span class="dot"></span> En curso</span>':`<button class="btn sm" onclick="S.jobs=null;render()">Descartar</button>`}</div><div id="queue" class="grid gap-3 mt-3">${queueHTML()}</div></div>`:'';
  return`<div class="max-w-xl mx-auto">${q}<div class="steps">${info.map((x,i)=>`<button class="sp ${i===st?'on':''} ${done[i]&&i!==st?'ok':''} ${i<st?'pass':''} ${i>mx?'locked':''}" aria-disabled="${i>mx}" aria-label="Paso ${i+1}: ${x[0]}" title="${x[0]}" onclick="go(${i})"><b></b></button>`).join('')}</div>
  ${st===3?pubView(left,pro):st===2?textView(pro):st===0?mediaView(pro):st===1?netsView(pro):`<div class="card"><div class="flex items-start justify-between gap-3 mb-5"><div><div class="sec-label" style="margin-bottom:4px">Paso ${st+1} de 4</div><h2 class="stt">${info[st][0]}</h2><p class="text-sm t2 mt-1">${info[st][1]}</p></div></div>${body}</div>`}
  <div class="abar"><div class="max-w-xl mx-auto flex gap-3">${st>0?`<button class="btn bk" onclick="go(${st-1})" aria-label="Atrás">${I('arrowL')}</button>`:''}${st<3?`<button class="cta" onclick="nextStep()">Siguiente ${I('arrowR')}</button>`:`<button class="cta" ${S.busy?'disabled':''} onclick="publish()">${S.busy?'Publicando…':S.when==='sched'?`${I('calendar')} Programar publicación`:`${I('send')} Publicar ahora`}</button>`}</div></div></div>`}
@@ -417,7 +417,7 @@ async function runJob(i,attempt){const j=S.jobs[i],p=PL(j.pid),pro=plan()==='pro
 async function retry(i){await runJob(i,1);const j=S.jobs&&S.jobs[i];if(j&&j.st==='ok'){toast(PL(j.pid).name+' publicado ✓ · míralo en Historial','ok');S.jobs.splice(i,1);if(!S.jobs.length)S.jobs=null;render()}}
 function addHist(j){const h=social.history();let e=h.find(x=>x.id===S.eid);if(!e){e={id:S.eid=Date.now(),name:S.snap.name,date:new Date().toLocaleString('es'),nets:[]};h.unshift(e)}
  e.nets.push({pid:j.pid,h:j.h,url:j.url,vid:j.vid||null,views:(j.vid||j.shared)?0:rnd(300,48000),ret:rnd(28,78),...(j.shared?{shared:true,likes:0}:{}),...(j.pid==='tiktok'&&j.vid?{ts:Date.now(),cap:ttCap(j)}:{})});social.saveHistory(h)}
-async function publish(){if(S.busy)return;S.xHold=false;const pro=plan()==='pro';const mx=maxStep();if(mx<3){go(mx);return toast(stepMsg(mx),'err')}
+async function publish(){if(S.busy)return;XPEND=false;const pro=plan()==='pro';const mx=maxStep();if(mx<3){go(mx);return toast(stepMsg(mx),'err')}
  if(S.mode==='video'&&!S.file)return toast('Sube un video primero.','err');if(S.mode==='image'&&!S.imgs.length)return toast('Sube al menos una imagen.','err');
  if(!S.sel.size)return toast('Selecciona al menos una red.','err');
  if(S.mode==='image'){const bad=pids().filter(i=>S.imgs.length>PL(i).img);if(bad.length)return toast('Demasiadas imágenes para: '+bad.map(i=>PL(i).name).join(', '),'err')}
@@ -435,10 +435,10 @@ async function publish(){if(S.busy)return;S.xHold=false;const pro=plan()==='pro'
  S.busy=true;S.eid=null;S.snap={name:S.mode==='video'?S.file.name:S.imgs.length+' imagen(es)',media:media()};S.jobs=targets().map(t=>({...t,text:textFor(t.pid),st:'wait',pct:0,label:'En espera'}));render();
  const xi=[],oi=[];S.jobs.forEach((j,i)=>(j.pid==='x'?xi:oi).push(i));
  await Promise.all(oi.map(i=>runJob(i,0)));for(const i of xi)await runJob(i,0);S.busy=false;
- /* X ya se abrió (el envío queda registrado en Historial como «Compartido en X»): NO se limpia el Estudio ni la cola mientras el usuario publica allí. Nada depende de volver a la app (sin listeners de resume); el borrador se limpia cuando el usuario pulsa «Listo, limpiar». */
- if(S.jobs.some(j=>j.pid==='x'&&j.shared)){S.xHold=true;return render()}
+ /* X ya se abrió (queda registrado en Historial como «Compartido en X»): se marca el envío como PENDIENTE y no se toca nada más mientras el usuario está en X (sin banner, sin cambios de pantalla). El borrador se limpia y se avisa solo cuando el usuario VUELVE a PublicaYa (xDone). */
+ if(S.jobs.some(j=>j.pid==='x'&&j.shared)){const bad=S.jobs.filter(j=>j.st==='err');XPEND=true;XAWAY=document.hidden;S.jobs=bad.length?bad:null;return render()}
  finishPub()}
-function finishPub(){S.xHold=false;resetStudio();
+function finishPub(){resetStudio();
  const tot=S.jobs?S.jobs.length:0,bad=(S.jobs||[]).filter(j=>j.st==='err');S.jobs=bad.length?bad:null;render();
  if(tot)toast(bad.length?`${tot-bad.length} publicadas, ${bad.length} con error`:'¡Publicado! Lo encuentras en Historial',bad.length?'err':'ok')}
 /* ---- X (Twitter) · MODO RÁPIDO (gratis): la API de X es de pago, así que se abre el menú nativo de compartir (@capacitor/share) con tu texto y archivo; solo eliges X y pulsas Publicar ---- */
@@ -447,7 +447,7 @@ function xNotice(){modal(`<div class="grab"></div><div class="empty" style="padd
 async function xGo(){S.xok=true;closeModal();try{await publishCore()}finally{S.xok=false}}
 const xExt=f=>(/\.([a-z0-9]{2,5})$/i.exec(f.name||'')||[])[1]||(f.type||'').split('/')[1]||'bin',
  xB64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=()=>no(r.error);r.readAsDataURL(f)}),
- xText=t=>[(t&&t.title)||'',(t&&t.desc)||'',(t&&t.tags)||''].map(x=>x.trim()).filter(Boolean).join('\n\n'),
+ xText=t=>{const r=[(t&&t.title)||'',(t&&t.desc)||'',(t&&t.tags)||''].map(x=>x.trim()).filter(Boolean).join('\n\n');return /#[\p{L}\p{N}_]+$/u.test(r)?r+' ':r},   /* si termina en hashtag se añade un espacio: X cierra así el menú de autocompletado */
  xTr=s=>window.PYLang&&PYLang.get()==='en'?PYLang.t(s):s;
 async function xShare(text,media){const P=(window.Capacitor&&Capacitor.Plugins)||{},txt=xText(text),files=[].concat(media||[]).filter(Boolean);
  if(!(Cloud.native()&&P.Share)){window.open('https://x.com/intent/post?text='+encodeURIComponent(txt),'_blank','noopener');if(files.length)toast('Desde el navegador no se puede adjuntar el archivo: súbelo en X.');return}
@@ -480,6 +480,14 @@ async function xShare(text,media){const P=(window.Capacitor&&Capacitor.Plugins)|
  /* Imágenes (1 a 4): el plugin nativo abre X en su propia tarea con ClipData + permiso de lectura sobre TODAS las URIs. Si el APK es viejo (sin shareFiles) cae al menú de siempre. */
  if(uris.length&&P.XShare&&P.XShare.shareFiles){try{await P.XShare.shareFiles({paths:uris,text:txt||undefined,dialogTitle:xTr('Compartir en X')});return}catch(e){console.warn('XShare:',e)}}
  await P.Share.share({title:'PublicaYa',text:txt||undefined,files:uris.length?uris:undefined,dialogTitle:xTr('Compartir en X')})}
+/* Envío a X pendiente: al volver a PublicaYa (visibilitychange / appStateChange) se limpia el borrador, el Estudio vuelve al inicio y se avisa. */
+let XPEND=false,XAWAY=false;
+async function xDone(){if(!XPEND)return;XPEND=false;XAWAY=false;resetStudio();S.tab='studio';S.step=0;render();
+ const msg='Tu envío a X quedó registrado ✓ Lo ves en Historial.';let ok=false;
+ try{const ln=LN();if(ln){const p=await ln.checkPermissions();ok=p.display==='granted'}else ok='Notification' in window&&Notification.permission==='granted'}catch{}
+ if(ok&&localStorage.getItem('py_push')!=='0')sysNotify('PublicaYa · Enviado a X',msg);else toast(msg,'ok')}
+document.addEventListener('visibilitychange',()=>{if(!XPEND)return;if(document.hidden)XAWAY=true;else if(XAWAY)xDone()});
+try{const CA=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;if(CA&&CA.addListener)CA.addListener('appStateChange',s=>{if(!XPEND||!s)return;if(!s.isActive)XAWAY=true;else if(XAWAY)xDone()})}catch{}
 /* Borra los temporales publicaya-x-<timestamp>-N.* más viejos que maxAge ms. */
 async function xSweep(maxAge){const FS=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Filesystem;if(!FS)return;
  for(const directory of['EXTERNAL','CACHE'])try{const l=await FS.readdir({path:'',directory});for(const e of(l.files||[])){const n=typeof e==='string'?e:e.name,m=/^publicaya-x-(\d+)-/.exec(n||'');if(m&&Date.now()-(+m[1])>maxAge)await FS.deleteFile({path:n,directory}).catch(()=>{})}}catch{}}

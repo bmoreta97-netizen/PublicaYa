@@ -76,7 +76,13 @@ Deno.serve(async (req) => {
       if (n === "youtube") title = clip(title, 99);
       else if (n === "x") { title = ""; desc = clip(desc, Math.max(40, 280 - (tags.join(" ").length + 1))); }
       else title = clip(title, 100);
-      captions[n] = { title, desc, tags: tags.join(" ") };
+      let t = tags.join(" ");
+      // X: si el texto termina en un hashtag, se deja un espacio al final para que X cierre el menú de autocompletado.
+      if (n === "x") {
+        if (t) t += " ";
+        else if (/#[\p{L}\p{N}_]+$/u.test(desc)) desc += " ";
+      }
+      captions[n] = { title, desc, tags: t };
     }
     return json({ ok: true, captions, model: GEMINI_MODEL() });
   } catch (e) {
