@@ -23,7 +23,7 @@ jobs:
           fi
       - name: Desplegar funciones de YouTube
         run: |
-          for f in youtube-connect oauth-callback youtube-upload youtube-accounts youtube-disconnect youtube-stats youtube-delete; do
+          for f in youtube-connect oauth-callback youtube-upload youtube-accounts youtube-disconnect youtube-stats youtube-delete youtube-comment; do
             supabase functions deploy "$f" --project-ref "$PROJECT_REF" --no-verify-jwt --yes
           done
       - name: Desplegar funciones de TikTok
