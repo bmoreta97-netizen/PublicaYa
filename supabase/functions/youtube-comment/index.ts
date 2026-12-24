@@ -40,6 +40,7 @@ Deno.serve(async (req) => {
     const sinScope: string[] = [];   // cuentas a las que les falta el permiso de comentar (con lo que tienen guardado)
     let googleRechazo = false;       // Google dijo «permisos insuficientes» aunque la base los muestre
     let last: Fail | null = null;    // último error REAL (no de permisos)
+    const detallesGoogle: string[] = [];   // reason + message TEXTUALES de cada 401/403 que devolvió Google
     for (const acc of ordered) {
       const nombre = acc.handle || acc.id;
       try {
@@ -55,15 +56,25 @@ Deno.serve(async (req) => {
             headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=UTF-8" },
             body: JSON.stringify({ snippet: { videoId, topLevelComment: { snippet: { textOriginal: text } } } }),
           });
-          const j = await r.json().catch(() => ({}));
+          // Se lee el body como texto para poder registrarlo COMPLETO aunque Google no mande JSON válido.
+          const raw = await r.text().catch(() => "");
+          let j: any = {};
+          try { j = raw ? JSON.parse(raw) : {}; } catch { j = {}; }
           if (r.ok) return json({ ok: true, comment_id: j?.id || null });
           const reason = String(j?.error?.errors?.[0]?.reason || "");
           const msg = String(j?.error?.message || r.status);
+          // 401/403: se registra en los logs el body COMPLETO que respondió Google y se manda a la app el reason y el message tal cual.
+          const authErr = r.status === 401 || r.status === 403;
+          const detalle = `Google ${r.status} · reason: ${reason || "(sin reason)"} · message: ${j?.error?.message ?? "(sin message)"}`;
+          if (authErr) {
+            console.error(`youtube-comment: Google respondió ${r.status} (cuenta ${nombre}, video ${videoId}) body completo:`, raw || "(cuerpo vacío)");
+            detallesGoogle.push(`${nombre}: ${detalle}`);
+          }
           if (r.status === 403 && /insufficient|scope/i.test(reason + " " + msg)) { googleRechazo = true; sinScope.push(`${nombre} (Google rechazó el permiso; en la base figura: ${corto(sc)})`); break; }
-          if (reason === "commentsDisabled") throw new Fail("comments_disabled", "Los comentarios están desactivados en este video.", 403);
+          if (reason === "commentsDisabled") throw new Fail("comments_disabled", `Los comentarios están desactivados en este video. (${detalle})`, 403);
           if ((r.status === 404 || reason === "processingFailure" || reason === "videoNotFound") && intento === 0) { await sleep(4000); continue; }
-          if (reason === "quotaExceeded") throw new Fail("quota_exceeded", "Se agotó el cupo diario de la API de YouTube. Inténtalo mañana.", 502);
-          last = new Fail("google_error", `YouTube no permitió comentar: ${msg}`, 502);
+          if (reason === "quotaExceeded") throw new Fail("quota_exceeded", `Se agotó el cupo diario de la API de YouTube. Inténtalo mañana.${authErr ? ` (${detalle})` : ""}`, 502);
+          last = new Fail("google_error", authErr ? `YouTube no permitió comentar. ${detalle}` : `YouTube no permitió comentar: ${msg}`, 502);
           break;
         }
       } catch (e) {
@@ -75,9 +86,10 @@ Deno.serve(async (req) => {
     // Un error REAL de Google (video no encontrado, token vencido…) no se disfraza de «reconecta con más permisos».
     if (last) throw last;
     if (sinScope.length) {
-      throw new Fail("scope_missing", googleRechazo
+      throw new Fail("scope_missing", (googleRechazo
         ? `Google rechazó el permiso de comentar: ${sinScope.join("; ")}. Entra a myaccount.google.com/permissions, quita PublicaYa, y vuelve a conectar la cuenta marcando TODOS los permisos de YouTube (incluido «Administrar tu cuenta de YouTube»).`
-        : `Esta cuenta se conectó sin el permiso de comentar: ${sinScope.join("; ")}. Desconéctala y conéctala otra vez, y en la pantalla de Google marca TODOS los permisos de YouTube (incluido «Administrar tu cuenta de YouTube»).`, 403);
+        : `Esta cuenta se conectó sin el permiso de comentar: ${sinScope.join("; ")}. Desconéctala y conéctala otra vez, y en la pantalla de Google marca TODOS los permisos de YouTube (incluido «Administrar tu cuenta de YouTube»).`)
+        + (detallesGoogle.length ? ` Respuesta de Google: ${detallesGoogle.join(" | ")}` : ""), 403);
     }
     throw new Fail("google_error", "No se pudo publicar el comentario en YouTube.", 502);
   } catch (e) {
