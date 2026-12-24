@@ -379,7 +379,17 @@ function textCard(){const pro=plan()==='pro',ps=pids();
  <div class="text-xs t3 mt-2">${S.perNet?'Cada red con su propio texto':'El mismo texto en todas las redes'+(S.sel.size&&pids().includes('x')?' · X admite 280 caracteres':'')}</div></div>
  ${S.perNet?(ps.map(tf).join('')||'<p class="text-xs t2">Selecciona redes para personalizar.</p>'):tf('all')}`}
 function tf(k){const t=k==='all'?S.text:(S.nets[k]||={...S.text}),p=k==='all'?null:PL(k),e=(n,lb,ph,r)=>`<label class="fld">${lb}</label>`+(r?`<textarea rows="3" class="inp" placeholder="${ph}" oninput="setT('${k}','${n}',this.value)">${esc(t[n]||'')}</textarea>`:`<input class="inp" placeholder="${ph}" value="${esc(t[n]||'')}" oninput="setT('${k}','${n}',this.value)">`);
- return`${p?`<div class="flex items-center gap-2 mt-5"><span class="ico" style="width:30px;height:30px;border-radius:9px">${p.l}</span><b>${p.name}</b><span class="text-xs t3 ml-auto">límite ${p.cap} <span id="cc-${k}"></span></span></div><div class="tip">${I('info','sm')}<span>${p.tip}</span></div>`:''}${e('title','Título','Escribe un título')}${e('desc','Descripción','Cuenta de qué trata…',1)}${e('tags','Hashtags','#hashtags separados por espacios')}${e('first','Primer comentario (opcional)','Ej: ¿Cuál probarás primero? 👇')}`}
+ return`${p?`<div class="flex items-center gap-2 mt-5"><span class="ico" style="width:30px;height:30px;border-radius:9px">${p.l}</span><b>${p.name}</b><span class="text-xs t3 ml-auto">límite ${p.cap} <span id="cc-${k}"></span></span></div><div class="tip">${I('info','sm')}<span>${p.tip}</span></div>`:''}${e('title','Título','Escribe un título')}${e('desc','Descripción','Cuenta de qué trata…',1)}${e('tags','Hashtags','#hashtags separados por espacios')}${fcField(k,t)}`}
+/* Primer comentario: hoy solo se envía en YouTube (youtube-comment). Se evalúa según las redes elegidas; el texto escrito NUNCA se borra (si no hay soporte, el campo solo se bloquea). */
+const FC_WHY={tiktok:'TikTok no tiene una API para comentar.',x:'X se abre con el menú de compartir y no permite comentar desde PublicaYa.',instagram:'Instagram es todavía una conexión simulada y no envía comentarios.',facebook:'Facebook es todavía una conexión simulada y no envía comentarios.'};
+function fcInfo(ids){
+ const ok=ids.filter(i=>i==='youtube'),no=ids.filter(i=>i!=='youtube'),base='Hoy solo aplica en YouTube.';
+ if(!ids.length)return{mode:'idle',msg:base+' Se enviará después de publicar.'};
+ if(!ok.length)return{mode:'none',msg:no.length===1?'Esta red no permite el primer comentario. '+(FC_WHY[no[0]]||''):'Estas redes no permiten el primer comentario: '+no.map(i=>PL(i).name+' ('+(FC_WHY[i]||'sin soporte').replace(/\.$/,'')+')').join('; ')+'.'};
+ if(no.length)return{mode:'mix',msg:base+' Solo se enviará en YouTube; en '+no.map(i=>PL(i).name).join(', ')+' no se enviará.'};
+ return{mode:'ok',msg:base+' Se enviará después de publicar.'}}
+function fcField(k,t){const f=fcInfo(k==='all'?pids():[k]),dis=f.mode==='none';
+ return`<label class="fld">Primer comentario (opcional)</label><input class="inp" ${dis?'disabled style="opacity:.55"':''} placeholder="${dis?'No disponible para esta red':'Ej: ¿Cuál probarás primero? 👇'}" value="${esc(t.first||'')}" oninput="setT('${k}','first',this.value)"><div class="text-xs mt-2 ${f.mode==='none'||f.mode==='mix'?'':'t3'}" style="${f.mode==='none'||f.mode==='mix'?'color:var(--wr)':''}">${f.msg}</div>`}
 function setT(k,n,v){(k==='all'?S.text:S.nets[k])[n]=v;if(k==='all')txLive();const e=$('#cc-'+k);if(e){const t=S.nets[k],c=(t.desc+' '+t.tags).length,cap=PL(k).cap;e.textContent='· '+c+'/'+cap;e.style.color=c>cap?'var(--er)':''}}
 function setPer(){S.perNet=true;pids().forEach(i=>{const t=S.nets[i]||={...S.text};for(const k in t)if(!t[k])t[k]=S.text[k]});render()}
 async function aiFill(){if(plan()==='free')return upgrade('El generador con IA es exclusivo del plan Pro.');const tp=($('#aitopic').value||'').trim()||S.text.title||'',tr=(S.subList||[]).map(x=>x.text).join(' ').trim();
@@ -412,8 +422,14 @@ function upd(j,i,pct,label){j.pct=pct;j.label=label;const a=$('#st-'+i),b=$('#pg
 async function runJob(i,attempt){const j=S.jobs[i],p=PL(j.pid),pro=plan()==='pro';if(j.pid==='x')return shareJob(i);Object.assign(j,{st:'run',err:null,pct:0,label:'Iniciando…'});paintQ();
  try{if(S.ff&&pro)await videoProcessorService.optimize(S.snap.media,p,pc=>upd(j,i,pc/3,'Optimizando '+pc+'%'));else upd(j,i,33,'Sin optimizar');
   let r,le;for(let a=0;a<3;a++){try{r=await social.publish(S.snap.media,p,j.text,pc=>upd(j,i,33+pc*.67,'Subiendo '+pc+'%'),attempt+a);break}catch(x){le=x;if(a<2){Object.assign(j,{label:`Reintentando (${a+2}/3)…`,pct:33});paintQ();await sleep(1500*(a+1))}}}if(!r)throw le;
-  Object.assign(j,{st:'ok',pct:100,label:'Publicado',url:r.url,vid:r.video_id||null});addHist(j)}
+  Object.assign(j,{st:'ok',pct:100,label:'Publicado',url:r.url,vid:r.video_id||null});addHist(j);firstComment(j,p,r)}
  catch(e){Object.assign(j,{st:'err',err:e.message,label:'Falló'});notify(`No se pudo publicar «${S.snap.name}» en ${p.name} (${j.h}) tras 3 intentos: ${e.message}`)}paintQ()}
+/* Primer comentario (paso 3): se envía DESPUÉS de publicar, con el ID real del video, y con su propio manejo de error: si falla, la publicación NO se cancela ni se marca como fallida. Solo YouTube devuelve un ID de video real y tiene API para comentar. */
+async function firstComment(j,p,r){
+ try{const t=((j.text&&j.text.first)||'').trim();
+  if(!t||!r||!r.video_id||p.id!=='youtube'||!(window.PYYouTube&&PYYouTube.comment))return;
+  await PYYouTube.comment(r.video_id,t)}
+ catch(e){toast('El video se publicó, pero no se pudo enviar el primer comentario: '+((e&&e.message)||'error desconocido'),'err')}}
 async function retry(i){await runJob(i,1);const j=S.jobs&&S.jobs[i];if(j&&j.st==='ok'){toast(PL(j.pid).name+' publicado ✓ · míralo en Historial','ok');S.jobs.splice(i,1);if(!S.jobs.length)S.jobs=null;render()}}
 function addHist(j){const h=social.history();let e=h.find(x=>x.id===S.eid);if(!e){e={id:S.eid=Date.now(),name:S.snap.name,date:new Date().toLocaleString('es'),nets:[]};h.unshift(e)}
  e.nets.push({pid:j.pid,h:j.h,url:j.url,vid:j.vid||null,views:(j.vid||j.shared)?0:rnd(300,48000),ret:rnd(28,78),...(j.shared?{shared:true,likes:0}:{}),...(j.pid==='tiktok'&&j.vid?{ts:Date.now(),cap:ttCap(j)}:{})});social.saveHistory(h)}

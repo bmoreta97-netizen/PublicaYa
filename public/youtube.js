@@ -166,5 +166,11 @@ async function remove(id){
  if(!/^[\w-]{11}$/.test(String(id||'')))throw new YtErr('bad_request','No se encontró el identificador real del video de YouTube.');
  return api('youtube-delete',{id})}
 
-g.PYYouTube={connect,sync,upload,stats,remove};
+/* ---------- primer comentario (función youtube-comment; llamada aparte: si falla, el video ya está publicado) ---------- */
+async function comment(videoId,text){
+ const t=String(text||'').trim();
+ if(!t||!/^[\w-]{11}$/.test(String(videoId||'')))return{ok:true,skipped:true};
+ return api('youtube-comment',{video_id:videoId,text:t})}
+
+g.PYYouTube={connect,sync,upload,stats,remove,comment};
 })(window);
