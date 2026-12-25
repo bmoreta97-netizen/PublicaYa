@@ -14,6 +14,8 @@ const MSG={
 const why=e=>String((e&&e.message)||e||'sin detalle');
 
 async function token(){
+ /* Sesión FRESCA de Supabase (renueva el token si venció); si no hay cliente, se usa el token guardado. */
+ try{const sb=g.Cloud&&Cloud.client&&Cloud.client();if(sb){const r=await sb.auth.getSession(),t=r&&r.data&&r.data.session&&r.data.session.access_token;if(t)return t}}catch{}
  try{if(g.Cloud&&Cloud.token)return await Cloud.token()}catch{}
  try{const k=Object.keys(localStorage).find(x=>/^sb-.*-auth-token$/.test(x));return k?(JSON.parse(localStorage.getItem(k)).access_token||null):null}catch{return null}}
 async function reachable(name){
