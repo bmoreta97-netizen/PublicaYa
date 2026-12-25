@@ -39,17 +39,32 @@ const REASON: Record<string, [string, string]> = {
   internal_error: ["tiktok_error", "TikTok tuvo un error interno. Inténtalo otra vez en unos minutos."],
 };
 
-/** Convierte un error de la API de TikTok (`error.code` o `fail_reason`) en un Fail con mensaje claro. */
-export function ttFail(code: string, detail?: string, status = 502) {
-  const m = REASON[code];
-  if (m) return new Fail(m[0], m[1], m[0] === "auth_expired" ? 401 : status);
-  return new Fail("tiktok_error", `TikTok respondió con error${code ? ` (${code})` : ""}: ${detail || "sin detalle"}`, status);
+/** Detalle TEXTUAL de lo que respondió TikTok: status HTTP, código (reason), message y log_id (el que pide el soporte de TikTok). */
+export const ttDetail = (code: string, message?: unknown, http?: number, logId?: unknown) =>
+  `TikTok ${http ?? "?"} · code: ${code || "(sin code)"} · message: ${message ? String(message) : "(sin message)"}${logId ? ` · log_id: ${logId}` : ""}`;
+
+/** Lee la respuesta de TikTok como texto: si no es JSON válido, el texto crudo NO se pierde (va en error.message). */
+export async function ttRead(r: Response): Promise<any> {
+  const raw = await r.text().catch(() => "");
+  try { return raw ? JSON.parse(raw) : {}; }
+  catch { return { error: { code: "http_" + r.status, message: raw.slice(0, 300) || "(respuesta que no es JSON)" } }; }
 }
 
-/** Respuesta de la API v2 de TikTok: {data, error:{code:"ok"|...}}. Lanza si el código no es "ok". */
+/** Convierte un error de la API de TikTok (`error.code` o `fail_reason`) en un Fail: mensaje claro + lo que dijo TikTok TEXTUAL (status, code, message, log_id). */
+export function ttFail(code: string, detail?: string, status = 502, http?: number, logId?: unknown) {
+  const real = ttDetail(code, detail, http, logId);
+  const m = REASON[code];
+  if (m) return new Fail(m[0], `${m[1]} (${real})`, m[0] === "auth_expired" ? 401 : status);
+  return new Fail("tiktok_error", `TikTok respondió con error. ${real}`, status);
+}
+
+/** Respuesta de la API v2 de TikTok: {data, error:{code:"ok"|...}}. Lanza si el código no es "ok" (y registra el body COMPLETO en los logs). */
 export function ttCheck(j: any, httpStatus: number) {
   const code = j?.error?.code;
-  if (httpStatus >= 400 || (code && code !== "ok")) throw ttFail(String(code || "http_" + httpStatus), j?.error?.message);
+  if (httpStatus >= 400 || (code && code !== "ok")) {
+    console.error(`tiktok: TikTok respondió ${httpStatus}, body completo:`, JSON.stringify(j ?? null));
+    throw ttFail(String(code || "http_" + httpStatus), j?.error?.message, 502, httpStatus, j?.error?.log_id);
+  }
   return j?.data ?? {};
 }
 
@@ -63,10 +78,14 @@ export async function ttFreshToken(sb: any, accountId: string): Promise<string> 
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "Cache-Control": "no-cache" },
     body: new URLSearchParams({ client_key: env("TIKTOK_CLIENT_KEY"), client_secret: env("TIKTOK_CLIENT_SECRET"), grant_type: "refresh_token", refresh_token: await open(t.refresh_token_enc) }),
   });
-  const j = await r.json().catch(() => ({}));
+  const raw = await r.text().catch(() => "");
+  let j: any = {};
+  try { j = raw ? JSON.parse(raw) : {}; } catch { j = {}; }
   if (!r.ok || j.error || !j.access_token) {
-    if (j.error === "invalid_grant") throw new Fail("auth_expired", "TikTok canceló el permiso. Desconecta y vuelve a conectar tu cuenta de TikTok.", 401);
-    throw new Fail("tiktok_error", `TikTok rechazó la renovación del acceso: ${j.error_description || j.error || r.status}`, 502);
+    console.error(`tiktok: renovar el token respondió ${r.status}, body completo:`, raw || "(cuerpo vacío)");
+    const real = `TikTok ${r.status} · error: ${j.error || "(sin error)"} · message: ${j.error_description || "(sin message)"}${j.log_id ? ` · log_id: ${j.log_id}` : ""}`;
+    if (j.error === "invalid_grant") throw new Fail("auth_expired", `TikTok canceló el permiso. Desconecta y vuelve a conectar tu cuenta de TikTok. (${real})`, 401);
+    throw new Fail("tiktok_error", `TikTok rechazó la renovación del acceso. ${real}`, 502);
   }
   await sb.from("social_tokens").update({
     access_token_enc: await seal(j.access_token),
