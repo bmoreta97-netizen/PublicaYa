@@ -37,12 +37,13 @@ async function engine(){
 
 /* ---------- geometría: misma lógica que la vista previa, llevada a píxeles del video ---------- */
 function layout(list,o){
- const n=o.norm,size=n.size*360,cw=o.ref.w,ch=o.ref.h,vw=o.meta.w,vh=o.meta.h,sc=Math.min(1,MAXSIDE/Math.min(vw,vh)),
-  ow=2*Math.round(vw*sc/2),oh=2*Math.round(vh*sc/2),va=vw/vh,ca=cw/ch,dw=va>ca?cw:ch*va,dh=va>ca?cw/va:ch,ox0=(cw-dw)/2,oy0=(ch-dh)/2,k=oh/dh,
+ const n=o.norm,size=n.size*360,fr=o.frame==='fill'||o.frame==='fit',cw=o.ref.w,ch=o.ref.h,vw=o.meta.w,vh=o.meta.h,sc=Math.min(1,MAXSIDE/Math.min(vw,vh)),
+  ow=fr?720:2*Math.round(vw*sc/2),oh=fr?1280:2*Math.round(vh*sc/2),va=vw/vh,ca=cw/ch,dw=va>ca?cw:ch*va,dh=va>ca?cw/va:ch,ox0=(cw-dw)/2,oy0=(ch-dh)/2,k=fr?oh/ch:oh/dh,
   cpl=Math.max(8,Math.floor((cw*(n.w?n.w:.88)-size*1.4)/(size*.58))),dur=o.meta.d||1e9,pages=[];
  list.forEach(s=>{const pg=o.pages(s.text,cpl,n.lines||2);if(!pg.length)return;const d=Math.max(.2,(+s.end)-(+s.start));
   pg.forEach((t,i)=>{const a=(+s.start)+d*i/pg.length,b=(+s.start)+d*(i+1)/pg.length;if(a<dur)pages.push({a,b:Math.min(b,dur),text:t})})});
- const cx=Math.min(ow,Math.max(0,(n.x*cw-ox0)/dw*ow)),cy=Math.min(oh,Math.max(0,(n.y*ch-oy0)/dh*oh));
+ /* con encuadre 9:16 el lienzo de salida ES el contenedor de la vista previa (9:16): x,y normalizados se aplican directo */
+ const cx=fr?n.x*ow:Math.min(ow,Math.max(0,(n.x*cw-ox0)/dw*ow)),cy=fr?n.y*oh:Math.min(oh,Math.max(0,(n.y*ch-oy0)/dh*oh));
  return{ow,oh,k,size,cx,cy,pages}}
 
 function rr(x,a,b,w,h,r){r=Math.min(r,w/2,h/2);x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
@@ -58,9 +59,13 @@ async function bubble(text,o,L){
  lines=lines.slice(0,Math.min(4,(n.lines||2)+1));
  const tw=Math.max(...lines.map(l=>x.measureText(l).width)),bw=Math.ceil(n.w?boxMax:Math.min(tw+2*px,boxMax)),bh=Math.ceil(lines.length*lh+2*py);
  c.width=bw+2*m;c.height=bh+2*m;setf();
- x.fillStyle='rgba(0,0,0,.55)';rr(x,m,m,bw,bh,.7*fs);x.fill();
+ const box=n.boxBg!==false,drw=f=>lines.forEach((l,i)=>x[f](l,c.width/2,m+py+lh*(i+.5)));
+ if(box){x.fillStyle='rgba(0,0,0,.55)';rr(x,m,m,bw,bh,.7*fs);x.fill()}
  x.textAlign='center';x.textBaseline='middle';x.fillStyle=n.color||'#fff';
- [['rgba(0,0,0,.9)',3*L.k,0],['#000',4*L.k,L.k]].forEach(([col,bl,oy])=>{x.shadowColor=col;x.shadowBlur=bl;x.shadowOffsetX=0;x.shadowOffsetY=oy;lines.forEach((l,i)=>x.fillText(l,c.width/2,m+py+lh*(i+.5)))});
+ if(box)[['rgba(0,0,0,.9)',3*L.k,0],['#000',4*L.k,L.k]].forEach(([col,bl,oy])=>{x.shadowColor=col;x.shadowBlur=bl;x.shadowOffsetX=0;x.shadowOffsetY=oy;drw('fillText')});
+ else{/* sin caja: contorno negro + sombra suave */
+  x.lineJoin='round';x.miterLimit=2;x.strokeStyle='#000';x.lineWidth=fs*.14;x.shadowColor='rgba(0,0,0,.7)';x.shadowBlur=.15*fs;x.shadowOffsetX=0;x.shadowOffsetY=.04*fs;drw('strokeText');
+  x.shadowColor='transparent';x.shadowBlur=0;x.shadowOffsetY=0;drw('fillText')}
  const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)throw new BErr('canvas','No se pudo dibujar el subtítulo.');
  return{buf:new Uint8Array(await blob.arrayBuffer()),w:c.width,h:c.height}}
 
@@ -71,21 +76,24 @@ function ui(onCancel){
  document.body.appendChild(d);
  const q=s=>d.querySelector(s);q('[data-c]').onclick=onCancel;
  return{set(p,m){if(m)q('[data-m]').textContent=m;if(p!=null){p=Math.max(0,Math.min(100,Math.round(p)));q('[data-b]').style.width=p+'%';q('[data-p]').textContent=p+'%'}},
-  fail(msg){return new Promise(ok=>{q('.m-title').textContent='No se pudieron quemar los subtítulos';q('[data-m]').textContent=msg;q('[data-b]').style.width='0%';q('[data-p]').textContent='';
-   const a=q('[data-a]');a.innerHTML='<button class="cta" data-o>Publicar sin subtítulos quemados</button><button class="btn" data-x>Cancelar publicación</button>';
+  fail(msg,ns){return new Promise(ok=>{q('.m-title').textContent=ns?'No se pudo ajustar el video a 9:16':'No se pudieron quemar los subtítulos';q('[data-m]').textContent=msg;q('[data-b]').style.width='0%';q('[data-p]').textContent='';
+   const a=q('[data-a]');a.innerHTML='<button class="cta" data-o>'+(ns?'Publicar el video original':'Publicar sin subtítulos quemados')+'</button><button class="btn" data-x>Cancelar publicación</button>';
    a.querySelector('[data-o]').onclick=()=>ok('original');a.querySelector('[data-x]').onclick=()=>ok('abort')})},
   close(){d.remove()}}}
 
 /* ---------- quemar ---------- */
 async function run(file,list,o){
  if(BUSY)return{choice:'abort'};
- BUSY=true;let cancelled=false,ff=null;const LOG=[],chk=()=>{if(cancelled)throw new BErr('cancelled','Cancelaste el quemado de subtítulos.')},
+ /* outputFormat: original (sin recorte ni fondo) | crop_9_16 (recorte centrado) | blur_9_16 (9:16 con fondo desenfocado). subtitlesBoxBg: true=caja (BorderStyle=3), false=contorno (BorderStyle=1). */
+ if(o){if(o.outputFormat)o.frame=o.outputFormat==='crop_9_16'?'fill':o.outputFormat==='blur_9_16'?'fit':null;
+  if(o.norm&&typeof o.subtitlesBoxBg==='boolean')o.norm=Object.assign({},o.norm,{boxBg:o.subtitlesBoxBg})}
+ BUSY=true;let cancelled=false,ff=null,nosub=false;const LOG=[],chk=()=>{if(cancelled)throw new BErr('cancelled','Cancelaste el quemado de subtítulos.')},
   win=ui(()=>{cancelled=true;win.set(null,'Cancelando…');try{FF&&FF.terminate()}catch{}FF=null});
  const onLog=e=>{LOG.push(e.message);if(LOG.length>8)LOG.shift()};let onProg=null;
  try{
   if(!file||!o||!o.meta||!o.meta.w||!o.ref)throw new BErr('no_meta','Faltan datos del video.');
   const L=layout((list||[]).filter(s=>s&&String(s.text||'').trim()),o);
-  if(!L.pages.length)throw new BErr('no_pages','No hay texto de subtítulos para quemar.');
+  nosub=!L.pages.length;if(nosub&&!o.frame)throw new BErr('no_pages','No hay texto de subtítulos para quemar.');
   if(L.pages.length>MAXP)throw new BErr('too_many','Hay demasiados bloques de subtítulos ('+L.pages.length+', máximo '+MAXP+'). Junta frases o usa un video más corto.');
   win.set(3,'Descargando el motor de video (solo la primera vez)…');
   ff=await engine();chk();
@@ -95,7 +103,10 @@ async function run(file,list,o){
   for(let i=0;i<L.pages.length;i++){
    const p=L.pages[i],b=await bubble(p.text,o,L);p.x=Math.round(L.cx-b.w/2);p.y=Math.round(L.cy-b.h/2);
    await ff.writeFile('p'+i+'.png',b.buf);chk();win.set(16+8*(i+1)/L.pages.length,'Dibujando subtítulos ('+(i+1)+'/'+L.pages.length+')…')}
-  let gr='[0:v]scale='+L.ow+':'+L.oh+':flags=bicubic,setsar=1[b0]';
+  /* un solo pase: encuadre 9:16 (fill=recorte centrado, fit=video completo sobre su propia copia desenfocada) + subtítulos por overlay */
+  let gr=o.frame==='fill'?'[0:v]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1[b0]'
+   :o.frame==='fit'?'[0:v]split=2[s1][s2];[s1]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,boxblur=20:3,setsar=1[bg];[s2]scale=720:1280:force_original_aspect_ratio=decrease,setsar=1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2[b0]'
+   :'[0:v]scale='+L.ow+':'+L.oh+':flags=bicubic,setsar=1[b0]';
   L.pages.forEach((p,i)=>{gr+=';[b'+i+']['+(i+1)+':v]overlay=x='+p.x+':y='+p.y+":enable='between(t,"+p.a.toFixed(3)+','+p.b.toFixed(3)+")'[b"+(i+1)+']'});
   gr+=';[b'+L.pages.length+']format=yuv420p[v]';
   onProg=e=>{const v=Math.max(0,Math.min(1,+e.progress||0));win.set(25+v*73,'Aplicando subtítulos al video…')};
@@ -112,7 +123,7 @@ async function run(file,list,o){
  catch(e){
   if(!cancelled&&!(e&&e.code==='cancelled')){try{FF&&FF.terminate()}catch{}FF=null}
   const why=(cancelled||(e&&e.code==='cancelled'))?'Cancelaste el proceso.':((e&&e.message)||'Error desconocido.');
-  return{choice:await win.fail(why+' Puedes continuar con el video original (sin subtítulos grabados).')}}
+  return{choice:await win.fail(why+(nosub?' Puedes continuar con el video original (sin encuadre 9:16).':' Puedes continuar con el video original (sin subtítulos grabados).'),nosub)}}
  finally{
   try{if(ff&&FF){ff.off('log',onLog);if(onProg)ff.off('progress',onProg);const names=['in.mp4','out.mp4'];for(let i=0;i<MAXP;i++)names.push('p'+i+'.png');for(const f of names){try{await ff.deleteFile(f)}catch{}}}}catch{}
   win.close();BUSY=false}}
