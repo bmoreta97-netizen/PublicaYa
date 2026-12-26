@@ -8,15 +8,23 @@
 const V={ff:'0.12.10',util:'0.12.1',core:'0.12.6'},CDN='https://cdn.jsdelivr.net/npm/',MAXP=120,MAXSIDE=720;
 let FF=null,BUSY=false;
 class BErr extends Error{constructor(c,m){super(m);this.code=c}}
-const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new BErr('offline','No se pudo descargar el motor de video. Revisa tu conexión.'));document.head.appendChild(s)});
+const short=e=>String((e&&e.message)||e||'').replace(/\s+/g,' ').trim().slice(0,140)||'sin detalle';
+const tmo=(p,ms,code,msg)=>{let t;return Promise.race([p,new Promise((_,no)=>{t=setTimeout(()=>no(new BErr(code,msg)),ms)})]).finally(()=>clearTimeout(t))};
+const loadScript=(src,label)=>new Promise((ok,no)=>{const s=document.createElement('script'),t=setTimeout(()=>{s.remove();no(new BErr('timeout','Tiempo agotado descargando '+label+' (conexión lenta o CDN bloqueado).'))},25000);s.src=src;s.onload=()=>{clearTimeout(t);ok()};s.onerror=()=>{clearTimeout(t);s.remove();no(new BErr('network','No se pudo descargar '+label+' (red/CDN jsDelivr): revisa tu conexión o que no esté bloqueado.'))};document.head.appendChild(s)});
 
+/* Cada paso falla con su motivo real y corto: red/CDN, timeout o import (script/worker/wasm). */
 async function engine(){
  if(FF)return FF;
- if(!g.FFmpegWASM)await loadScript(CDN+'@ffmpeg/ffmpeg@'+V.ff+'/dist/umd/ffmpeg.js');
- if(!g.FFmpegUtil)await loadScript(CDN+'@ffmpeg/util@'+V.util+'/dist/umd/index.js');
- const{FFmpeg}=g.FFmpegWASM,{toBlobURL}=g.FFmpegUtil,B=CDN+'@ffmpeg/core@'+V.core+'/dist/umd',ff=new FFmpeg();
- try{await ff.load({classWorkerURL:await toBlobURL(CDN+'@ffmpeg/ffmpeg@'+V.ff+'/dist/umd/814.ffmpeg.js','text/javascript'),coreURL:await toBlobURL(B+'/ffmpeg-core.js','text/javascript'),wasmURL:await toBlobURL(B+'/ffmpeg-core.wasm','application/wasm')})}
- catch(e){throw new BErr('engine','No se pudo iniciar el motor de video ('+((e&&e.message)||'error')+').')}
+ if(!g.FFmpegWASM)await loadScript(CDN+'@ffmpeg/ffmpeg@'+V.ff+'/dist/umd/ffmpeg.js','ffmpeg.js');
+ if(!g.FFmpegUtil)await loadScript(CDN+'@ffmpeg/util@'+V.util+'/dist/umd/index.js','ffmpeg-util.js');
+ if(!(g.FFmpegWASM&&g.FFmpegWASM.FFmpeg&&g.FFmpegUtil&&g.FFmpegUtil.toBlobURL))throw new BErr('import','Se descargó el motor pero no se pudo importar (faltan FFmpegWASM/FFmpegUtil).');
+ const{FFmpeg}=g.FFmpegWASM,{toBlobURL}=g.FFmpegUtil,B=CDN+'@ffmpeg/core@'+V.core+'/dist/umd',
+  get=async(u,m,l,ms)=>{try{return await tmo(toBlobURL(u,m),ms,'timeout','Tiempo agotado descargando '+l+' (conexión lenta o CDN bloqueado).')}catch(e){if(e&&e.code)throw e;throw new BErr('network','No se pudo descargar '+l+' (red/CDN): '+short(e))}};
+ const worker=await get(CDN+'@ffmpeg/ffmpeg@'+V.ff+'/dist/umd/814.ffmpeg.js','text/javascript','814.ffmpeg.js',45000),
+  core=await get(B+'/ffmpeg-core.js','text/javascript','ffmpeg-core.js',45000),
+  wasm=await get(B+'/ffmpeg-core.wasm','application/wasm','ffmpeg-core.wasm (~30 MB)',180000),ff=new FFmpeg();
+ try{await tmo(ff.load({classWorkerURL:worker,coreURL:core,wasmURL:wasm}),90000,'timeout','El motor tardó más de 90 s en iniciar.')}
+ catch(e){try{ff.terminate()}catch{}if(e&&e.code)throw e;throw new BErr('import','No se pudo iniciar el motor (import/worker/wasm): '+short(e))}
  return FF=ff}
 
 /* ---------- geometría: misma lógica que la vista previa, llevada a píxeles del video ---------- */

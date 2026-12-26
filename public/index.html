@@ -524,9 +524,11 @@ async function burnMedia(){
  if(!S.meta||!S.meta.w){toast('No se pudieron leer las medidas del video: se publica sin subtítulos quemados.');return f}
  const norm=window.subStyleNorm(),ref=S.subRef||{w:163,h:290},key=[f.name,f.size,f.lastModified,JSON.stringify(L),JSON.stringify(norm),ref.w,ref.h].join('|');
  if(S.burned&&S.burned.key===key)return S.burned.file;
- const r=await PYBurn.run(f,L,{norm,ref,meta:S.meta,fonts:SUBF,pages:subPages,name:f.name});
+ let r;try{r=await PYBurn.run(f,L,{norm,ref,meta:S.meta,fonts:SUBF,pages:subPages,name:f.name})}
+ catch(e){toast('No se pudieron quemar los subtítulos ('+String((e&&e.message)||e||'error').slice(0,120)+'). Se publica el video original.','err');return f}   /* un fallo inesperado nunca bloquea la publicación */
  if(r.file){S.burned={key,file:r.file};toast('Subtítulos quemados ✓','ok');return r.file}
- return r.choice==='original'?f:null}
+ if(r.choice==='original')return f;
+ toast('Publicación cancelada: no se subió nada.');return null}
 async function publish(){if(S.busy)return;XPEND=false;const pro=plan()==='pro';const mx=maxStep();if(mx<3){go(mx);return toast(stepMsg(mx),'err')}
  if(S.mode==='video'&&!S.file)return toast('Sube un video primero.','err');if(S.mode==='image'&&!S.imgs.length)return toast('Sube al menos una imagen.','err');
  if(!S.sel.size)return toast('Selecciona al menos una red.','err');
