@@ -101,11 +101,11 @@ async function run(file,list,o){
   win.set(14,'Leyendo el video…');
   await ff.writeFile('in.mp4',new Uint8Array(await file.arrayBuffer()));chk();
   for(let i=0;i<L.pages.length;i++){
-   const p=L.pages[i],b=await bubble(p.text,o,L);p.x=Math.round(L.cx-b.w/2);p.y=Math.round(L.cy-b.h/2);
+   const p=L.pages[i],b=await bubble(p.text,o,L);p.x=Math.max(0,Math.min(L.ow-b.w,Math.round(L.cx-b.w/2)));p.y=Math.max(0,Math.min(L.oh-b.h,Math.round(L.cy-b.h/2)));
    await ff.writeFile('p'+i+'.png',b.buf);chk();win.set(16+8*(i+1)/L.pages.length,'Dibujando subtítulos ('+(i+1)+'/'+L.pages.length+')…')}
-  /* un solo pase: encuadre 9:16 (fill=recorte centrado, fit=video completo sobre su propia copia desenfocada) + subtítulos por overlay */
+  /* un solo pase: encuadre 9:16 (fill=recorte centrado, fit=video completo centrado sobre fondo negro 720x1280) + subtítulos por overlay */
   let gr=o.frame==='fill'?'[0:v]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1[b0]'
-   :o.frame==='fit'?'[0:v]split=2[s1][s2];[s1]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,boxblur=20:3,setsar=1[bg];[s2]scale=720:1280:force_original_aspect_ratio=decrease,setsar=1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2[b0]'
+   :o.frame==='fit'?'[0:v]scale=720:1280:force_original_aspect_ratio=decrease,setsar=1,pad=720:1280:(ow-iw)/2:(oh-ih)/2:black[b0]'
    :'[0:v]scale='+L.ow+':'+L.oh+':flags=bicubic,setsar=1[b0]';
   L.pages.forEach((p,i)=>{gr+=';[b'+i+']['+(i+1)+':v]overlay=x='+p.x+':y='+p.y+":enable='between(t,"+p.a.toFixed(3)+','+p.b.toFixed(3)+")'[b"+(i+1)+']'});
   gr+=';[b'+L.pages.length+']format=yuv420p[v]';
