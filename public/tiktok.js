@@ -127,11 +127,11 @@ async function upload(media,text,onPct,handle){
   if(!id)throw new TtErr('not_real','Esta cuenta de TikTok es de prueba (no está conectada con TikTok). Desconéctala y pulsa «Conectar» para publicar videos reales.');
   if(Array.isArray(media))throw new TtErr('video_only','TikTok solo admite video por ahora, no imágenes.');
   if(!media||typeof media.size!=='number')throw new TtErr('file_missing','El archivo de esta publicación ya no está disponible (la app se cerró). Créala de nuevo.');
-  if(media.size>MAXB)throw new TtErr('too_big','El video pesa '+(media.size/1048576).toFixed(0)+' MB y el máximo actual es 50 MB. Comprímelo o usa uno más corto.');
-  const path=await toStorage(media,onPct);   /* el servidor borra este archivo al terminar, con éxito o con error */
+  if(!media.r2Key&&media.size>MAXB)throw new TtErr('too_big','El video pesa '+(media.size/1048576).toFixed(0)+' MB y el máximo actual es 50 MB. Comprímelo o usa uno más corto.');
+  const r2=media.r2Key||null,path=r2?null:await toStorage(media,onPct);   /* sin R2 el servidor borra este archivo al terminar; con R2 lo borra la app (r2-delete) cuando todas las redes terminan */
   onPct(88);
   const t=text||{},caption=[t.title,t.desc,t.tags].filter(Boolean).join('\n\n')||String(media.name||'').replace(/\.[^.]+$/,'');
-  const j=await api('tiktok-upload',{account_id:id,path,title:caption.slice(0,2200),privacy:cfg().TT_PRIVACY||'SELF_ONLY'});
+  const j=await api('tiktok-upload',{account_id:id,...(r2?{r2_key:r2}:{path}),title:caption.slice(0,2200),privacy:cfg().TT_PRIVACY||'SELF_ONLY'});
   onPct(100);
   if(j.note)toast(j.note);
   return{url:j.url,video_id:j.publish_id||null}}

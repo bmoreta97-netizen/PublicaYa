@@ -112,13 +112,14 @@ async function upload(media,text,onPct,handle){
  if(!id)throw new YtErr('not_real','Esta cuenta de YouTube es de prueba (no está conectada con Google). Desconéctala y pulsa «Conectar» para subir videos reales.');
  if(Array.isArray(media))throw new YtErr('video_only','YouTube Shorts solo admite video, no imágenes.');
  if(!media||typeof media.size!=='number')throw new YtErr('file_missing','El archivo de esta publicación ya no está disponible (la app se cerró). Créala de nuevo.');
- if(media.size>MAXB)throw new YtErr('too_big','El video pesa '+(media.size/1048576).toFixed(0)+' MB y el máximo actual es 50 MB. Comprímelo o usa uno más corto.');
+ if(!media.r2Key&&media.size>MAXB)throw new YtErr('too_big','El video pesa '+(media.size/1048576).toFixed(0)+' MB y el máximo actual es 50 MB. Comprímelo o usa uno más corto.');
  if(typeof S!=='undefined'&&S.meta&&S.meta.d>180)toast('Dura más de 3 min: YouTube lo publicará como video normal, no como Short.');
- let path=UPLOADED.get(media);
- if(!path){path=await toStorage(media,onPct);UPLOADED.set(media,path)}   /* si hay reintento no se vuelve a subir */
+ const r2=media.r2Key||null;   /* con R2 (index.html ya lo subió y lo borrará con r2-delete cuando todas las redes terminen) no se duplica la subida a Supabase Storage */
+ let path=r2?null:UPLOADED.get(media);
+ if(!r2&&!path){path=await toStorage(media,onPct);UPLOADED.set(media,path)}   /* si hay reintento no se vuelve a subir */
  onPct(88);
  const t=text||{},tags=String(t.tags||'').split(/\s+/).filter(x=>/^#\w/.test(x)).map(x=>x.slice(1));
- const j=await api('youtube-upload',{account_id:id,path,title:(t.title||String(media.name||'Video').replace(/\.[^.]+$/,'')).slice(0,100),description:[t.desc,t.tags].filter(Boolean).join('\n\n'),tags,privacy:cfg().YT_PRIVACY||'private',shorts:true});
+ const j=await api('youtube-upload',{account_id:id,...(r2?{r2_key:r2}:{path}),title:(t.title||String(media.name||'Video').replace(/\.[^.]+$/,'')).slice(0,100),description:[t.desc,t.tags].filter(Boolean).join('\n\n'),tags,privacy:cfg().YT_PRIVACY||'private',shorts:true});
  UPLOADED.delete(media);onPct(100);
  if(j.note)toast(j.note);
  return{url:j.url,video_id:j.video_id||null}}

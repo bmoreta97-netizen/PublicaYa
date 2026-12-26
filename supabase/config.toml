@@ -34,6 +34,12 @@ verify_jwt = false
 [functions.tiktok-stats]
 verify_jwt = false
 
+# Almacenamiento temporal en Cloudflare R2 (tope duro de 8 GB; validan la sesión por dentro)
+[functions.r2-upload]
+verify_jwt = false
+[functions.r2-delete]
+verify_jwt = false
+
 # IA (Google Gemini): validan la sesión por dentro; el secreto GEMINI_API_KEY solo vive en Supabase
 [functions.gemini-subtitles]
 verify_jwt = false

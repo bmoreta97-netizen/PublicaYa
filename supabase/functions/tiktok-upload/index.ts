@@ -3,9 +3,11 @@
 // Mientras la app de TikTok esté en Sandbox / sin auditar, TikTok solo permite publicar en privado (SELF_ONLY).
 import { admin, cors, fail, Fail, json, userFrom } from "../_shared/util.ts";
 import { needTikTok, TT_API, ttCheck, ttFail, ttFreshToken } from "../_shared/tiktok.ts";
+import { getObject, headSize, MAX_SINGLE_FILE_BYTES, mimeOf, ownsKey, r2Client, type R2 } from "../_shared/r2.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const MAX_BYTES = 64 * 1024 * 1024; // hasta 64 MB TikTok admite el video en un solo trozo
+const CHUNK = 64 * 1024 * 1024; // con R2 (hasta 150 MB) se sube por trozos: cada trozo 5-64 MB y el último hasta 128 MB (regla de TikTok)
 const PRIVACY = ["SELF_ONLY", "PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR"];
 
 Deno.serve(async (req) => {
@@ -17,25 +19,41 @@ Deno.serve(async (req) => {
     const user = await userFrom(req);
     if (!user) throw new Fail("no_session", "Inicia sesión en PublicaYa e inténtalo de nuevo.", 401);
     const b = await req.json().catch(() => ({}));
-    path = String(b.path || "");
+    // El video viene de Cloudflare R2 (r2_key: lo borra la app con r2-delete cuando TODAS las redes terminan) o, como antes, de Supabase Storage (path).
+    const r2key = String(b.r2_key || "");
+    path = r2key ? "" : String(b.path || "");
     const accountId = String(b.account_id || "");
-    if (!accountId || !path) throw new Fail("bad_request", "Faltan datos de la subida.");
-    if (!path.startsWith(user.id + "/") || path.includes("..")) throw new Fail("forbidden", "Ese archivo no es tuyo.", 403);
-    owned = true; // el archivo es del usuario: se borrará de Storage al terminar
+    if (!accountId || (!path && !r2key)) throw new Fail("bad_request", "Faltan datos de la subida.");
+    if (r2key) { if (!ownsKey(user.id, r2key)) throw new Fail("forbidden", "Ese archivo no es tuyo.", 403); }
+    else {
+      if (!path.startsWith(user.id + "/") || path.includes("..")) throw new Fail("forbidden", "Ese archivo no es tuyo.", 403);
+      owned = true; // el archivo es del usuario: se borrará de Storage al terminar
+    }
 
     const { data: acc } = await sb.from("social_accounts").select("id,user_id,platform").eq("id", accountId).maybeSingle();
     if (!acc || acc.user_id !== user.id || acc.platform !== "tiktok") throw new Fail("no_account", "Esa cuenta de TikTok no está conectada. Conéctala de nuevo.", 404);
 
     // El video guardado en Storage (se lee en streaming, sin cargarlo entero en memoria)
-    const signed = await sb.storage.from("media").createSignedUrl(path, 900);
-    if (signed.error || !signed.data) throw new Fail("file_missing", "El video no llegó al servidor. Vuelve a intentarlo.", 404);
-    const src = await fetch(signed.data.signedUrl);
-    body = src.body;
-    const size = Number(src.headers.get("content-length") || 0);
-    if (!src.ok || !src.body || !size) throw new Fail("file_missing", "No se pudo leer el video guardado. Vuelve a intentarlo.", 404);
-    if (size > MAX_BYTES) throw new Fail("too_big", "El video pesa más de 64 MB. Comprímelo o usa uno más corto.");
-    const ct = src.headers.get("content-type") || "";
-    const type = /^video\/(mp4|quicktime|webm)$/.test(ct) ? ct : "video/mp4";
+    let src: Response | null = null, c: R2 | null = null, size = 0, type = "video/mp4";
+    if (r2key) {
+      c = r2Client();
+      size = (await headSize(c, r2key)) || 0;
+      if (!size) throw new Fail("file_missing", "El video no llegó al servidor. Vuelve a intentarlo.", 404);
+      if (size > MAX_SINGLE_FILE_BYTES) throw new Fail("too_big", "El video pesa más de 150 MB. Comprímelo o usa uno más corto.", 413);
+      type = mimeOf(r2key);
+    } else {
+      const signed = await sb.storage.from("media").createSignedUrl(path, 900);
+      if (signed.error || !signed.data) throw new Fail("file_missing", "El video no llegó al servidor. Vuelve a intentarlo.", 404);
+      src = await fetch(signed.data.signedUrl);
+      body = src.body;
+      size = Number(src.headers.get("content-length") || 0);
+      if (!src.ok || !src.body || !size) throw new Fail("file_missing", "No se pudo leer el video guardado. Vuelve a intentarlo.", 404);
+      if (size > MAX_BYTES) throw new Fail("too_big", "El video pesa más de 64 MB. Comprímelo o usa uno más corto.");
+      const ct = src.headers.get("content-type") || "";
+      type = /^video\/(mp4|quicktime|webm)$/.test(ct) ? ct : "video/mp4";
+    }
+    // Trozos: Supabase = 1 solo (≤ 64 MB, como antes). R2 = 1 si ≤ 64 MB, si no floor(size/64 MB) trozos de 64 MB y el último toma el resto (< 128 MB).
+    const multi = !!r2key && size > CHUNK, count = multi ? Math.floor(size / CHUNK) : 1, chunk = multi ? CHUNK : size;
 
     const token = await ttFreshToken(sb, accountId);
     const auth = { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=UTF-8" };
@@ -53,22 +71,28 @@ Deno.serve(async (req) => {
       method: "POST", headers: auth,
       body: JSON.stringify({
         post_info: { title, privacy_level: privacy, disable_duet: !!info.duet_disabled, disable_comment: !!info.comment_disabled, disable_stitch: !!info.stitch_disabled },
-        source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: size, total_chunk_count: 1 },
+        source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: chunk, total_chunk_count: count },
       }),
     });
     const d = ttCheck(await init.json().catch(() => ({})), init.status);
     if (!d.upload_url || !d.publish_id) throw new Fail("tiktok_error", "TikTok no devolvió la dirección de subida.", 502);
 
     // 3) enviar el video
-    const put = await fetch(d.upload_url, {
-      method: "PUT",
-      headers: { "Content-Type": type, "Content-Length": String(size), "Content-Range": `bytes 0-${size - 1}/${size}` },
-      body: src.body, duplex: "half",
-    } as any);
-    body = null;
-    if (![200, 201, 206].includes(put.status)) {
-      const t = await put.text().catch(() => "");
-      throw new Fail("upload_failed", `TikTok no recibió el video completo (${put.status}). ${t.slice(0, 120)}`.trim(), 502);
+    for (let i = 0; i < count; i++) {
+      const start = i * chunk, end = i === count - 1 ? size - 1 : start + chunk - 1;
+      // Supabase: el stream entero. R2: el trozo [start,end] (Range), sin cargarlo en memoria.
+      const part = r2key ? await getObject(c!, r2key, multi ? [start, end] : undefined) : src!;
+      if (!part.ok || !part.body) throw new Fail("file_missing", "No se pudo leer el video guardado. Vuelve a intentarlo.", 404);
+      const put = await fetch(d.upload_url, {
+        method: "PUT",
+        headers: { "Content-Type": type, "Content-Length": String(end - start + 1), "Content-Range": `bytes ${start}-${end}/${size}` },
+        body: part.body, duplex: "half",
+      } as any);
+      body = null;
+      if (![200, 201, 206].includes(put.status)) {
+        const t = await put.text().catch(() => "");
+        throw new Fail("upload_failed", `TikTok no recibió el video completo (${put.status}). ${t.slice(0, 120)}`.trim(), 502);
+      }
     }
 
     // 4) esperar un poco el resultado real (TikTok procesa el video)

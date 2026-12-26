@@ -201,7 +201,7 @@ function viewStudio(){const pro=plan()==='pro',left=Math.max(3-used(),0),mx=maxS
  const body='';
  const _b=
   '';
- const q=S.jobs?`<div class="card mb-4"><div class="flex items-center justify-between gap-2 flex-wrap"><b>${S.busy?'Subiendo a tus redes…':'No se pudo publicar en estas redes'}</b>${S.busy?'<span class="pill ac"><span class="dot"></span> En curso</span>':`<button class="btn sm" onclick="S.jobs=null;render()">Descartar</button>`}</div><div id="queue" class="grid gap-3 mt-3">${queueHTML()}</div></div>`:'';
+ const q=S.jobs?`<div class="card mb-4"><div class="flex items-center justify-between gap-2 flex-wrap"><b>${S.busy?'Subiendo a tus redes…':'No se pudo publicar en estas redes'}</b>${S.busy?'<span class="pill ac"><span class="dot"></span> En curso</span>':`<button class="btn sm" onclick="r2Drop();S.jobs=null;render()">Descartar</button>`}</div><div id="queue" class="grid gap-3 mt-3">${queueHTML()}</div></div>`:'';
  return`<div class="max-w-xl mx-auto">${q}<div class="steps">${info.map((x,i)=>`<button class="sp ${i===st?'on':''} ${done[i]&&i!==st?'ok':''} ${i<st?'pass':''} ${i>mx?'locked':''}" aria-disabled="${i>mx}" aria-label="Paso ${i+1}: ${x[0]}" title="${x[0]}" onclick="go(${i})"><b></b></button>`).join('')}</div>
  ${st===3?pubView(left,pro):st===2?textView(pro):st===0?mediaView(pro):st===1?netsView(pro):`<div class="card"><div class="flex items-start justify-between gap-3 mb-5"><div><div class="sec-label" style="margin-bottom:4px">Paso ${st+1} de 4</div><h2 class="stt">${info[st][0]}</h2><p class="text-sm t2 mt-1">${info[st][1]}</p></div></div>${body}</div>`}
  <div class="abar"><div class="max-w-xl mx-auto flex gap-3">${st>0?`<button class="btn bk" onclick="go(${st-1})" aria-label="Atrás">${I('arrowL')}</button>`:''}${st<3?`<button class="cta" onclick="nextStep()">Siguiente ${I('arrowR')}</button>`:`<button class="cta" ${S.busy?'disabled':''} onclick="publish()">${S.busy?'Publicando…':S.when==='sched'?`${I('calendar')} Programar publicación`:`${I('send')} Publicar ahora`}</button>`}</div></div></div>`}
@@ -510,16 +510,16 @@ const paintQ=()=>{const q=$('#queue');if(q)q.innerHTML=queueHTML()};
 function upd(j,i,pct,label){j.pct=pct;j.label=label;const a=$('#st-'+i),b=$('#pg-'+i);if(a)a.textContent=label;if(b)b.style.width=pct+'%'}
 async function runJob(i,attempt){const j=S.jobs[i],p=PL(j.pid),pro=plan()==='pro';if(j.pid==='x')return shareJob(i);Object.assign(j,{st:'run',err:null,pct:0,label:'Iniciando…'});paintQ();
  try{if(S.ff&&pro)await videoProcessorService.optimize(S.snap.media,p,pc=>upd(j,i,pc/3,'Optimizando '+pc+'%'));else upd(j,i,33,'Sin optimizar');
-  let r,le;for(let a=0;a<3;a++){try{r=await social.publish(S.snap.media,p,j.text,pc=>upd(j,i,33+pc*.67,'Subiendo '+pc+'%'),attempt+a);break}catch(x){le=x;if(a<2){Object.assign(j,{label:`Reintentando (${a+2}/3)…`,pct:33});paintQ();await sleep(1500*(a+1))}}}if(!r)throw le;
+  let r,le;for(let a=0;a<3;a++){try{r=await social.publish(S.snap.media,p,j.text,pc=>upd(j,i,33+pc*.67,'Subiendo '+pc+'%'),attempt+a);break}catch(x){le=x;if(x&&x.code==='STORAGE_FULL')break;if(a<2){Object.assign(j,{label:`Reintentando (${a+2}/3)…`,pct:33});paintQ();await sleep(1500*(a+1))}}}if(!r)throw le;
   Object.assign(j,{st:'ok',pct:100,label:'Publicado',url:r.url,vid:r.video_id||null});addHist(j);firstComment(j,p,r)}
- catch(e){Object.assign(j,{st:'err',err:e.message,label:'Falló'});notify(`No se pudo publicar «${S.snap.name}» en ${p.name} (${j.h}) tras 3 intentos: ${e.message}`)}paintQ()}
+ catch(e){const full=e&&e.code==='STORAGE_FULL';if(full)toast('El almacenamiento temporal está lleno. Intenta en unos minutos. Tu video, subtítulos y formato se conservan.','err');Object.assign(j,{st:'err',err:full?'El almacenamiento temporal está lleno. Intenta en unos minutos.':e.message,label:full?'Almacenamiento lleno':'Falló'});if(!full)notify(`No se pudo publicar «${S.snap.name}» en ${p.name} (${j.h}) tras 3 intentos: ${e.message}`)}paintQ()}
 /* Primer comentario (paso 3): se envía DESPUÉS de publicar, con el ID real del video, y con su propio manejo de error: si falla, la publicación NO se cancela ni se marca como fallida. Solo YouTube devuelve un ID de video real y tiene API para comentar. */
 async function firstComment(j,p,r){
  try{const t=((j.text&&j.text.first)||'').trim();
   if(!t||!r||!r.video_id||p.id!=='youtube'||!(window.PYYouTube&&PYYouTube.comment))return;
   await PYYouTube.comment(r.video_id,t)}
  catch(e){toast('El video se publicó, pero no se pudo enviar el primer comentario: '+((e&&e.message)||'error desconocido'),'err')}}
-async function retry(i){await runJob(i,1);const j=S.jobs&&S.jobs[i];if(j&&j.st==='ok'){toast(PL(j.pid).name+' publicado ✓ · míralo en Historial','ok');S.jobs.splice(i,1);if(!S.jobs.length)S.jobs=null;render()}}
+async function retry(i){await runJob(i,1);r2Settle();const j=S.jobs&&S.jobs[i];if(j&&j.st==='ok'){toast(PL(j.pid).name+' publicado ✓ · míralo en Historial','ok');S.jobs.splice(i,1);if(!S.jobs.length)S.jobs=null;render()}}
 function addHist(j){const h=social.history();let e=h.find(x=>x.id===S.eid);if(!e){e={id:S.eid=Date.now(),name:S.snap.name,date:new Date().toLocaleString('es'),nets:[]};h.unshift(e)}
  e.nets.push({pid:j.pid,h:j.h,url:j.url,vid:j.vid||null,views:(j.vid||j.shared)?0:rnd(300,48000),ret:rnd(28,78),...(j.shared?{shared:true,likes:0}:{}),...(j.pid==='tiktok'&&j.vid?{ts:Date.now(),cap:ttCap(j)}:{})});social.saveHistory(h)}
 /* Quemar subtítulos (burn-in) ANTES de subir: devuelve el File a publicar (quemado u original) o null si el usuario aborta. youtube.js/tiktok.js/X reciben este File por S.snap.media, sin cambios. El resultado se guarda en S.burned para reintentos, X y programadas. */
@@ -532,6 +532,34 @@ function frameSet(k){if(k!=='original'&&plan()!=='pro')return upgrade('El format
 function fmtCard(pro){const cur=outFmt(),m=S.meta,hz=m.w>m.h,auto=!S.outFmt&&cur!=='original',
  O=[['original','Original (16:9 / Normal)','Ideal para TikTok',0],['crop_9_16','Rellenar 9:16 (Recorte)','Recorta y centra a vertical 9:16',1],['blur_9_16','9:16 (Fondo negro)','Para YouTube Shorts',1]];
  return`<div class="opt mt-4" style="margin-top:16px"><span class="ot">${I('frame')}Formato y Encuadre</span><div class="fmt">${O.map(([k,t,d,p])=>`<button class="${cur===k?'on':''}" onclick="frameSet('${k}')"><b>${t}${p&&!pro?'<span class="pro">PRO</span>':''}</b><span>${d}</span></button>`).join('')}</div><div class="od" style="margin-top:8px">${hz?'Tu clip es horizontal (16:9).':'Tu clip no es vertical 9:16.'} Elige Original si vas a publicar en TikTok sin alterar el video, o formato vertical 9:16 para Shorts / Reels.${auto?' (Sugerido por tus redes: 9:16 con fondo negro.)':''}</div></div>`}
+/* ---------- Cloudflare R2: almacenamiento temporal con tope duro (8 GB total, 150 MB por video) que impone el servidor ----------
+   Apagado por defecto: PY_CONFIG.R2===true lo activa cuando youtube.js/tiktok.js lean media.r2Key. Si el servidor responde 429 STORAGE_FULL
+   se avisa al usuario y el borrador (video, subtítulos, outputFormat, textos) queda intacto. */
+const r2On=()=>!!(window.PY_CONFIG&&PY_CONFIG.R2===true);
+class R2Err extends Error{constructor(c,m,s){super(m);this.code=c;this.status=s}}
+async function r2Api(name,body){
+ const cfg=window.PY_CONFIG||{};let t=null;try{t=await Cloud.token()}catch{}
+ if(!t)throw new R2Err('no_session','Tu sesión venció. Cierra sesión, entra otra vez e inténtalo de nuevo.',401);
+ let res;try{res=await fetch(cfg.SUPABASE_URL+'/functions/v1/'+name,{method:'POST',headers:{Authorization:'Bearer '+t,apikey:cfg.SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(body||{})})}
+ catch{throw new R2Err('offline','Sin conexión. Revisa tu internet e inténtalo otra vez.',0)}
+ let j=null;try{j=await res.json()}catch{}
+ if(res.status===429||(j&&(j.code==='STORAGE_FULL'||j.error==='STORAGE_FULL')))throw new R2Err('STORAGE_FULL',(j&&j.message)||'El almacenamiento temporal está lleno. Intenta en unos minutos.',429);
+ if(res.status===413)throw new R2Err('too_big',(j&&j.message)||'El video pesa más de 150 MB. Comprímelo o usa uno más corto.',413);
+ if(!res.ok||!j||j.ok===false)throw new R2Err((j&&j.code)||'r2_error',(j&&j.message)||'No se pudo preparar la subida ('+res.status+').',res.status);
+ return j}
+async function r2Stage(file,onPct){
+ const a=await r2Api('r2-upload',{action:'sign',size:file.size,type:file.type||'video/mp4',name:file.name});
+ await new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('PUT',a.url);x.setRequestHeader('Content-Type',a.content_type||'video/mp4');
+  x.upload.onprogress=e=>{if(e.lengthComputable&&onPct)onPct(Math.round(e.loaded/e.total*100))};
+  x.onload=()=>x.status>=200&&x.status<300?ok():no(new R2Err('upload_failed','No se pudo subir el video ('+x.status+').',x.status));
+  x.onerror=()=>no(new R2Err('offline','Se cortó la conexión al subir el video. Inténtalo otra vez.',0));x.send(file)});
+ await r2Api('r2-upload',{action:'confirm',key:a.key});return a.key}
+function r2Fail(e){toast(e&&e.code==='STORAGE_FULL'?'El almacenamiento temporal está lleno. Intenta en unos minutos. Tu video, subtítulos y formato se conservan.':((e&&e.message)||'No se pudo subir el video.'),'err');S.busy=false;render()}
+function r2Release(keys){keys=(keys||[]).filter(Boolean);if(keys.length)r2Api('r2-delete',{keys}).catch(()=>{})}   /* si falla, el archivo vence solo a las 24 h */
+/* Borra solo cuando TODAS las redes terminaron bien (no al primer error parcial); con fallos se conserva para reintentar. */
+function r2Settle(){const k=S.snap&&S.snap.r2;if(!k||(S.jobs||[]).some(j=>j.st!=='ok'))return;S.snap.r2=null;r2Release([k])}
+/* El usuario cancela/descarta los fallos: ya no habrá reintentos, se borra. */
+function r2Drop(){const k=S.snap&&S.snap.r2;if(!k)return;S.snap.r2=null;r2Release([k])}
 async function burnMedia(){
  const f=S.file,L0=S.subList,fr=frameMode(),hasSub=!!(S.subs&&L0&&L0.some(x=>x&&String(x.text||'').trim())),L=hasSub?L0:[];
  if(!(S.mode==='video'&&f&&plan()==='pro'&&window.PYBurn&&(hasSub||fr)))return media();
@@ -559,10 +587,11 @@ async function publish(){if(S.busy)return;XPEND=false;const pro=plan()==='pro';c
   toast('Programada para '+fmtDate(ts),'ok');resetStudio();S.tab='sched';return render()} // TODO: subir el archivo a Storage y crear el job programado en el backend
  if(pids().includes('x')&&!S.xok)return xNotice();S.xok=false;
  let med=media();if(S.mode==='video'&&pro&&(S.subs||frameMode())){const b=await burnMedia();if(b===null)return;med=b}
+ let r2k=null;if(r2On()&&S.mode==='video'&&pids().some(p=>p==='youtube'||p==='tiktok')){try{toast('Preparando subida segura…');r2k=await r2Stage(med);try{med.r2Key=r2k}catch{}}catch(e){return r2Fail(e)}}   /* si el servidor está lleno (429) se avisa y NO se toca el borrador */
  if(!pro)store.set('py_used',used()+1);
- S.busy=true;S.eid=null;S.snap={name:S.mode==='video'?S.file.name:S.imgs.length+' imagen(es)',media:med};S.jobs=targets().map(t=>({...t,text:textFor(t.pid),st:'wait',pct:0,label:'En espera'}));render();
+ S.busy=true;S.eid=null;S.snap={name:S.mode==='video'?S.file.name:S.imgs.length+' imagen(es)',media:med,r2:r2k};S.jobs=targets().map(t=>({...t,text:textFor(t.pid),st:'wait',pct:0,label:'En espera'}));render();
  const xi=[],oi=[];S.jobs.forEach((j,i)=>(j.pid==='x'?xi:oi).push(i));
- await Promise.all(oi.map(i=>runJob(i,0)));for(const i of xi)await runJob(i,0);S.busy=false;
+ await Promise.all(oi.map(i=>runJob(i,0)));for(const i of xi)await runJob(i,0);S.busy=false;r2Settle();
  /* X ya se abrió (queda registrado en Historial como «Compartido en X»): se marca el envío como PENDIENTE y no se toca nada más mientras el usuario está en X (sin banner, sin cambios de pantalla). El borrador se limpia y se avisa solo cuando el usuario VUELVE a PublicaYa (xDone). */
  if(S.jobs.some(j=>j.pid==='x'&&j.shared)){const bad=S.jobs.filter(j=>j.st==='err');XPEND=true;XAWAY=document.hidden;S.jobs=bad.length?bad:null;return render()}
  finishPub()}

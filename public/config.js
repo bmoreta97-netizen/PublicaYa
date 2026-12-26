@@ -7,6 +7,8 @@ window.PY_CONFIG={
   /* true  = deja visible el interruptor Free/Pro y el pago simulado para que pruebes las funciones Pro.
      false = el plan sale SOLO de la base de datos (lo cambia el servidor/webhook de pagos). Pon false al lanzar. */
   TEST_MODE:true,
+  /* true = YouTube y TikTok leen el video desde Cloudflare R2 (tope duro 8 GB, 150 MB por video). false = como antes (Supabase Storage, 50 MB). */
+  R2:true,
   /* Datos que aparecen en la política de privacidad y los términos (TikTok, Meta y Google los revisan). PON LOS TUYOS: */
   CONTACT_EMAIL:'',          /* tu correo de contacto, ej: soporte@tudominio.com */
   OWNER_NAME:'PublicaYa',    /* tu nombre o el de tu empresa */

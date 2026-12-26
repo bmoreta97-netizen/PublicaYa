@@ -1,6 +1,7 @@
 // Paso 3: sube el video (ya guardado en Storage por la app) a YouTube con la API oficial, en streaming.
 // Los tokens salen de la base de datos (cifrados); el secreto de Google nunca llega a la app.
 import { admin, cors, fail, Fail, freshToken, json, needSecrets, userFrom } from "../_shared/util.ts";
+import { getObject, MAX_SINGLE_FILE_BYTES, mimeOf, ownsKey, r2Client } from "../_shared/r2.ts";
 
 const REASON: Record<string, [string, string]> = {
   quotaExceeded: ["quota_exceeded", "Se agotó el cupo diario de la API de YouTube. Inténtalo mañana."],
@@ -28,9 +29,11 @@ Deno.serve(async (req) => {
     const user = await userFrom(req);
     if (!user) throw new Fail("no_session", "Inicia sesión en PublicaYa e inténtalo de nuevo.", 401);
     const b = await req.json().catch(() => ({}));
-    const path = String(b.path || ""), accountId = String(b.account_id || "");
-    if (!accountId || !path) throw new Fail("bad_request", "Faltan datos de la subida.");
-    if (!path.startsWith(user.id + "/") || path.includes("..")) throw new Fail("forbidden", "Ese archivo no es tuyo.", 403);
+    // El video viene de Cloudflare R2 (r2_key: lo borra la app con r2-delete cuando TODAS las redes terminan) o, como antes, de Supabase Storage (path).
+    const r2key = String(b.r2_key || ""), path = r2key ? "" : String(b.path || ""), accountId = String(b.account_id || "");
+    if (!accountId || (!path && !r2key)) throw new Fail("bad_request", "Faltan datos de la subida.");
+    if (r2key) { if (!ownsKey(user.id, r2key)) throw new Fail("forbidden", "Ese archivo no es tuyo.", 403); }
+    else if (!path.startsWith(user.id + "/") || path.includes("..")) throw new Fail("forbidden", "Ese archivo no es tuyo.", 403);
 
     const sb = admin();
     const { data: acc } = await sb.from("social_accounts").select("id,user_id,platform").eq("id", accountId).maybeSingle();
@@ -44,12 +47,18 @@ Deno.serve(async (req) => {
     const tags = (Array.isArray(b.tags) ? b.tags : []).map((t: any) => String(t).replace(/[<>,]/g, "").slice(0, 30)).filter(Boolean).slice(0, 15);
 
     // El video guardado en Storage (se lee en streaming, sin cargarlo entero en memoria)
-    const signed = await sb.storage.from("media").createSignedUrl(path, 900);
-    if (signed.error || !signed.data) throw new Fail("file_missing", "El video no llegó al servidor. Vuelve a intentarlo.", 404);
-    const src = await fetch(signed.data.signedUrl);
+    let src: Response;
+    if (r2key) {
+      src = await getObject(r2Client(), r2key);
+    } else {
+      const signed = await sb.storage.from("media").createSignedUrl(path, 900);
+      if (signed.error || !signed.data) throw new Fail("file_missing", "El video no llegó al servidor. Vuelve a intentarlo.", 404);
+      src = await fetch(signed.data.signedUrl);
+    }
     const size = Number(src.headers.get("content-length") || 0);
     if (!src.ok || !src.body || !size) throw new Fail("file_missing", "No se pudo leer el video guardado. Vuelve a intentarlo.", 404);
-    const ct = src.headers.get("content-type") || "";
+    if (r2key && size > MAX_SINGLE_FILE_BYTES) throw new Fail("too_big", "El video pesa más de 150 MB.", 413);
+    const ct = r2key ? mimeOf(r2key) : (src.headers.get("content-type") || "");
     const type = ct.startsWith("video/") ? ct : "video/mp4";
 
     const token = await freshToken(sb, accountId);
@@ -69,7 +78,7 @@ Deno.serve(async (req) => {
     const j = await put.json().catch(() => null);
     if (!put.ok || !j?.id) throw ytError(put.status, j);
 
-    await sb.storage.from("media").remove([path]).catch(() => {});
+    if (!r2key) await sb.storage.from("media").remove([path]).catch(() => {});   // con R2 NO se borra aquí: otras redes pueden necesitar el mismo archivo
     const real = j.status?.privacyStatus || privacy;
     // Guarda el id real del video (best-effort: si aún no ejecutaste supabase/04-youtube-videos.sql, la subida NO se ve afectada)
     await sb.from("youtube_videos").upsert({ user_id: user.id, account_id: accountId, youtube_video_id: j.id, title, privacy: real }, { onConflict: "user_id,youtube_video_id" }).then(() => {}, () => {});
