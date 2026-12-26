@@ -5,27 +5,35 @@
    - Si falla o el usuario cancela, ofrece continuar con el video ORIGINAL (nunca bloquea la publicación).
    API: PYBurn.run(file, list, {norm, ref:{w,h}, meta:{w,h,d}, fonts, pages, name}) → {file} | {choice:'original'|'abort'} */
 (function(g){'use strict';
-const V={ff:'0.12.10',util:'0.12.1',core:'0.12.6'},CDN='https://cdn.jsdelivr.net/npm/',MAXP=120,MAXSIDE=720;
+const V={ff:'0.12.10',util:'0.12.1',core:'0.12.6'},CDNS=[['jsDelivr','https://cdn.jsdelivr.net/npm/'],['unpkg','https://unpkg.com/'],['Fastly','https://fastly.jsdelivr.net/npm/']],MAXP=120,MAXSIDE=720;
 let FF=null,BUSY=false;
 class BErr extends Error{constructor(c,m){super(m);this.code=c}}
 const short=e=>String((e&&e.message)||e||'').replace(/\s+/g,' ').trim().slice(0,140)||'sin detalle';
 const tmo=(p,ms,code,msg)=>{let t;return Promise.race([p,new Promise((_,no)=>{t=setTimeout(()=>no(new BErr(code,msg)),ms)})]).finally(()=>clearTimeout(t))};
 const loadScript=(src,label)=>new Promise((ok,no)=>{const s=document.createElement('script'),t=setTimeout(()=>{s.remove();no(new BErr('timeout','Tiempo agotado descargando '+label+' (conexión lenta o CDN bloqueado).'))},25000);s.src=src;s.onload=()=>{clearTimeout(t);ok()};s.onerror=()=>{clearTimeout(t);s.remove();no(new BErr('network','No se pudo descargar '+label+' (red/CDN jsDelivr): revisa tu conexión o que no esté bloqueado.'))};document.head.appendChild(s)});
 
-/* Cada paso falla con su motivo real y corto: red/CDN, timeout o import (script/worker/wasm). */
+/* Causa del error "failed to import ffmpeg-core.js" en Android WebView: con classWorkerURL, ffmpeg.js (UMD) crea el worker como MÓDULO (type:'module'),
+   donde importScripts() no existe; el worker cae a import(coreURL) y el núcleo UMD no exporta "default". Solución: usar el núcleo ESM (dist/esm) en blob.
+   Si una CDN falla se prueba la siguiente (jsDelivr → unpkg → Fastly) y el mensaje dice cuál falló y por qué. */
+async function boot(nm,base){
+ if(!g.FFmpegWASM)await loadScript(base+'@ffmpeg/ffmpeg@'+V.ff+'/dist/umd/ffmpeg.js','ffmpeg.js');
+ if(!g.FFmpegUtil)await loadScript(base+'@ffmpeg/util@'+V.util+'/dist/umd/index.js','ffmpeg-util.js');
+ if(!(g.FFmpegWASM&&g.FFmpegWASM.FFmpeg&&g.FFmpegUtil&&g.FFmpegUtil.toBlobURL))throw new BErr('import','import: faltan FFmpegWASM/FFmpegUtil');
+ const{FFmpeg}=g.FFmpegWASM,{toBlobURL}=g.FFmpegUtil,B=base+'@ffmpeg/core@'+V.core+'/dist/esm',
+  get=async(u,m,l,ms)=>{try{return await tmo(toBlobURL(u,m),ms,'timeout','tiempo agotado en '+l)}catch(e){if(e&&e.code)throw e;throw new BErr('network','red/CDN en '+l+': '+short(e))}};
+ const worker=await get(base+'@ffmpeg/ffmpeg@'+V.ff+'/dist/umd/814.ffmpeg.js','text/javascript','814.ffmpeg.js',45000),
+  core=await get(B+'/ffmpeg-core.js','text/javascript','ffmpeg-core.js(esm)',45000),
+  wasm=await get(B+'/ffmpeg-core.wasm','application/wasm','ffmpeg-core.wasm',180000),ff=new FFmpeg();
+ try{await tmo(ff.load({classWorkerURL:worker,coreURL:core,wasmURL:wasm}),90000,'timeout','tardó más de 90 s en iniciar')}
+ catch(e){try{ff.terminate()}catch{}if(e&&e.code)throw e;throw new BErr('import','import/worker/wasm: '+short(e))}
+ return ff}
 async function engine(){
  if(FF)return FF;
- if(!g.FFmpegWASM)await loadScript(CDN+'@ffmpeg/ffmpeg@'+V.ff+'/dist/umd/ffmpeg.js','ffmpeg.js');
- if(!g.FFmpegUtil)await loadScript(CDN+'@ffmpeg/util@'+V.util+'/dist/umd/index.js','ffmpeg-util.js');
- if(!(g.FFmpegWASM&&g.FFmpegWASM.FFmpeg&&g.FFmpegUtil&&g.FFmpegUtil.toBlobURL))throw new BErr('import','Se descargó el motor pero no se pudo importar (faltan FFmpegWASM/FFmpegUtil).');
- const{FFmpeg}=g.FFmpegWASM,{toBlobURL}=g.FFmpegUtil,B=CDN+'@ffmpeg/core@'+V.core+'/dist/umd',
-  get=async(u,m,l,ms)=>{try{return await tmo(toBlobURL(u,m),ms,'timeout','Tiempo agotado descargando '+l+' (conexión lenta o CDN bloqueado).')}catch(e){if(e&&e.code)throw e;throw new BErr('network','No se pudo descargar '+l+' (red/CDN): '+short(e))}};
- const worker=await get(CDN+'@ffmpeg/ffmpeg@'+V.ff+'/dist/umd/814.ffmpeg.js','text/javascript','814.ffmpeg.js',45000),
-  core=await get(B+'/ffmpeg-core.js','text/javascript','ffmpeg-core.js',45000),
-  wasm=await get(B+'/ffmpeg-core.wasm','application/wasm','ffmpeg-core.wasm (~30 MB)',180000),ff=new FFmpeg();
- try{await tmo(ff.load({classWorkerURL:worker,coreURL:core,wasmURL:wasm}),90000,'timeout','El motor tardó más de 90 s en iniciar.')}
- catch(e){try{ff.terminate()}catch{}if(e&&e.code)throw e;throw new BErr('import','No se pudo iniciar el motor (import/worker/wasm): '+short(e))}
- return FF=ff}
+ const fails=[];
+ for(const[nm,base]of CDNS){
+  try{return FF=await boot(nm,base)}
+  catch(e){fails.push(nm+' ('+(e&&e.code||'error')+'): '+short(e).slice(0,70))}}
+ throw new BErr('engine','No se pudo iniciar el motor de video. '+fails.join(' · '))}
 
 /* ---------- geometría: misma lógica que la vista previa, llevada a píxeles del video ---------- */
 function layout(list,o){
