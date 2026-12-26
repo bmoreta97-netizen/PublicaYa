@@ -36,3 +36,8 @@ jobs:
           for f in gemini-subtitles gemini-captions; do
             supabase functions deploy "$f" --project-ref "$PROJECT_REF" --no-verify-jwt --yes
           done
+      - name: Desplegar funciones de R2
+        run: |
+          for f in r2-upload r2-delete; do
+            supabase functions deploy "$f" --project-ref "$PROJECT_REF" --no-verify-jwt --yes
+          done
