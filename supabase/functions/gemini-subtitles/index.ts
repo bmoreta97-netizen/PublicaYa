@@ -1,10 +1,14 @@
-// Subtítulos automáticos con Google Gemini (gemini-3.1-flash-lite).
-// Recibe el audio (o el video corto) y el idioma, y devuelve SOLO: [{ "start": 0.0, "end": 2.4, "text": "..." }]
+// Subtítulos automáticos con Google Gemini (gemini-3.1-flash-lite): transcribe y, si hace falta, TRADUCE al idioma elegido.
+// Recibe el audio (o el video corto) y el idioma de destino, y devuelve los segmentos: [{ "start": 0.0, "end": 2.4, "text": "..." }]
 //
 // Entrada (JSON):
 //   { audio_b64, mime, lang?, duration? }   → el audio/video va dentro de la petición (lo usa la app: WAV 16 kHz mono)
 //   { url, lang?, duration? }               → URL firmada de Supabase Storage de ESTE proyecto (otras direcciones se rechazan)
-// Salida: { ok:true, subtitles:[{start,end,text}], model }
+//   lang = idioma de DESTINO de los subtítulos (es, en, pt, fr, it, de) o "auto" (mismo idioma que se habla, sin traducir)
+// Salida OK:    { ok:true, subtitles:[{start,end,text}], detected_language, target, translated, model }
+// Salida error: { ok:false, code, message }  con códigos claros:
+//   no_speech / audio_unclear (audio), too_big (tamaño), rate_limit (cuota 429), ai_unreachable (tiempo/red con Gemini),
+//   ai_busy / ai_denied / ai_model / not_configured (Gemini o secretos), no_session (sesión), bad_request (datos).
 import { cors, fail, Fail, json, env, userFrom } from "../_shared/util.ts";
 import { gemini, GEMINI_MODEL, needGemini, toB64 } from "../_shared/gemini.ts";
 
@@ -16,12 +20,20 @@ const LANGS: Record<string, string> = {
 };
 
 const SCHEMA = {
-  type: "ARRAY",
-  items: {
-    type: "OBJECT",
-    properties: { start: { type: "NUMBER" }, end: { type: "NUMBER" }, text: { type: "STRING" } },
-    required: ["start", "end", "text"],
+  type: "OBJECT",
+  properties: {
+    speech: { type: "STRING", enum: ["clear", "unclear", "none"] },   // clear = se entiende · unclear = muy débil/ininteligible · none = sin voz
+    detected_language: { type: "STRING" },                            // código del idioma HABLADO (es, en, pt…)
+    subtitles: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: { start: { type: "NUMBER" }, end: { type: "NUMBER" }, text: { type: "STRING" } },
+        required: ["start", "end", "text"],
+      },
+    },
   },
+  required: ["speech", "detected_language", "subtitles"],
 };
 
 Deno.serve(async (req) => {
@@ -56,34 +68,56 @@ Deno.serve(async (req) => {
     } else {
       throw new Fail("bad_request", "Falta el audio o el video (audio_b64 o url).", 400);
     }
-    if (!MIME.test(mime)) throw new Fail("bad_request", "Tipo de archivo no válido (se espera audio/* o video/*).", 400);
+    if (!MIME.test(mime)) throw new Fail("bad_request", `Tipo de archivo no válido (${mime || "vacío"}): se espera audio/* o video/*.`, 400);
 
+    const kind = mime.startsWith("video") ? "video" : "audio";
     const prompt =
-      `Transcribe lo que se dice en este ${mime.startsWith("video") ? "video" : "audio"} y devuélvelo como subtítulos sincronizados.\n` +
-      `Reglas:\n` +
-      `- Responde ÚNICAMENTE con un arreglo JSON: [{"start":0.0,"end":2.4,"text":"..."}]. Nada más.\n` +
-      `- "start" y "end" son segundos (con un decimal) desde el inicio del archivo. Cada fragmento dura entre 1 y 4 segundos y no se solapa con el siguiente.\n` +
-      `- "text": una frase corta (máximo ~60 caracteres), con ortografía y puntuación correctas. No inventes nada: transcribe solo lo que se oye.\n` +
-      (langName ? `- El idioma hablado es ${langName}; escribe los subtítulos en ${langName}.\n` : `- Detecta el idioma hablado y escribe los subtítulos en ese mismo idioma.\n`) +
+      `Eres un transcriptor y traductor profesional de subtítulos. Escucha este ${kind} y devuelve subtítulos sincronizados.\n\n` +
+      `IDIOMA DE DESTINO: ${langName ? langName : "el mismo idioma que se habla (no traduzcas)"}.\n` +
+      (langName
+        ? `- Si el idioma hablado es DISTINTO de ${langName}, TRADUCE cada segmento a ${langName}. Está PROHIBIDO devolver el texto en el idioma original.\n` +
+          `- Si el idioma hablado ya es ${langName}, transcribe tal cual se dice.\n`
+        : `- Escribe los subtítulos en el mismo idioma que se habla.\n`) +
+      `\nFIDELIDAD (muy importante):\n` +
+      `- Conserva el sentido y el vocabulario originales. NO parafrasees, NO resumas, NO sustituyas palabras por sinónimos ni uses giros libres.\n` +
+      `- Traduce palabra por palabra cuando sea natural; solo adapta un modismo si una traducción literal sería incomprensible.\n` +
+      `- Mantén nombres propios, marcas, cifras y fechas. No añadas nada que no se diga.\n\n` +
+      `SEGMENTACIÓN:\n` +
+      `- Frases cortas y limpias: cada segmento dura entre 1 y 4 segundos, tiene como máximo ~70 caracteres (2 líneas) y no se solapa con el siguiente.\n` +
+      `- "start" y "end" son segundos (con un decimal) desde el inicio del archivo; "end" > "start"; en orden creciente.\n` +
+      `- Ortografía y puntuación correctas, sin comillas ni etiquetas como [música].\n` +
       (duration ? `- El archivo dura ${duration.toFixed(1)} s: ningún tiempo puede pasar de ahí.\n` : "") +
-      `- Si no hay voz (solo música o silencio), devuelve [].`;
+      `\nCALIDAD DEL AUDIO:\n` +
+      `- "speech": "clear" si se entiende; "unclear" si la voz es muy débil, hay demasiado ruido o es ininteligible y NO puedes transcribir con fiabilidad; "none" si no hay voz (solo música o silencio).\n` +
+      `- En "unclear" y "none" devuelve "subtitles": []. NUNCA inventes ni adivines texto.\n` +
+      `- "detected_language": código de 2 letras del idioma HABLADO (es, en, pt, fr, it, de…).\n\n` +
+      `Responde ÚNICAMENTE con JSON: {"speech":"clear","detected_language":"en","subtitles":[{"start":0.0,"end":2.4,"text":"..."}]}`;
 
-    const out = await gemini([{ inlineData: { mimeType: mime, data } }, { text: prompt }], SCHEMA, 0.1);
+    const out = await gemini([{ inlineData: { mimeType: mime, data } }, { text: prompt }], SCHEMA, 0);
+    const res: any = Array.isArray(out) ? { speech: "clear", detected_language: "", subtitles: out } : (out || {});
+    const speech = String(res.speech || "clear");
+    if (speech === "none") throw new Fail("no_speech", "No se detectó voz en el video (solo música o silencio).", 422);
+    if (speech === "unclear") throw new Fail("audio_unclear", "El audio es muy débil o ininteligible: no se puede transcribir con fiabilidad. Prueba con un video con la voz más clara.", 422);
 
     const max = duration || Infinity;
-    const subs = (Array.isArray(out) ? out : [])
+    const subs = (Array.isArray(res.subtitles) ? res.subtitles : [])
       .map((x: any) => ({ start: Number(x?.start), end: Number(x?.end), text: String(x?.text ?? "").replace(/\s+/g, " ").trim() }))
-      .filter((x) => x.text && isFinite(x.start) && isFinite(x.end) && x.start >= 0 && x.start < max)
-      .sort((a, c) => a.start - c.start)
+      .filter((x: any) => x.text && isFinite(x.start) && isFinite(x.end) && x.start >= 0 && x.start < max)
+      .sort((a: any, c: any) => a.start - c.start)
       .slice(0, 500)
-      .map((x, i, a) => {
+      .map((x: any, i: number, a: any[]) => {
         const nextStart = i + 1 < a.length ? a[i + 1].start : Infinity;
         let end = Math.min(x.end > x.start ? x.end : x.start + 2, nextStart, max);
         if (end <= x.start) end = Math.min(x.start + 1, max);
         return { start: Math.round(x.start * 10) / 10, end: Math.round(end * 10) / 10, text: x.text };
       });
+    if (!subs.length) throw new Fail("no_speech", "No se obtuvo ningún subtítulo: no se detectó voz clara en el video.", 422);
 
-    return json({ ok: true, subtitles: subs, model: GEMINI_MODEL() });
+    const det = String(res.detected_language || "").toLowerCase().slice(0, 2);
+    return json({
+      ok: true, subtitles: subs, detected_language: det, target: lang,
+      translated: !!(langName && det && det !== lang.slice(0, 2)), model: GEMINI_MODEL(),
+    });
   } catch (e) {
     return fail(e);
   }

@@ -24,15 +24,20 @@ async function reachable(name){
  catch{return false}finally{clearTimeout(tm)}}
 
 /* Misma lógica de errores honestos que tiktok.js: se muestra el error REAL del servidor, no un «sin conexión» genérico. */
-async function api(name,body){
+async function api(name,body,ms){
  const t=await token();if(!t)throw new AiErr('no_session',MSG.no_session);
  let res;
- try{res=await fetch(cfg().SUPABASE_URL+'/functions/v1/'+name,{method:'POST',headers:{Authorization:'Bearer '+t,apikey:cfg().SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(body||{})})}
+ const ac=(ms&&typeof AbortController!=='undefined')?new AbortController():null,tm=ac?setTimeout(()=>{try{ac.abort()}catch{}},ms):0;
+ try{res=await fetch(cfg().SUPABASE_URL+'/functions/v1/'+name,{method:'POST',headers:{Authorization:'Bearer '+t,apikey:cfg().SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(body||{}),signal:ac?ac.signal:undefined});clearTimeout(tm)}
  catch(e){
+  clearTimeout(tm);
+  if(e&&e.name==='AbortError')throw new AiErr('timeout','La función «'+name+'» tardó más de '+Math.round(ms/1000)+' s en responder (video demasiado largo o servidor ocupado). Prueba con un video más corto.');
   if(!(await reachable(name)))throw new AiErr('offline',MSG.offline+' ('+why(e)+')');
   throw new AiErr('unreachable','La función «'+name+'» de Supabase respondió, pero el navegador bloqueó la respuesta ('+why(e)+'). Suele significar que no está desplegada o que falló al arrancar: despliégala en GitHub → Actions → «Desplegar funciones de Supabase» y revisa sus registros en Supabase → Edge Functions → '+name+' → Logs.')}
  let raw='',j=null;try{raw=await res.text();j=raw?JSON.parse(raw):null}catch{}
  if(res.status===404&&(!j||typeof j.code!=='string'||j.code==='NOT_FOUND'))throw new AiErr('not_deployed',MSG.not_deployed);
+ if(!j&&res.status===413)throw new AiErr('too_big','El archivo es demasiado grande para el servidor (HTTP 413). Usa un video más corto.');
+ if(!j&&[502,503,504,546].includes(res.status))throw new AiErr('server_timeout','El servidor tardó demasiado o se quedó sin recursos (HTTP '+res.status+'). Prueba con un video más corto o inténtalo en un minuto.');
  if(!res.ok||!j||j.ok===false){const c=(j&&typeof j.code==='string')?j.code:'http_'+res.status;throw new AiErr(c,(j&&j.message)||MSG[c]||('Supabase respondió con error HTTP '+res.status+(raw&&!j?': '+raw.trim().slice(0,200):'')))}
  return j}
 
@@ -60,7 +65,9 @@ async function subtitles(file,o){
  if(file.size<=DIRECT_MAX){body={audio_b64:await fileB64(file),mime:file.type||'video/mp4'};if(o.duration)body.duration=o.duration}
  else{const a=await wav16k(file);body={audio_b64:await fileB64(a.blob),mime:'audio/wav',duration:a.dur};subtitles.cut=a.cut}
  body.lang=o.lang||'es';
- const j=await api('gemini-subtitles',body);
+ if(body.audio_b64.length>19e6)throw new AiErr('too_big','El video es demasiado grande para transcribirlo ('+Math.round(body.audio_b64.length/1.37e6)+' MB). Usa uno más corto.');
+ const j=await api('gemini-subtitles',body,150000);
+ g.PYGemini.last={detected:j.detected_language||'',target:j.target||body.lang,translated:!!j.translated,model:j.model||''};
  return Array.isArray(j.subtitles)?j.subtitles:[]}
 
 /* Textos por red, en UNA sola llamada: devuelve {tiktok:{title,desc,tags},…}. */
