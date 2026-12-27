@@ -510,9 +510,9 @@ const paintQ=()=>{const q=$('#queue');if(q)q.innerHTML=queueHTML()};
 function upd(j,i,pct,label){j.pct=pct;j.label=label;const a=$('#st-'+i),b=$('#pg-'+i);if(a)a.textContent=label;if(b)b.style.width=pct+'%'}
 async function runJob(i,attempt){const j=S.jobs[i],p=PL(j.pid),pro=plan()==='pro';if(j.pid==='x')return shareJob(i);Object.assign(j,{st:'run',err:null,pct:0,label:'Iniciando…'});paintQ();
  try{if(S.ff&&pro)await videoProcessorService.optimize(S.snap.media,p,pc=>upd(j,i,pc/3,'Optimizando '+pc+'%'));else upd(j,i,33,'Sin optimizar');
-  let r,le;for(let a=0;a<3;a++){try{r=await social.publish(S.snap.media,p,j.text,pc=>upd(j,i,33+pc*.67,'Subiendo '+pc+'%'),attempt+a);break}catch(x){le=x;if(x&&x.code==='STORAGE_FULL')break;if(a<2){Object.assign(j,{label:`Reintentando (${a+2}/3)…`,pct:33});paintQ();await sleep(1500*(a+1))}}}if(!r)throw le;
+  let r,le;for(let a=0;a<3;a++){try{r=await social.publish(S.snap.media,p,j.text,pc=>upd(j,i,33+pc*.67,'Subiendo '+pc+'%'),attempt+a);break}catch(x){le=x;if(x&&(x.code==='STORAGE_FULL'||isAuthErr(x)))break;if(a<2){Object.assign(j,{label:`Reintentando (${a+2}/3)…`,pct:33});paintQ();await sleep(1500*(a+1))}}}if(!r)throw le;
   Object.assign(j,{st:'ok',pct:100,label:'Publicado',url:r.url,vid:r.video_id||null});addHist(j);firstComment(j,p,r)}
- catch(e){const full=e&&e.code==='STORAGE_FULL';if(full)toast('El almacenamiento temporal está lleno. Intenta en unos minutos. Tu video, subtítulos y formato se conservan.','err');Object.assign(j,{st:'err',err:full?'El almacenamiento temporal está lleno. Intenta en unos minutos.':e.message,label:full?'Almacenamiento lleno':'Falló'});if(!full)notify(`No se pudo publicar «${S.snap.name}» en ${p.name} (${j.h}) tras 3 intentos: ${e.message}`)}paintQ()}
+ catch(e){const full=e&&e.code==='STORAGE_FULL',au=isAuthErr(e);if(full)toast('El almacenamiento temporal está lleno. Intenta en unos minutos. Tu video, subtítulos y formato se conservan.','err');if(au)r2Once(SESS_MSG);Object.assign(j,{st:'err',err:full?'El almacenamiento temporal está lleno. Intenta en unos minutos.':au?SESS_MSG:e.message,label:full?'Almacenamiento lleno':au?'Sesión vencida':'Falló'});if(!full&&!au)notify(`No se pudo publicar «${S.snap.name}» en ${p.name} (${j.h}) tras 3 intentos: ${e.message}`)}paintQ()}
 /* Primer comentario (paso 3): se envía DESPUÉS de publicar, con el ID real del video, y con su propio manejo de error: si falla, la publicación NO se cancela ni se marca como fallida. Solo YouTube devuelve un ID de video real y tiene API para comentar. */
 async function firstComment(j,p,r){
  try{const t=((j.text&&j.text.first)||'').trim();
@@ -536,13 +536,33 @@ function fmtCard(pro){const cur=outFmt(),m=S.meta,hz=m.w>m.h,auto=!S.outFmt&&cur
    Apagado por defecto: PY_CONFIG.R2===true lo activa cuando youtube.js/tiktok.js lean media.r2Key. Si el servidor responde 429 STORAGE_FULL
    se avisa al usuario y el borrador (video, subtítulos, outputFormat, textos) queda intacto. */
 const r2On=()=>!!(window.PY_CONFIG&&PY_CONFIG.R2===true);
-class R2Err extends Error{constructor(c,m,s){super(m);this.code=c;this.status=s}}
+class R2Err extends Error{constructor(c,m,s,f){super(m);this.code=c;this.status=s;this.fatal=!!f}}   /* fatal = error de sesión: NO se reintenta */
+const SESS_MSG='Tu sesión venció. Cierra sesión, entra otra vez e inténtalo de nuevo.',RT_BAD=/invalid refresh token|refresh token not found/i;
+let R2_NOTICE=0;
+function r2Once(msg){if(Date.now()-R2_NOTICE<30000)return;R2_NOTICE=Date.now();toast(msg,'err')}   /* un solo aviso (sin apilar toasts) */
+const isAuthErr=x=>!!x&&(x.fatal||x.code==='no_session'||x.code==='http_401'||x.status===401||RT_BAD.test(String(x.message||'')));
+const r2Sess=()=>{try{const k=Object.keys(localStorage).find(x=>/^sb-.*-auth-token$/.test(x));return k?JSON.parse(localStorage.getItem(k)||'null'):null}catch{return null}};
+/* Token vigente SIN pedir refresh si no hay sesión previa; con sesión, solo renueva si vence en < 60 s y con UNA llamada. */
+async function r2Token(){
+ const s=r2Sess();if(!s||!s.access_token)return null;
+ if(s.expires_at&&s.expires_at*1000-Date.now()>60000)return s.access_token;
+ if(!s.refresh_token){r2AuthDead(true);return null}
+ try{const c=window.Cloud&&Cloud.client&&Cloud.client();if(!c)return s.access_token;const r=await c.auth.refreshSession();if(r.error)throw r.error;return r.data.session.access_token}
+ catch(e){if(RT_BAD.test(String((e&&e.message)||e||''))){r2AuthDead(true);return null}return s.access_token}}   /* error de red: se usa el token actual */
+/* Sesión irrecuperable: se descarta el token guardado (así supabase-js deja de intentar renovarlo) y se avisa UNA vez. No borra tus datos locales. */
+function r2AuthDead(wipe){if(wipe){try{const k=Object.keys(localStorage).find(x=>/^sb-.*-auth-token$/.test(x));if(k)localStorage.removeItem(k)}catch{}}r2Once(SESS_MSG)}
+/* Arranque de Auth: sin sesión guardada no hay nada que renovar; una sesión dañada (sin refresh_token) se descarta antes de Cloud.init(); y un "Invalid Refresh Token" que escape de supabase-js corta el bucle con un solo aviso. */
+let R2_PRE=false;
+function r2AuthPre(){
+ if(!R2_PRE){R2_PRE=true;addEventListener('unhandledrejection',ev=>{const m=String((ev.reason&&ev.reason.message)||ev.reason||'');if(RT_BAD.test(m)){ev.preventDefault();r2AuthDead(true)}})}
+ const s=r2Sess();if(s&&!s.refresh_token)r2AuthDead(true)}
 async function r2Api(name,body){
- const cfg=window.PY_CONFIG||{};let t=null;try{t=await Cloud.token()}catch{}
- if(!t)throw new R2Err('no_session','Tu sesión venció. Cierra sesión, entra otra vez e inténtalo de nuevo.',401);
+ const cfg=window.PY_CONFIG||{};let t=null;try{t=await r2Token()}catch{}
+ if(!t){r2Once(SESS_MSG);throw new R2Err('no_session',SESS_MSG,401,true)}
  let res;try{res=await fetch(cfg.SUPABASE_URL+'/functions/v1/'+name,{method:'POST',headers:{Authorization:'Bearer '+t,apikey:cfg.SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(body||{})})}
  catch{throw new R2Err('offline','Sin conexión. Revisa tu internet e inténtalo otra vez.',0)}
  let j=null;try{j=await res.json()}catch{}
+ if(res.status===401||RT_BAD.test(String((j&&j.message)||''))){r2AuthDead(RT_BAD.test(String((j&&j.message)||'')));throw new R2Err('no_session',SESS_MSG,401,true)}   /* 401: se corta, sin reintentos */
  if(res.status===429||(j&&(j.code==='STORAGE_FULL'||j.error==='STORAGE_FULL')))throw new R2Err('STORAGE_FULL',(j&&j.message)||'El almacenamiento temporal está lleno. Intenta en unos minutos.',429);
  if(res.status===413)throw new R2Err('too_big',(j&&j.message)||'El video pesa más de 150 MB. Comprímelo o usa uno más corto.',413);
  if(!res.ok||!j||j.ok===false)throw new R2Err((j&&j.code)||'r2_error',(j&&j.message)||'No se pudo preparar la subida ('+res.status+').',res.status);
@@ -554,7 +574,7 @@ async function r2Stage(file,onPct){
   x.onload=()=>x.status>=200&&x.status<300?ok():no(new R2Err('upload_failed','No se pudo subir el video ('+x.status+').',x.status));
   x.onerror=()=>no(new R2Err('offline','Se cortó la conexión al subir el video. Inténtalo otra vez.',0));x.send(file)});
  await r2Api('r2-upload',{action:'confirm',key:a.key});return a.key}
-function r2Fail(e){toast(e&&e.code==='STORAGE_FULL'?'El almacenamiento temporal está lleno. Intenta en unos minutos. Tu video, subtítulos y formato se conservan.':((e&&e.message)||'No se pudo subir el video.'),'err');S.busy=false;render()}
+function r2Fail(e){if(isAuthErr(e)){r2Once(SESS_MSG);S.busy=false;render();return}toast(e&&e.code==='STORAGE_FULL'?'El almacenamiento temporal está lleno. Intenta en unos minutos. Tu video, subtítulos y formato se conservan.':((e&&e.message)||'No se pudo subir el video.'),'err');S.busy=false;render()}
 function r2Release(keys){keys=(keys||[]).filter(Boolean);if(keys.length)r2Api('r2-delete',{keys}).catch(()=>{})}   /* si falla, el archivo vence solo a las 24 h */
 /* Borra solo cuando TODAS las redes terminaron bien (no al primer error parcial); con fallos se conserva para reintentar. */
 function r2Settle(){const k=S.snap&&S.snap.r2;if(!k||(S.jobs||[]).some(j=>j.st!=='ok'))return;S.snap.r2=null;r2Release([k])}
@@ -1057,7 +1077,7 @@ function confirmedModal(){modal(`<div class="grab"></div><div class="text-center
 try{const ln=LN();ln&&ln.addListener('localNotificationActionPerformed',a=>{const x=a&&a.notification&&a.notification.extra;if(!session())return;if(x&&x.kind==='sched'){S.tab='sched';window.scrollTo(0,0);render()}})}catch(e){console.warn('notif:',e)}
 const CAPAPP=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;
 if(CAPAPP){try{CAPAPP.addListener('appUrlOpen',e=>onLink(e.url));CAPAPP.getLaunchUrl&&CAPAPP.getLaunchUrl().then(r=>r&&r.url&&onLink(r.url)).catch(()=>{})}catch(e){console.warn('app:',e)}}
-(async()=>{try{await Cloud.init()}catch(e){console.warn('nube:',e)}
+(async()=>{try{r2AuthPre()}catch{}try{await Cloud.init()}catch(e){console.warn('nube:',e)}
  render();
  if(!introSeen())proIntro();
  if(session())setTimeout(askNotifPerm,2500);
