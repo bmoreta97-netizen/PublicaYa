@@ -607,7 +607,7 @@ async function publish(){if(S.busy)return;XPEND=false;const pro=plan()==='pro';c
   toast('Programada para '+fmtDate(ts),'ok');resetStudio();S.tab='sched';return render()} // TODO: subir el archivo a Storage y crear el job programado en el backend
  if(pids().includes('x')&&!S.xok)return xNotice();S.xok=false;
  let med=media();if(S.mode==='video'&&pro&&(S.subs||frameMode())){const b=await burnMedia();if(b===null)return;med=b}
- let r2k=null;if(r2On()&&S.mode==='video'&&pids().some(p=>p==='youtube'||p==='tiktok')){try{toast('Preparando subida segura…');r2k=await r2Stage(med);try{med.r2Key=r2k}catch{}}catch(e){return r2Fail(e)}}   /* si el servidor está lleno (429) se avisa y NO se toca el borrador */
+ let r2k=null;if(r2On()&&S.mode==='video'&&pids().some(p=>p==='youtube'||p==='tiktok'||p==='instagram'||p==='facebook')){try{toast('Preparando subida segura…');r2k=await r2Stage(med);try{med.r2Key=r2k}catch{}}catch(e){return r2Fail(e)}}   /* si el servidor está lleno (429) se avisa y NO se toca el borrador */
  if(!pro)store.set('py_used',used()+1);
  S.busy=true;S.eid=null;S.snap={name:S.mode==='video'?S.file.name:S.imgs.length+' imagen(es)',media:med,r2:r2k};S.jobs=targets().map(t=>({...t,text:textFor(t.pid),st:'wait',pct:0,label:'En espera'}));render();
  const xi=[],oi=[];S.jobs.forEach((j,i)=>(j.pid==='x'?xi:oi).push(i));
@@ -1092,6 +1092,7 @@ setTimeout(hideSplash,8000);
 <script src="youtube.js"></script>
 <script src="cover-strip.js"></script>
 <script src="tiktok.js"></script>
+<script src="meta.js"></script>
 <script src="gemini.js"></script>
 <script src="subburn.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
