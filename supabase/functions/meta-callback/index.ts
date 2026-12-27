@@ -68,7 +68,11 @@ Deno.serve(async (req) => {
       } else {
         const ins = await sb.from("social_accounts")
           .insert({ user_id: st.user_id, workspace_id: ws.id, platform, handle, ...row }).select("id").single();
-        if (ins.error) { skipped++; return; } // p. ej. límite Free: 1 cuenta por red
+        if (ins.error) {
+  console.error("social_accounts insert error:", platform, ins.error);
+  skipped++;
+  return;
+}
         id = ins.data.id;
       }
       await sb.from("social_tokens").upsert({
