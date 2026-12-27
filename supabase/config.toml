@@ -40,6 +40,14 @@ verify_jwt = false
 [functions.r2-delete]
 verify_jwt = false
 
+# Meta (Instagram + Facebook): validan la sesión por dentro; meta-callback es pública porque la abre el navegador
+[functions.meta-auth]
+verify_jwt = false
+[functions.meta-callback]
+verify_jwt = false
+[functions.meta-publish]
+verify_jwt = false
+
 # IA (Google Gemini): validan la sesión por dentro; el secreto GEMINI_API_KEY solo vive en Supabase
 [functions.gemini-subtitles]
 verify_jwt = false

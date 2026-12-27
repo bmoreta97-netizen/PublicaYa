@@ -31,6 +31,12 @@ export async function presignPut(c: R2, key: string, expires = 900): Promise<str
   const r = await c.aws.sign(u.toString(), { method: "PUT", aws: { signQuery: true } });
   return r.url;
 }
+/** URL firmada para LEER (GET) el objeto desde fuera (Meta la descarga). Caduca en 1 h por defecto. */
+export async function presignGet(c: R2, key: string, expires = 3600): Promise<string> {
+  const u = new URL(`${c.base}/${key}`);
+  u.searchParams.set("X-Amz-Expires", String(expires));
+  return (await c.aws.sign(u.toString(), { method: "GET", aws: { signQuery: true } })).url;
+}
 /** Tamaño real del objeto (HEAD) o null si no existe. */
 export async function headSize(c: R2, key: string): Promise<number | null> {
   const r = await c.aws.fetch(`${c.base}/${key}`, { method: "HEAD" });
