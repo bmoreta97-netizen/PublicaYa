@@ -41,3 +41,8 @@ jobs:
           for f in r2-upload r2-delete; do
             supabase functions deploy "$f" --project-ref "$PROJECT_REF" --no-verify-jwt --yes
           done
+      - name: Desplegar funciones de Meta (Instagram y Facebook)
+        run: |
+          for f in meta-auth meta-callback meta-publish; do
+            supabase functions deploy "$f" --project-ref "$PROJECT_REF" --no-verify-jwt --yes
+          done
