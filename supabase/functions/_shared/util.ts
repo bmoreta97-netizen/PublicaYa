@@ -32,10 +32,24 @@ export function needSecrets() {
 
 /** Usuario de PublicaYa que hace la llamada (valida su sesión). */
 export async function userFrom(req: Request) {
+  // Llamada interna de process-scheduled: secreto de cron + id del usuario en nombre del cual se publica.
+  const cron = env("CRON_SECRET"), given = req.headers.get("x-cron-secret") || "", as = req.headers.get("x-act-as") || "";
+  if (cron && given && as && safeEq(given, cron)) {
+    const { data, error } = await admin().auth.admin.getUserById(as);
+    return error || !data.user ? null : data.user;
+  }
   const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!jwt) return null;
   const { data, error } = await admin().auth.getUser(jwt);
   return error || !data.user ? null : data.user;
+}
+
+/** Comparación en tiempo constante (para secretos). */
+export function safeEq(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
 }
 
 /** A dónde puede volver el usuario después de Google: la app Android o las direcciones de ALLOWED_RETURNS. */

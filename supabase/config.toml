@@ -49,6 +49,9 @@ verify_jwt = false
 verify_jwt = false
 [functions.meta-stats]
 verify_jwt = false
+[functions.process-scheduled]
+verify_jwt = false
+
 [functions.meta-delete]
 verify_jwt = false
 
