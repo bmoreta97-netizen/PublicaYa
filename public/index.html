@@ -602,7 +602,9 @@ async function publish(){if(S.busy)return;XPEND=false;const pro=plan()==='pro';c
   const id=Date.now(),texts={};pids().forEach(i=>texts[i]=textFor(i)||S.text);
   const at0=S.at,md0=med,tg0=targets(),nm0=S.mode==='video'?S.file.name:S.imgs.length+' imagen(es)';
   S.busy=true;let thumb=null;try{thumb=await mkThumb()}catch{}S.busy=false;   /* miniatura ANTES de limpiar el Estudio (resetStudio libera el video) */
-  const srv=!!(window.PYSched&&PYSched.can(md0,tg0)),l=social.sched();l.push({id,ts,at:at0,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,name:nm0,targets:tg0,texts,...(srv?{server:true}:{}),...(thumb?{thumb}:{})});social.saveSched(l);SCHED_MEDIA[id]=md0;if(srv)PYSched.create({id,ts,md:md0,tg:tg0,texts,nm:nm0});
+  const srv=!!(window.PYSched&&PYSched.can(md0,tg0,ts));let up=null;
+  if(srv){S.busy=true;toast('Subiendo video para programarlo…');try{up=await PYSched.create({ts,md:md0,tg:tg0,texts,nm:nm0})}catch(e){S.busy=false;PYSched.alert(e);render();return}S.busy=false}   /* R2 + fila en scheduled_posts: si falla NO se programa y el borrador queda intacto */
+  const l=social.sched();l.push({id,ts,at:at0,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,name:nm0,targets:tg0,texts,...(up?{server:true,sid:up.sid,rkey:up.key}:{}),...(thumb?{thumb}:{})});social.saveSched(l);SCHED_MEDIA[id]=md0;
   askNotifPerm();if(!pro)store.set('py_used',used()+1);
   toast('Programada para '+fmtDate(ts),'ok');resetStudio();S.tab='sched';return render()} // TODO: subir el archivo a Storage y crear el job programado en el backend
  if(pids().includes('x')&&!S.xok)return xNotice();S.xok=false;

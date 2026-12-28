@@ -37,7 +37,9 @@ Deno.serve(async (req) => {
         await sb.from("r2_temp_files").update({ status: "deleted" }).eq("object_key", key);
         return json({ ok: false, code: "too_big", error: "FILE_TOO_BIG", message: "El video pesa más de lo declarado o supera 150 MB." }, 413);
       }
-      await sb.from("r2_temp_files").update({ status: "active", size_bytes: Math.max(1, real), expires_at: new Date(Date.now() + 24 * 3600e3).toISOString() }).eq("object_key", key);
+      // keep_hours (solo videos programados): cuánto tiempo se conserva antes de que la limpieza lo borre (24 h por defecto, máx. 31 días).
+      const keep = Math.min(744, Math.max(24, Math.floor(Number(b.keep_hours)) || 24));
+      await sb.from("r2_temp_files").update({ status: "active", size_bytes: Math.max(1, real), expires_at: new Date(Date.now() + keep * 3600e3).toISOString() }).eq("object_key", key);
       return json({ ok: true, key, size: real });
     }
 
