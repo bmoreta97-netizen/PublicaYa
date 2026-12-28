@@ -6,6 +6,7 @@ import { admin, cors, Fail, fail, json, open, userFrom } from "../_shared/util.t
 
 const G = "https://graph.facebook.com/v23.0";
 const NAME: Record<string, string> = { instagram: "Instagram", facebook: "Facebook" };
+const IG_NO_DELETE = "Instagram no permite borrar Reels por API. Bórralo desde la app de Instagram y pulsa Quitar registro.";
 
 async function call(path: string, token: string, method = "GET") {
   const r = await fetch(`${G}/${path}${path.includes("?") ? "&" : "?"}access_token=${encodeURIComponent(token)}`, { method });
@@ -38,6 +39,7 @@ Deno.serve(async (req) => {
     if (d.ok) { await markGone(); return json({ ok: true, deleted: true }); }
     if (d.code === 190) throw new Fail("auth_expired", `Meta cerró el acceso a tu cuenta de ${NAME[platform]}. Desconéctala y vuelve a conectarla.`, 401);
     if (d.code === 10 || d.code === 200 || d.code === 299) {
+      if (platform === "instagram") throw new Fail("delete_unsupported", IG_NO_DELETE, 422); // (#10) Insufficient permissions: no se pide reconectar
       throw new Fail("scope_missing", `Falta un permiso para borrar en ${NAME[platform]} (${d.msg || "permiso denegado"}). Desconecta y vuelve a conectar la cuenta aceptando todos los permisos.`, 403);
     }
     if (d.code === 100 || d.code === 803 || d.code === 33) {
@@ -46,8 +48,8 @@ Deno.serve(async (req) => {
       if (!g.ok && (g.code === 100 || g.code === 803 || g.code === 33)) { await markGone(); return json({ ok: true, deleted: false, already: true }); }
       if (g.ok) {
         throw new Fail("delete_unsupported", platform === "instagram"
-          ? "Instagram no permitió borrar este Reel por API con los permisos actuales. Elimínalo desde la app de Instagram y luego usa «Quitar registro» en PublicaYa."
-          : "Facebook no permitió borrar este video por API con los permisos actuales (la cuenta puede necesitar el permiso pages_manage_posts). Elimínalo desde tu Página de Facebook y luego usa «Quitar registro».", 422);
+          ? IG_NO_DELETE
+          : "Facebook no permitió borrar este video por API. Bórralo desde tu Página de Facebook y pulsa Quitar registro.", 422);
       }
     }
     throw new Fail("meta_error", `${NAME[platform]} no permitió borrar la publicación: ${d.msg || "error " + d.code}`, 502);

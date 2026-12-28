@@ -3,7 +3,7 @@
 // Body: { app_ws?: string, ret?: string }  →  { ok:true, url }
 import { allowedReturn, cors, env, Fail, fail, json, signState, userFrom } from "../_shared/util.ts";
 
-export const GRAPH_VERSION = "v21.0";
+export const GRAPH_VERSION = "v23.0";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });

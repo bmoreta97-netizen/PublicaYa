@@ -6,7 +6,7 @@
 import { admin, cors, Fail, fail, json, open, userFrom } from "../_shared/util.ts";
 import { deleteObject, ownsKey, presignGet, r2Client } from "../_shared/r2.ts";
 
-const G = "https://graph.facebook.com/v21.0";
+const G = "https://graph.facebook.com/v23.0";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const BUDGET_MS = 110_000; // las Edge Functions cortan ~150 s
 

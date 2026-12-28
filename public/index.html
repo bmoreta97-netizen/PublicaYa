@@ -588,7 +588,7 @@ async function burnMedia(){
  if(S.burned&&S.burned.key===key)return S.burned.file;
  let r;try{r=await PYBurn.run(f,L,{norm,ref,meta:S.meta,fonts:SUBF,pages:subPages,name:f.name,outputFormat:{fill:'crop_9_16',fit:'blur_9_16'}[fr]||'original',subtitlesBoxBg:norm.boxBg})}
  catch(e){toast('No se pudieron quemar los subtítulos ('+String((e&&e.message)||e||'error').slice(0,120)+'). Se publica el video original.','err');return f}   /* un fallo inesperado nunca bloquea la publicación */
- if(r.file){S.burned={key,file:r.file};toast(hasSub?'Subtítulos quemados ✓':'Encuadre 9:16 aplicado ✓','ok');return r.file}
+ if(r.file){S.burned={key,file:r.file};toast(hasSub?(fr?'Encuadre y subtítulos aplicados ✓':'Subtítulos quemados ✓'):'Encuadre 9:16 aplicado ✓','ok');return r.file}
  if(r.choice==='original')return f;
  toast('Publicación cancelada: no se subió nada.');return null}
 async function publish(){if(S.busy)return;XPEND=false;const pro=plan()==='pro';const mx=maxStep();if(mx<3){go(mx);return toast(stepMsg(mx),'err')}
@@ -933,7 +933,7 @@ function visChart(vc,kf){const{ids,ag,mv,tv,tl}=vc,top=ids.slice().sort((a,b)=>a
  <div class="vlead">${I('bolt','sm')}<span><b>${PL(top).name}</b> es tu red con más alcance (${pc(top)}% de las vistas)</span></div>`:`<div class="vempty">${I('calendar')}<b>Sin publicaciones en ese periodo</b><button class="btn sm" onclick="hfClear()">Quitar filtro</button></div>`}
  ${statsNote()}</div>`}
 /* ================= HISTORIAL Y MÉTRICAS ================= */
-function viewHist(){const h=social.history(),pro=plan()==='pro';
+function viewHist(){const h=social.history(),pro=plan()==='pro';window.PYHist&&PYHist.kick();   /* baja el historial de Supabase (otro dispositivo / sesión nueva) */
  if(!h.length)return`<h1 class="h-page mb-4">Historial y métricas</h1><div class="card"><div class="empty"><div class="eic">${I('chart')}</div><b>Aún no hay publicaciones</b><span class="text-sm">Cuando publiques desde el Estudio, verás aquí tus resultados.</span><button class="btn mt-3" onclick="S.tab='studio';render()">Ir al Estudio</button></div></div>`;
  ytKick(h);ttKick(h);mtKick(h);const ag={};h.flatMap(e=>e.nets.filter(n=>!n.removed)).forEach(n=>{const a=ag[n.pid]||={v:0,r:0,c:0,rc:0};a.v+=nViews(n)||0;if(typeof n.ret==='number'){a.r+=n.ret;a.rc++}a.c++});
  const ids=Object.keys(ag),mv=Math.max(1,...ids.map(i=>ag[i].v)),tv=ids.reduce((s,i)=>s+ag[i].v,0),tc=ids.reduce((s,i)=>s+ag[i].c,0),tr=ids.reduce((s,i)=>s+ag[i].r,0),trc=ids.reduce((s,i)=>s+ag[i].rc,0);
@@ -1122,6 +1122,7 @@ setTimeout(hideSplash,8000);
 <script src="cover-strip.js"></script>
 <script src="tiktok.js"></script>
 <script src="meta.js"></script>
+<script src="hist-sync.js"></script>
 <script src="gemini.js"></script>
 <script src="subburn.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>

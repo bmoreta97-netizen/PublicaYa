@@ -58,7 +58,7 @@ async function openExternal(url){
  if(P&&P.Browser&&P.Browser.open){await P.Browser.open({url});return}
  if(!g.open(url,'_blank'))location.href=url}
 
-let PENDING=0;
+let PENDING=0,LAST_OK=0;   /* LAST_OK: evita avisar dos veces el mismo «conectado» (volver a la app + enlace de retorno) */
 /* ---------- conectar ---------- */
 async function connect(){
  try{
@@ -74,7 +74,7 @@ async function back(url){
  const st=q.get('meta');if(!st)return false;
  PENDING=0;
  if(st==='ok'){
-  await sync();
+  LAST_OK=Date.now();await sync();
   const fb=+q.get('fb')||0,ig=+q.get('ig')||0,parts=[];
   if(ig)parts.push('Instagram');if(fb)parts.push('Facebook');
   toast('✓ '+(parts.length?parts.join(' y '):'Meta')+' conectado'+(parts.length>1?'s':''),'ok')}
@@ -179,7 +179,7 @@ whenReady(()=>{
 document.addEventListener('visibilitychange',async()=>{
  if(document.visibilityState!=='visible'||!PENDING||Date.now()-PENDING>6e5)return;
  const n0=Object.keys(getMap()).length,n1=await sync();
- if(n1>n0){PENDING=0;toast('✓ Meta conectado','ok');S.tab='acc';render()}});
+ if(n1>n0){PENDING=0;if(Date.now()-LAST_OK>8000)toast('✓ Meta conectado','ok');LAST_OK=Date.now();S.tab='acc';render()}});
 
 /* ---------- métricas reales (meta-stats) ----------
    items: [{k,pid,id,handle,dur}] → {items:{k:{views,likes,comments,ret}},missing:[k],err:MtErr|null}  (ret = retención % o null) */

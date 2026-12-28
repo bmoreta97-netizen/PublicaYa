@@ -3,7 +3,7 @@
 // Secretos (solo en Supabase): META_APP_ID, META_APP_SECRET, META_REDIRECT_URI, PY_SECRET_KEY.
 import { admin, allowedReturn, env, readState, seal } from "../_shared/util.ts";
 
-const G = "https://graph.facebook.com/v21.0";
+const G = "https://graph.facebook.com/v23.0";
 
 const back = (ret: string, params: Record<string, string>) => {
   const target = ret && allowedReturn(ret) ? ret : (env("ALLOWED_RETURNS").split(",")[0]?.trim() || "publicaya://auth");
