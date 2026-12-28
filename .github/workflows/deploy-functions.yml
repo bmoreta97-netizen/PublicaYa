@@ -43,6 +43,6 @@ jobs:
           done
       - name: Desplegar funciones de Meta (Instagram y Facebook)
         run: |
-          for f in meta-auth meta-callback meta-publish meta-stats meta-delete; do
+          for f in meta-auth meta-callback meta-publish meta-stats meta-delete process-scheduled; do
             supabase functions deploy "$f" --project-ref "$PROJECT_REF" --no-verify-jwt --yes
           done
