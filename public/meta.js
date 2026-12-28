@@ -181,5 +181,23 @@ document.addEventListener('visibilitychange',async()=>{
  const n0=Object.keys(getMap()).length,n1=await sync();
  if(n1>n0){PENDING=0;toast('✓ Meta conectado','ok');S.tab='acc';render()}});
 
-g.PYMeta={connect,sync,upload};
+/* ---------- métricas reales (meta-stats) ----------
+   items: [{k,pid,id,handle,dur}] → {items:{k:{views,likes,comments,ret}},missing:[k],err:MtErr|null}  (ret = retención % o null) */
+async function stats(items){
+ const by={},out={},miss=[];let err=null;
+ (items||[]).forEach(x=>{const a=accountId(x.pid,x.handle);if(!a){err=err||new MtErr('not_real',MSG.not_real);miss.push(x.k);return}(by[a]||=[]).push({k:x.k,id:x.id,dur:x.dur})});
+ for(const a of Object.keys(by))for(let i=0;i<by[a].length;i+=30){
+  const part=by[a].slice(i,i+30);
+  try{const j=await api('meta-stats',{account_id:a,items:part});Object.assign(out,j.items||{});(j.missing||[]).forEach(m=>miss.push(m));if(j.err)err=err||new MtErr(j.err.code,j.err.message)}
+  catch(e){err=err||e;part.forEach(x=>miss.push(x.k))}}
+ return{items:out,missing:miss,err}}
+
+/* ---------- borrar un Reel/video publicado (meta-delete) ---------- */
+async function remove(pid,id,handle){
+ const a=accountId(pid,handle);
+ if(!a)throw new MtErr('not_real',MSG.not_real);
+ const j=await api('meta-delete',{platform:pid,id:String(id),account_id:a});
+ return{already:!!j.already}}
+
+g.PYMeta={connect,sync,upload,stats,remove};
 })(window);

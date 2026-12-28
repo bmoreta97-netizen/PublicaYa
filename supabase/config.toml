@@ -47,6 +47,10 @@ verify_jwt = false
 verify_jwt = false
 [functions.meta-publish]
 verify_jwt = false
+[functions.meta-stats]
+verify_jwt = false
+[functions.meta-delete]
+verify_jwt = false
 
 # IA (Google Gemini): validan la sesión por dentro; el secreto GEMINI_API_KEY solo vive en Supabase
 [functions.gemini-subtitles]

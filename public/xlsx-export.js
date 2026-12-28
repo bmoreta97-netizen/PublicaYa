@@ -96,7 +96,7 @@ async function save(name,bytes){const C=g.Capacitor,P=C&&C.Plugins;
 /* ---- Punto de entrada: lo llama el botón "Exportar Excel" del Historial ---- */
 /* ¿Cuenta real o de prueba? Real = YouTube/TikTok con ID de video devuelto por la API, o X compartido; el resto (Instagram, Facebook…) y handles como @mi_cuenta son simulaciones. */
 const SIMH=/^@?(mi[_ ]?cuenta|cuenta[_ ]?(demo|prueba|test)|demo|prueba|test|ejemplo)\b/i;
-const esReal=n=>{if(SIMH.test(String(n.h||'').trim()))return false;if(n.pid==='youtube'||n.pid==='tiktok')return !!n.vid;if(n.pid==='x')return !!n.shared;return false};
+const esReal=n=>{if(SIMH.test(String(n.h||'').trim()))return false;if(n.pid==='youtube'||n.pid==='tiktok'||n.pid==='instagram'||n.pid==='facebook')return !!n.vid;if(n.pid==='x')return !!n.shared;return false};
 function collect(hist,plName){const rows=[];let skipped=0;
  hist.forEach(e=>{const d=parseFecha(e.date),nets=e.nets||[];if(!nets.length)skipped++;
   nets.forEach(n=>{const real=esReal(n);let est=n.removed?'Eliminado':(n.estado||n.status||n.st);if(!est&&!(n.err||n.error)&&!real)est='simulado';

@@ -72,7 +72,7 @@ Deno.serve(async (req) => {
   console.error("social_accounts insert error:", platform, ins.error);
   skipped++;
   return;
-}
+        }
         id = ins.data.id;
       }
       await sb.from("social_tokens").upsert({

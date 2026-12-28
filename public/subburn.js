@@ -70,9 +70,9 @@ async function bubble(text,o,L){
  return{buf:new Uint8Array(await blob.arrayBuffer()),w:c.width,h:c.height}}
 
 /* ---------- ventana de progreso ---------- */
-function ui(onCancel){
+function ui(onCancel,txt){
  const d=document.createElement('div');d.id='burnov';d.style.cssText='position:fixed;inset:0;z-index:200;background:rgba(3,6,14,.84);display:flex;align-items:center;justify-content:center;padding:20px';
- d.innerHTML='<div class="card" style="max-width:380px;width:100%;text-align:center"><div class="m-title">Quemando subtítulos</div><div class="text-sm t2 mt-2" data-m>Preparando…</div><div class="bar mt-4"><i data-b style="width:0%"></i></div><div class="text-xs t3 mt-2" data-p>0%</div><div class="text-xs t3 mt-2">Esto puede tardar unos minutos. No cierres la app.</div><div data-a style="margin-top:16px;display:grid;gap:8px"><button class="btn danger" data-c>Cancelar</button></div></div>';
+ d.innerHTML='<div class="card" style="max-width:380px;width:100%;text-align:center"><div class="m-title">'+(txt?'Quemando subtítulos':'Preparando video')+'</div><div class="text-sm t2 mt-2" data-m>Preparando…</div><div class="bar mt-4"><i data-b style="width:0%"></i></div><div class="text-xs t3 mt-2" data-p>0%</div><div class="text-xs t3 mt-2">Esto puede tardar unos minutos. No cierres la app.</div><div data-a style="margin-top:16px;display:grid;gap:8px"><button class="btn danger" data-c>Cancelar</button></div></div>';
  document.body.appendChild(d);
  const q=s=>d.querySelector(s);q('[data-c]').onclick=onCancel;
  return{set(p,m){if(m)q('[data-m]').textContent=m;if(p!=null){p=Math.max(0,Math.min(100,Math.round(p)));q('[data-b]').style.width=p+'%';q('[data-p]').textContent=p+'%'}},
@@ -87,8 +87,8 @@ async function run(file,list,o){
  /* outputFormat: original (sin recorte ni fondo) | crop_9_16 (recorte centrado) | blur_9_16 (9:16 con fondo desenfocado). subtitlesBoxBg: true=caja (BorderStyle=3), false=contorno (BorderStyle=1). */
  if(o){if(o.outputFormat)o.frame=o.outputFormat==='crop_9_16'?'fill':o.outputFormat==='blur_9_16'?'fit':null;
   if(o.norm&&typeof o.subtitlesBoxBg==='boolean')o.norm=Object.assign({},o.norm,{boxBg:o.subtitlesBoxBg})}
- BUSY=true;let cancelled=false,ff=null,nosub=false;const LOG=[],chk=()=>{if(cancelled)throw new BErr('cancelled','Cancelaste el quemado de subtítulos.')},
-  win=ui(()=>{cancelled=true;win.set(null,'Cancelando…');try{FF&&FF.terminate()}catch{}FF=null});
+ BUSY=true;const hasTxt=(list||[]).some(s=>s&&String(s.text||'').trim());let cancelled=false,ff=null,nosub=false;const LOG=[],chk=()=>{if(cancelled)throw new BErr('cancelled','Cancelaste el quemado de subtítulos.')},
+  win=ui(()=>{cancelled=true;win.set(null,'Cancelando…');try{FF&&FF.terminate()}catch{}FF=null},hasTxt);
  const onLog=e=>{LOG.push(e.message);if(LOG.length>8)LOG.shift()};let onProg=null;
  try{
   if(!file||!o||!o.meta||!o.meta.w||!o.ref)throw new BErr('no_meta','Faltan datos del video.');
@@ -109,8 +109,8 @@ async function run(file,list,o){
    :'[0:v]scale='+L.ow+':'+L.oh+':flags=bicubic,setsar=1[b0]';
   L.pages.forEach((p,i)=>{gr+=';[b'+i+']['+(i+1)+':v]overlay=x='+p.x+':y='+p.y+":enable='between(t,"+p.a.toFixed(3)+','+p.b.toFixed(3)+")'[b"+(i+1)+']'});
   gr+=';[b'+L.pages.length+']format=yuv420p[v]';
-  onProg=e=>{const v=Math.max(0,Math.min(1,+e.progress||0));win.set(25+v*73,'Aplicando subtítulos al video…')};
-  ff.on('progress',onProg);win.set(25,'Aplicando subtítulos al video…');
+  onProg=e=>{const v=Math.max(0,Math.min(1,+e.progress||0));win.set(25+v*73,hasTxt?'Aplicando subtítulos al video…':'Preparando video…')};
+  ff.on('progress',onProg);win.set(25,hasTxt?'Aplicando subtítulos al video…':'Preparando video…');
   const args=['-i','in.mp4'];L.pages.forEach((p,i)=>args.push('-i','p'+i+'.png'));
   args.push('-filter_complex',gr,'-map','[v]','-map','0:a?','-c:v','libx264','-preset','ultrafast','-crf','24','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','-y','out.mp4');
   const code=await ff.exec(args,Math.max(180000,(o.meta.d||30)*20000));chk();
