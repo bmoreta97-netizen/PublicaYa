@@ -958,25 +958,51 @@ async function netRemove(n){
   if(!window.PYYouTube||!PYYouTube.remove)return{ok:false,msg:'No se pudo preparar el borrado en YouTube. Actualiza la app.'};
   try{const r=await PYYouTube.remove(ytVid(n));return{ok:true,already:!!r.already}}
   catch(e){return{ok:false,scope:!!e&&e.code==='scope_missing',msg:(e&&e.message)||'No se pudo borrar el video en YouTube.'}}}
- if(isRealMt(n)){   /* Instagram/Facebook reales: meta-delete (Graph API DELETE /{id}); si Meta no deja borrarlo (ok:null) NO se marca como eliminado */
+ if(n.pid==='instagram')return{ok:null,msg:'Instagram no permite borrar Reels por API. Bórralo desde la app de Instagram y pulsa Quitar registro.'};   /* Instagram: sin borrado remoto */
+ if(isRealMt(n)){   /* Facebook real: meta-delete (Graph API DELETE /{id}); si Meta no deja borrarlo (ok:null) NO se marca como eliminado */
   if(!window.PYMeta||!PYMeta.remove)return{ok:false,msg:'No se pudo preparar el borrado. Actualiza la app.'};
   try{const r=await PYMeta.remove(n.pid,n.vid,n.h);return{ok:true,already:!!r.already}}
   catch(e){return{ok:e&&e.code==='delete_unsupported'?null:false,msg:(e&&e.message)||'No se pudo borrar la publicación en '+PL(n.pid).name+'.'}}}
  return{ok:null,msg:`${PL(n.pid).name} está en modo de prueba: esta publicación nunca se subió a esa red, así que no se ejecuta borrado remoto. Si quieres, quítala del historial con «Quitar registro».`}}
 function noteNet(n,r){modal(`<div class="grab"></div><div class="empty" style="padding:6px 0 18px"><div class="eic">${I(r.ok===null?'info':'alert')}</div><b>${r.ok===null?'No se ejecuta borrado remoto':r.scope?'Falta el permiso de borrado':'No se pudo eliminar'}</b><span class="text-sm" style="max-width:34ch">${esc(r.msg)}</span></div>${r.scope?`<button class="cta mb-3" onclick="closeModal();S.tab='acc';render()">Ir a Cuentas para reconectar YouTube</button><button class="btn w-full" style="min-height:50px" onclick="closeModal()">Entendido</button>`:`<button class="cta" onclick="closeModal()">Entendido</button>`}`,1)}
 function delModal(id){const e=social.history().find(x=>x.id===id);if(!e)return;const L=e.nets.map((n,i)=>({n,i})).filter(x=>!x.n.removed);if(!L.length)return;
- const real=n=>(n.pid==='youtube'&&isRealYt(n))||isRealMt(n);
+ const real=n=>(n.pid==='youtube'&&isRealYt(n))||(n.pid==='facebook'&&isRealMt(n));
  modal(`<div class="grab"></div><h2 class="m-title mb-1">Eliminar de redes</h2><p class="text-sm t2 mb-3">Elige en qué redes quieres borrar «${esc(e.name)}». Solo se borra en las que marques.</p>
- <div id="dl" class="grid gap-2">${L.map(({n,i})=>`<label class="row" style="gap:12px;padding:12px;border:1px solid var(--bd);border-radius:14px"><span class="ico">${PL(n.pid).l}</span><span class="min-w-0 flex-1"><b class="block truncate">${PL(n.pid).name}</b><span class="ac-sp">${esc(n.h)} · ${real(n)?'se borra de verdad':n.pid==='x'?'se borra desde la app de X':isRealTt(n)?'solo se quita de tu historial':'modo de prueba'}</span></span><input type="checkbox" class="sw" data-i="${i}" ${real(n)?'checked':''}></label>`).join('')}</div>
+ <div id="dl" class="grid gap-2">${L.map(({n,i})=>`<label class="row" style="gap:12px;padding:12px;border:1px solid var(--bd);border-radius:14px"><span class="ico">${PL(n.pid).l}</span><span class="min-w-0 flex-1"><b class="block truncate">${PL(n.pid).name}</b><span class="ac-sp">${esc(n.h)} · ${real(n)?'se borra de verdad':n.pid==='x'?'se borra desde la app de X':n.pid==='instagram'?'se borra desde la app de Instagram':isRealTt(n)?'solo se quita de tu historial':'modo de prueba'}</span></span><input type="checkbox" class="sw" data-i="${i}" ${real(n)?'checked':''}></label>`).join('')}</div>
  <div class="grid grid-cols-2 gap-3 mt-4"><button class="btn" style="min-height:52px" onclick="closeModal()">Cancelar</button><button class="cta dangerbg" style="padding:13px" onclick="delRemote(${id})">Eliminar</button></div>`,1)}
 function netDelModal(id,i){const e=social.history().find(x=>x.id===id),n=e&&e.nets[i];if(!n)return;
+ if(n.pid==='instagram'||n.pid==='x')return manualDelModal(id,i);   /* Instagram y X: sin borrado remoto, aviso + enlace manual */
  if(isRealTt(n))return confirmModal('Quitar de tu historial',TT_DEL,`delRemoteNet(${id},${i})`);
  if(!((n.pid==='youtube'&&isRealYt(n))||isRealMt(n)))return netRemove(n).then(r=>noteNet(n,r));
  confirmModal('Eliminar de '+PL(n.pid).name,`Se borra el video en ${n.pid==='youtube'?'YouTube':PL(n.pid).name.replace(/ (Reels|Shorts)$/,'')} (${esc(n.h)}). Las demás redes no se tocan y no se puede deshacer.`,`delRemoteNet(${id},${i})`)}
 async function delRemoteNet(id,i){closeModal();const h=social.history(),e=h.find(x=>x.id===id),n=e&&e.nets[i];if(!n||n.removed)return;const nm=PL(n.pid).name;toast('Eliminando de '+nm+'…');const r=await netRemove(n);if(!r.ok){noteNet(n,r);return}if(r.local)dropTt(h,e,n);else n.removed=true;social.saveHistory(h);
  if(S.eid===id&&S.jobs)S.jobs.forEach(j=>{if(j.st==='ok'&&j.pid===n.pid&&j.h===n.h)Object.assign(j,{st:'del',label:'Eliminado',url:null,pct:0})});toast(r.local?'Quitado de tu historial ✓':'Eliminado de '+nm+' ✓','ok');render()}
 function delJobNet(i){const j=S.jobs[i],e=social.history().find(x=>x.id===S.eid);if(!j||!e)return;const k=e.nets.findIndex(n=>n.pid===j.pid&&n.h===j.h&&!n.removed);if(k>=0)netDelModal(e.id,k)}
-async function delRemote(id){const idx=[...document.querySelectorAll('#dl input:checked')].map(x=>+x.dataset.i);if(!idx.length)return toast('Elige al menos una red.','err');
+/* ---- Instagram y X: no hay borrado por API. Se muestra el aviso con enlace a la red y la opción de quitar solo el registro (se sincroniza con Supabase vía hist-sync.js) ---- */
+function manualUrl(n){const u=String(n.url||''),ok=n.pid==='instagram'?/^https:\/\/(www\.)?instagram\.com\//i:/^https:\/\/(www\.)?(x|twitter)\.com\//i;return ok.test(u)?u:(n.pid==='instagram'?'https://www.instagram.com/':'https://x.com/')}
+function manualGo(id,i){const e=social.history().find(x=>x.id===id),n=e&&e.nets[i];if(!n)return;const u=manualUrl(n),P=window.Capacitor&&Capacitor.Plugins;try{if(P&&P.Browser&&P.Browser.open)P.Browser.open({url:u});else window.open(u,'_blank','noopener')}catch{window.open(u,'_blank','noopener')}}
+function manualDelModal(id,i){const e=social.history().find(x=>x.id===id),n=e&&e.nets[i];if(!n)return;const ig=n.pid==='instagram',nm=ig?'Instagram':'X';
+ modal(`<div class="grab"></div><div class="flex items-center gap-3 mb-3"><span class="ico">${PL(n.pid).l}</span><h2 class="m-title">Eliminar en ${nm}</h2></div>
+ <p class="text-sm mb-2">${ig?'Por políticas de la API de Instagram, no es posible eliminar publicaciones automáticamente desde aquí. Debes borrarla desde la app de Instagram.':'Esta publicación se realizó desde la app de X, por lo que no es posible eliminarla automáticamente. Debes borrarla desde la app o web de X.'}</p>
+ <p class="text-xs t3 mb-4">Puedes quitar el registro de la app después de borrarla.</p>
+ <button class="cta mb-3" onclick="manualGo(${id},${i})">Ir a ${nm} ↗</button>
+ <button class="btn w-full mb-2" style="min-height:50px" onclick="manualDrop(${id},${i})">${I('trash','sm')} Quitar registro del historial</button>
+ <button class="btn w-full" style="min-height:44px;background:transparent;border-color:transparent" onclick="closeModal()">Cerrar</button>`,1)}
+function manualDrop(id,i){const h=social.history(),e=h.find(x=>x.id===id),n=e&&e.nets[i];if(!n)return closeModal();dropTt(h,e,n);social.saveHistory(h);
+ if(S.eid===id&&S.jobs)S.jobs.forEach(j=>{if(j.st==='ok'&&j.pid===n.pid&&j.h===n.h)Object.assign(j,{st:'del',label:'Eliminado',url:null,pct:0})});closeModal();toast('Registro quitado del historial','ok');render()}
+/* Botón inferior «Eliminar de redes»: YouTube/TikTok/Facebook siguen su flujo; si hay Instagram o X marcados no se intenta borrado remoto y se muestra el aviso manual */
+async function delRemote(id){const e0=social.history().find(x=>x.id===id),isMan=n=>!!n&&!n.removed&&(n.pid==='instagram'||n.pid==='x');
+ const man=[...document.querySelectorAll('#dl input:checked')].map(x=>+x.dataset.i).filter(i=>isMan(e0&&e0.nets[i]));
+ if(!man.length)return delRemoteApi(id);
+ const first=e0.nets[man[0]];man.forEach(i=>{const c=document.querySelector('#dl input[data-i="'+i+'"]');if(c)c.checked=false});
+ const keys=[...document.querySelectorAll('#dl input:checked')].map(x=>{const n=e0.nets[+x.dataset.i];return n.pid+'|'+n.h});
+ if(!keys.length)return manualDelModal(id,man[0]);
+ await delRemoteApi(id);
+ const e1=social.history().find(x=>x.id===id);if(!e1)return;
+ const allOk=keys.every(k=>{const n=e1.nets.find(x=>x.pid+'|'+x.h===k);return !n||n.removed});   /* si alguna red falló, se deja visible el resultado de esa */
+ const k=e1.nets.findIndex(n=>n.pid===first.pid&&n.h===first.h&&!n.removed);
+ if(allOk&&k>=0)manualDelModal(id,k)}
+async function delRemoteApi(id){const idx=[...document.querySelectorAll('#dl input:checked')].map(x=>+x.dataset.i);if(!idx.length)return toast('Elige al menos una red.','err');
  closeModal();const h=social.history(),e=h.find(x=>x.id===id);if(!e)return;toast('Eliminando…');
  const res=[];for(const i of idx){const n=e.nets[i];if(!n||n.removed)continue;const r=await netRemove(n);res.push({n,r});if(r.ok&&!r.local)n.removed=true}
  res.forEach(x=>{if(x.r.local)dropTt(h,e,x.n)});
