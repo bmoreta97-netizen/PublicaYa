@@ -16,6 +16,10 @@ type Res = { pid: string; handle: string; ok: boolean; error?: string; url?: str
 
 const short = (s: string, n = 90) => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
 
+/** tags siempre como arreglo: arreglo tal cual; texto ("#a #b" o "a,b") separado por comas/espacios; otro tipo → []. */
+const tagList = (v: unknown): string[] =>
+  Array.isArray(v) ? v.map((x) => String(x)).filter(Boolean) : typeof v === "string" ? v.split(/[,\s]+/).filter(Boolean) : [];
+
 /** Llama a otra función de PublicaYa en nombre del usuario. */
 async function callFn(name: string, uid: string, body: unknown) {
   const r = await fetch(`${env("SUPABASE_URL")}/functions/v1/${name}`, {
@@ -83,7 +87,7 @@ async function runOne(row: any): Promise<Res[]> {
   const uid: string = row.user_id, nets: Net[] = Array.isArray(row.nets) ? row.nets : [];
   const key = String(row.video_path || "");
   const res: Res[] = [];
-  const txt = (n: Net) => ({ title: n.text?.title || row.title || "Video", desc: n.text?.desc ?? row.description ?? "", tags: n.text?.tags || [] });
+  const txt = (n: Net) => ({ title: n.text?.title || row.title || "Video", desc: n.text?.desc ?? row.description ?? "", tags: tagList(n.text?.tags) });
   const errOf = (r: { status: number; j: any }) => short(r.j?.message || r.j?.error || `error ${r.status}`, 300);
   const failAll = (msg: string) => nets.map((n) => ({ pid: n.pid, handle: n.handle || "", ok: false, error: msg }));
 
