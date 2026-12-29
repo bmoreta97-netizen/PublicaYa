@@ -5,10 +5,11 @@
 // (x-cron-secret + x-act-as, ver userFrom en _shared/util.ts), así no se duplica su lógica.
 // Secretos (solo en Supabase → Edge Functions → Secrets): CRON_SECRET, FCM_PROJECT_ID, FCM_CLIENT_EMAIL, FCM_PRIVATE_KEY.
 import { admin, cors, env, fail, Fail, json, safeEq } from "../_shared/util.ts";
-import { deleteObject, headSize, ownsKey, r2Client } from "../_shared/r2.ts";
+import { deleteObject, headSize, keyOf, MAX_R2_BYTES, ownsKey, r2Client } from "../_shared/r2.ts";
 
 const NAME: Record<string, string> = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook", x: "X" };
-const BUDGET_MS = 110_000; // margen bajo el límite de tiempo de la función; lo que no alcance queda 'pending' para la siguiente corrida
+const BUDGET_MS = 40_000; // no se empieza un registro nuevo pasado este tiempo (queda 'pending' para la siguiente corrida)
+const ROW_MS = 100_000; // máximo que se espera a las redes de un registro; pasado esto se cierra el registro igual (BUDGET_MS + ROW_MS queda bajo el límite de la función)
 const MAX_PER_RUN = 10;
 
 type Net = { pid: string; handle?: string; account_id?: string; privacy?: string; text?: { title?: string; desc?: string; tags?: string[] } };
@@ -96,8 +97,12 @@ async function runOne(row: any): Promise<Res[]> {
   try { size = await headSize(r2Client(), key); } catch (e) { return failAll(`No se pudo leer el video en R2: ${short((e as Error).message, 200)}`); }
   if (!size) return failAll("El video programado ya no está en R2 (venció o se borró). Vuelve a programarlo.");
 
+  // Todas las redes salen EN PARALELO (Promise.allSettled); cada una guarda su resultado en `res` y un fallo no frena a las demás.
+  const tasks: Promise<void>[] = [];
+  let metaCopy = ""; // copia del video para meta-publish (borra el objeto que recibe cuando todo sale bien: así no le quita el video a YouTube/TikTok)
+
   // YouTube y TikTok leen el video de R2 por su clave
-  for (const n of nets.filter((x) => x.pid === "youtube" || x.pid === "tiktok")) {
+  for (const n of nets.filter((x) => x.pid === "youtube" || x.pid === "tiktok")) tasks.push((async () => {
     const h = n.handle || "";
     try {
       if (!n.account_id) throw new Fail("no_account", `La cuenta de ${NAME[n.pid]} no estaba identificada. Vuelve a programarlo.`);
@@ -112,16 +117,25 @@ async function runOne(row: any): Promise<Res[]> {
         res.push({ pid: "tiktok", handle: h, ok: true, url: r.j.url, ttid: r.j.publish_id });
       }
     } catch (e) { res.push({ pid: n.pid, handle: h, ok: false, error: short((e as Error).message, 300) }); }
-  }
+  })());
 
   // Instagram + Facebook: una sola llamada a meta-publish (descarga el video con una URL firmada de R2)
   const metas = nets.filter((x) => x.pid === "instagram" || x.pid === "facebook");
-  if (metas.length) {
+  if (metas.length) tasks.push((async () => {
     try {
+      // copia dentro de R2 (server-side, sin descargar) con su propia reserva de cupo
+      const c = r2Client(), copyKey = keyOf(uid, "mp4");
+      const rv = await admin().rpc("r2_reserve", { p_key: copyKey, p_size: size, p_max: MAX_R2_BYTES });
+      if (rv.error || !rv.data?.ok) throw new Fail("r2_full", "El almacenamiento temporal está lleno. Inténtalo más tarde.", 507);
+      metaCopy = copyKey;
+      const cp = await c.aws.fetch(`${c.base}/${copyKey}`, { method: "PUT", headers: { "x-amz-copy-source": `/${env("R2_BUCKET_NAME")}/${key}` } });
+      const cb = await cp.text().catch(() => "");
+      if (!cp.ok || /<Error>/i.test(cb)) throw new Fail("r2_error", `R2 no pudo preparar la copia para Meta (${cp.status}).`, 502);
+      await admin().from("r2_temp_files").update({ status: "active", expires_at: new Date(Date.now() + 2 * 3600e3).toISOString() }).eq("object_key", copyKey);
       const ig = metas.find((m) => m.pid === "instagram"), fb = metas.find((m) => m.pid === "facebook");
       const cap = (n?: Net) => { if (!n) return ""; const t = txt(n); return [t.desc || t.title, (t.tags || []).map((x) => "#" + String(x).replace(/^#/, "")).join(" ")].filter(Boolean).join("\n\n").slice(0, 2200); };
       const r = await callFn("meta-publish", uid, {
-        r2_key: key, caption: cap(ig || fb), targets: metas.map((m) => m.pid), app_ws: row.workspace_id || "",
+        r2_key: copyKey, caption: cap(ig || fb), targets: metas.map((m) => m.pid), app_ws: row.workspace_id || "",
         instagram_account_id: ig?.account_id, facebook_account_id: fb?.account_id,
       });
       const out = r.j?.results || {};
@@ -133,12 +147,21 @@ async function runOne(row: any): Promise<Res[]> {
     } catch (e) {
       for (const n of metas) if (!res.find((x) => x.pid === n.pid)) res.push({ pid: n.pid, handle: n.handle || "", ok: false, error: short((e as Error).message, 300) });
     }
-  }
+  })());
 
   // X (u otra red) no se puede publicar desde el servidor
   for (const n of nets) if (!["youtube", "tiktok", "instagram", "facebook"].includes(n.pid))
     res.push({ pid: n.pid, handle: n.handle || "", ok: false, error: `${NAME[n.pid] || n.pid} solo se puede publicar desde la app.` });
-  return res;
+
+  // Se espera a todas (o hasta ROW_MS). Lo que no respondió a tiempo se marca como fallo sin confirmar, para poder cerrar el registro igual.
+  let timer = 0;
+  await Promise.race([Promise.allSettled(tasks), new Promise((r) => { timer = setTimeout(r, ROW_MS) as unknown as number; })]);
+  clearTimeout(timer);
+  const out = res.slice(); // las tareas rezagadas ya no modifican este resultado
+  for (const n of nets) if (!out.some((x) => x.pid === n.pid))
+    out.push({ pid: n.pid, handle: n.handle || "", ok: false, error: `${NAME[n.pid] || n.pid} no confirmó a tiempo. Revisa tu cuenta por si ya se publicó.` });
+  if (metaCopy) await dropR2(admin(), metaCopy); // la copia de Meta (si meta-publish ya la borró, no pasa nada)
+  return out;
 }
 
 /** Borra el video de R2 y libera su cupo en r2_temp_files. */
@@ -183,24 +206,27 @@ Deno.serve(async (req) => {
       if (!row) continue;
       let res: Res[] = [];
       try {
-        res = await runOne(row); // b)
+        res = await runOne(row); // b) redes en paralelo
       } catch (e) {
         res = (Array.isArray(row.nets) ? row.nets : []).map((n: Net) => ({ pid: n.pid, handle: n.handle || "", ok: false, error: short((e as Error).message, 300) }));
       }
-      await addHistory(sb, row, res); // c)
       const bad = res.filter((r) => !r.ok), good = res.filter((r) => r.ok);
       if (!res.length) { const g = { pid: "", handle: "", ok: false, error: "No había redes para publicar." }; res.push(g); bad.push(g); }
+      // Primero lo más importante (estado y aviso); cada paso va aislado para que un fallo no impida los siguientes.
+      const step = async (f: () => Promise<unknown>) => { try { await f(); } catch (e) { console.error("paso", (e as Error).message); } };
       if (!bad.length) { // d)
-        await sb.from("scheduled_posts").update({ status: "done", error_message: null }).eq("id", row.id);
-        await dropR2(sb, row.video_path); // se borra de R2
-        await push(sb, row.user_id, "PublicaYa ✓", `Tu video se publicó en ${good.map((r) => NAME[r.pid] || r.pid).join(", ")}.`, { type: "scheduled_done", id: row.id }); // e)
+        await step(() => sb.from("scheduled_posts").update({ status: "done", error_message: null }).eq("id", row.id));
+        await step(() => addHistory(sb, row, res)); // c)
+        await step(() => dropR2(sb, row.video_path)); // se borra de R2
+        await step(() => push(sb, row.user_id, "PublicaYa ✓", `Tu video se publicó en ${good.map((r) => NAME[r.pid] || r.pid).join(", ")}.`, { type: "scheduled_done", id: row.id })); // e)
       } else {
         const msg = bad.map((r) => `${NAME[r.pid] || r.pid || "General"}: ${r.error}`).join(" | ");
-        await sb.from("scheduled_posts").update({ status: "failed", error_message: msg }).eq("id", row.id);
+        await step(() => sb.from("scheduled_posts").update({ status: "failed", error_message: msg }).eq("id", row.id));
+        await step(() => addHistory(sb, row, res)); // las redes que sí salieron bien quedan en el historial
         // el video no se borra aún (por si lo revisas), pero se acorta su vida en R2 a 24 h para no ocupar cupo
-        await sb.from("r2_temp_files").update({ expires_at: new Date(Date.now() + 24 * 3600e3).toISOString() }).eq("object_key", row.video_path).eq("status", "active");
+        await step(() => sb.from("r2_temp_files").update({ expires_at: new Date(Date.now() + 24 * 3600e3).toISOString() }).eq("object_key", row.video_path).eq("status", "active"));
         const names = bad.map((r) => NAME[r.pid] || r.pid || "las redes");
-        await push(sb, row.user_id, "Error al publicar", `No se pudo subir a ${names.join(", ")}: ${short(bad[0].error || "error desconocido", 80)}.`, { type: "scheduled_failed", id: row.id });
+        await step(() => push(sb, row.user_id, "Error al publicar", `No se pudo subir a ${names.join(", ")}: ${short(bad[0].error || "error desconocido", 80)}.`, { type: "scheduled_failed", id: row.id }));
       }
       summary.push({ id: row.id, ok: good.length, failed: bad.length });
     }
