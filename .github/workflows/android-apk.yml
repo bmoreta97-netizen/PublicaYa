@@ -105,7 +105,8 @@ jobs:
         run: python3 scripts/release-android.py check
       - name: AAB firmado - aviso si falta el keystore
         if: env.HAS_KEYSTORE != 'true'
-        run: echo "::notice::AAB de release omitido: faltan los secretos ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS y/o ANDROID_KEY_PASSWORD. El APK debug sí se generó."
+        run: |
+          echo "::notice::AAB de release omitido: faltan los secretos ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS y/o ANDROID_KEY_PASSWORD. El APK debug sí se generó."
       - name: AAB firmado - preparar keystore
         if: env.HAS_KEYSTORE == 'true'
         env:
