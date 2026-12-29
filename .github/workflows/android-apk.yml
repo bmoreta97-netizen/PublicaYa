@@ -2,11 +2,21 @@ name: Construir app Android (APK)
 # Ejecútalo a mano: pestaña Actions -> "Construir app Android (APK)" -> Run workflow
 on:
   workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Versión visible (versionName), p. ej. 1.0.3. El versionCode sube solo (número de ejecución)."
+        required: false
+        default: "1.0"
 permissions:
   contents: read
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      # El AAB firmado solo se genera si ya creaste el keystore y subiste los 4 secretos.
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: ${{ inputs.version_name || '1.0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,10 +52,8 @@ jobs:
           test -n "$f" || { echo "::error::No se creó XSharePlugin.java (falta scripts/xshare-android.py en el repositorio)."; exit 1; }
           grep -rq 'registerPlugin(XSharePlugin.class)' android/app/src/main/java || { echo "::error::XSharePlugin no quedó registrado en MainActivity."; exit 1; }
           echo "Plugin XShare listo: $f"
-      - name: Permiso de alarmas exactas (avisos con la app cerrada)
-        run: |
-          grep -q 'USE_EXACT_ALARM' android/app/src/main/AndroidManifest.xml || sed -i 's#<application#<uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />\n    <application#' android/app/src/main/AndroidManifest.xml
-          grep -n 'EXACT_ALARM' android/app/src/main/AndroidManifest.xml
+      # (Se quitó el paso de alarmas exactas: Google Play solo permite USE_EXACT_ALARM a apps de despertador/calendario.
+      #  Los avisos programados salen por servidor + push FCM.)
       - name: Icono y color de las notificaciones (marca de PublicaYa)
         run: |
           pip install --quiet pillow
@@ -56,6 +64,8 @@ jobs:
         run: |
           grep -q 'USE_BIOMETRIC' android/app/src/main/AndroidManifest.xml || sed -i 's#<application#<uses-permission android:name="android.permission.USE_BIOMETRIC" />\n    <application#' android/app/src/main/AndroidManifest.xml
           grep -n 'USE_BIOMETRIC' android/app/src/main/AndroidManifest.xml
+      - name: Google Play - permisos, allowBackup, targetSdk 36 y versión
+        run: python3 scripts/release-android.py patch
       - name: Copiar la web al proyecto
         run: npx cap sync android
       - name: Firebase (notificaciones push) - copiar google-services.json
@@ -91,6 +101,53 @@ jobs:
         with:
           name: PublicaYa-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Google Play - imprimir SDK y manifiesto fusionado (falla si no cumple)
+        run: python3 scripts/release-android.py check
+      - name: AAB firmado - aviso si falta el keystore
+        if: env.HAS_KEYSTORE != 'true'
+        run: echo "::notice::AAB de release omitido: faltan los secretos ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS y/o ANDROID_KEY_PASSWORD. El APK debug sí se generó."
+      - name: AAB firmado - preparar keystore
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass:env KS_PASS -alias "$KS_ALIAS" >/dev/null || { echo "::error::El keystore no abre con esa contraseña o no tiene el alias indicado."; exit 1; }
+          echo "Keystore OK (alias $KS_ALIAS)"
+      - name: AAB firmado - compilar bundleRelease
+        if: env.HAS_KEYSTORE == 'true'
+        working-directory: android
+        run: |
+          for intento in 1 2 3 4; do
+            ./gradlew bundleRelease --no-daemon && exit 0
+            echo "Intento $intento falló (probable límite 429 de Maven). Reintentando en $((intento*45)) s..."
+            sleep $((intento*45))
+          done
+          exit 1
+      - name: AAB firmado - revisar manifiesto de release
+        if: env.HAS_KEYSTORE == 'true'
+        run: python3 scripts/release-android.py check
+      - name: AAB firmado - firmar con la clave de subida
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          aab=android/app/build/outputs/bundle/release/app-release.aab
+          test -f "$aab" || { echo "::error::No se generó $aab"; exit 1; }
+          jarsigner -keystore "$RUNNER_TEMP/release.jks" -storepass:env KS_PASS -keypass:env KEY_PASS -sigalg SHA256withRSA -digestalg SHA-256 "$aab" "$KS_ALIAS"
+          jarsigner -verify "$aab" | head -3
+          cp "$aab" "PublicaYa-v${VERSION_NAME}-${VERSION_CODE}.aab"
+          rm -f "$RUNNER_TEMP/release.jks"
+      - name: AAB firmado - subir artefacto
+        if: env.HAS_KEYSTORE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PublicaYa-AAB-firmado
+          path: PublicaYa-v*.aab
       - uses: actions/upload-artifact@v4
         with:
           name: Iconos-aplicados
