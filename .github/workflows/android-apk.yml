@@ -37,6 +37,11 @@ jobs:
           cp -r android-res/. android/app/src/main/res/
           python3 scripts/brand-android.py
           echo "Iconos aplicados:"; ls -la android/app/src/main/res/mipmap-xxxhdpi/
+      - name: Logo de alto contraste (blanco #FFFFFF y P negra #000000; se omite si assets/logo-theme.txt dice classic)
+        run: |
+          pip install --quiet pillow
+          python3 scripts/make-logo-contrast.py --android android/app/src/main/res --web public/icons --play out/play-store-icon-512.png
+          if [ "$(tr -d '[:space:]' < assets/logo-theme.txt)" != "classic" ]; then grep -rn 'ic_launcher_background' android/app/src/main/res/values*/ || true; cat android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml || true; fi
       - name: Icono de las notificaciones (logo de PublicaYa)
         run: |
           test -f android-notif/drawable/ic_stat_publicaya.xml || { echo "::error::Falta android-notif/drawable/ic_stat_publicaya.xml (icono de notificaciones). Sube el proyecto completo al repositorio."; exit 1; }
@@ -153,3 +158,10 @@ jobs:
         with:
           name: Iconos-aplicados
           path: android/app/src/main/res/mipmap-xxxhdpi/
+      - name: Icono de Google Play (512x512)
+        run: test -f out/play-store-icon-512.png || echo "logo classic: sin icono nuevo para Play"
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('out/play-store-icon-512.png') != ''
+        with:
+          name: Icono-Google-Play-512
+          path: out/play-store-icon-512.png
