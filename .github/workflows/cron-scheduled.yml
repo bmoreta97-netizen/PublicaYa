@@ -3,7 +3,20 @@ name: Publicar programadas (cron)
 on:
   schedule:
     - cron: "*/5 * * * *"   # cada 5 minutos (GitHub puede retrasarlo algunos minutos)
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      selftest_fail:
+        description: "PRUEBA de reintentos (no toca ninguna cola ni red). Cuántos intentos fallan a propósito: 0, 1, 2, 3... Déjalo vacío para una corrida normal."
+        required: false
+        default: ""
+      selftest_code:
+        description: "Código del fallo simulado (por defecto upload_failed = temporal, se reintenta). Prueba también auth_expired = NO se reintenta."
+        required: false
+        default: "upload_failed"
+      test_fail:
+        description: "Corrida REAL con fallos simulados: los primeros N intentos (1 a 3) de cada red fallan SIN publicar. Déjalo vacío para una corrida normal."
+        required: false
+        default: ""
 
 jobs:
   run:
@@ -13,11 +26,25 @@ jobs:
       - name: Llamar a process-scheduled
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SELFTEST_FAIL: ${{ inputs.selftest_fail }}
+          SELFTEST_CODE: ${{ inputs.selftest_code }}
+          TEST_FAIL: ${{ inputs.test_fail }}
         run: |
+          body='{}'
+          if [ -n "$SELFTEST_FAIL" ]; then
+            [[ "$SELFTEST_FAIL" =~ ^[0-9]+$ ]] || { echo "selftest_fail debe ser un número"; exit 1; }
+            code="${SELFTEST_CODE:-upload_failed}"
+            [[ "$code" =~ ^[a-z0-9_]+$ ]] || { echo "selftest_code no es válido"; exit 1; }
+            body="{\"selftest\":{\"fail\":$SELFTEST_FAIL,\"code\":\"$code\"}}"
+          elif [ -n "$TEST_FAIL" ]; then
+            [[ "$TEST_FAIL" =~ ^[0-9]+$ ]] || { echo "test_fail debe ser un número"; exit 1; }
+            body="{\"test_fail\":$TEST_FAIL}"
+          fi
+          echo "Cuerpo enviado: $body"
           code=$(curl -sS -o out.json -w "%{http_code}" -X POST \
             "https://bvpddjyzjjirpgwyeuxw.supabase.co/functions/v1/process-scheduled" \
             -H "x-cron-secret: $CRON_SECRET" \
             -H "Content-Type: application/json" \
-            --max-time 150 -d '{}')
+            --max-time 150 -d "$body")
           cat out.json; echo
           [ "$code" -lt 300 ] || { echo "HTTP $code"; exit 1; }
