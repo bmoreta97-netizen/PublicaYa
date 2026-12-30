@@ -73,6 +73,101 @@ jobs:
         run: npx cap sync android
       - name: Firebase (notificaciones push) - copiar google-services.json
         run: |
-          test -f google-services.json || { echo "::error::Falta google-services.json en la raíz del repositorio (junto a capacitor.config.json). Sube el archivo y vuelve a ejecutar."; exit 1; }
+          if [ ! -f google-services.json ]; then
+            echo "::error::Falta google-services.json en la raíz del repositorio."
+            exit 1
+          fi
           cp google-services.json android/app/google-services.json
-          grep -qi 'push-notifications' android/capacitor.settings.gradle || { echo "::error::Falta el plugin @capacitor/push-notifications en el
+          if ! grep -qi 'push-notifications' android/capacitor.settings.gradle; then
+            echo "::error::Falta el plugin @capacitor/push-notifications en el APK."
+            exit 1
+          fi
+          grep -q 'com.google.gms.google-services' android/app/build.gradle android/build.gradle || echo "::warning::No se vio el plugin google-services de Gradle."
+          echo "google-services.json listo:"
+          grep -o '"package_name": *"[^"]*"' android/app/google-services.json || true
+      - name: Comprobar que el APK lleva el logo, el enlace del correo y la web nueva
+        run: |
+          grep -q 'android:scheme="publicaya"' android/app/src/main/AndroidManifest.xml || { echo "::error::Falta el enlace publicaya:// en el APK (revisa el paso del enlace del correo)."; exit 1; }
+          grep -q "publicaya://auth" android/app/src/main/assets/public/cloud.js || { echo "::error::La web que lleva el APK es vieja: falta public/cloud.js nuevo."; exit 1; }
+          grep -qi 'filesystem' android/capacitor.settings.gradle && grep -qi 'share' android/capacitor.settings.gradle || { echo "::error::Faltan los plugins Filesystem y Share en el APK (exportar CSV). Sube el package.json nuevo."; exit 1; }
+          grep -qi 'biometric' android/capacitor.settings.gradle || { echo "::error::Falta el plugin de huella (@aparajita/capacitor-biometric-auth) en el APK. Sube el package.json nuevo al repositorio y vuelve a ejecutar."; exit 1; }
+          grep -q 'ic_stat_publicaya' android/app/src/main/assets/capacitor.config.json || { echo "::error::El APK no lleva el icono de notificaciones (smallIcon)."; exit 1; }
+          test -f android/app/src/main/res/drawable-xxxhdpi/ic_stat_publicaya.png || { echo "::error::Falta el recurso ic_stat_publicaya en el APK."; exit 1; }
+          grep -o "const APP_V='[0-9]*'" android/app/src/main/assets/public/index.html
+          echo "Icono aplicado:"; md5sum android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png android-res/mipmap-xxxhdpi/ic_launcher.png
+      - name: Cache de Gradle (descargas más rápidas y menos errores)
+        uses: gradle/actions/setup-gradle@v4
+      - name: Compilar APK (reintenta si Maven limita las descargas)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          for intento in 1 2 3 4; do
+            ./gradlew assembleDebug --no-daemon && exit 0
+            echo "Intento $intento falló (probable límite 429 de Maven). Reintentando en $((intento*45)) s..."
+            sleep $((intento*45))
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PublicaYa-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Google Play - imprimir SDK y manifiesto fusionado (falla si no cumple)
+        run: python3 scripts/release-android.py check
+      - name: AAB firmado - aviso si falta el keystore
+        if: env.HAS_KEYSTORE != 'true'
+        run: |
+          echo "::notice::AAB de release omitido: faltan los secretos ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS y/o ANDROID_KEY_PASSWORD. El APK debug sí se generó."
+      - name: AAB firmado - preparar keystore
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass:env KS_PASS -alias "$KS_ALIAS" >/dev/null || { echo "::error::El keystore no abre con esa contraseña o no tiene el alias indicado."; exit 1; }
+          echo "Keystore OK (alias $KS_ALIAS)"
+      - name: AAB firmado - compilar bundleRelease
+        if: env.HAS_KEYSTORE == 'true'
+        working-directory: android
+        run: |
+          for intento in 1 2 3 4; do
+            ./gradlew bundleRelease --no-daemon && exit 0
+            echo "Intento $intento falló (probable límite 429 de Maven). Reintentando en $((intento*45)) s..."
+            sleep $((intento*45))
+          done
+          exit 1
+      - name: AAB firmado - revisar manifiesto de release
+        if: env.HAS_KEYSTORE == 'true'
+        run: python3 scripts/release-android.py check
+      - name: AAB firmado - firmar con la clave de subida
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          aab=android/app/build/outputs/bundle/release/app-release.aab
+          test -f "$aab" || { echo "::error::No se generó $aab"; exit 1; }
+          jarsigner -keystore "$RUNNER_TEMP/release.jks" -storepass:env KS_PASS -keypass:env KEY_PASS -sigalg SHA256withRSA -digestalg SHA-256 "$aab" "$KS_ALIAS"
+          jarsigner -verify "$aab" | head -3
+          cp "$aab" "PublicaYa-v${VERSION_NAME}-${VERSION_CODE}.aab"
+          rm -f "$RUNNER_TEMP/release.jks"
+      - name: AAB firmado - subir artefacto
+        if: env.HAS_KEYSTORE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PublicaYa-AAB-firmado
+          path: PublicaYa-v*.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Iconos-aplicados
+          path: android/app/src/main/res/mipmap-xxxhdpi/
+      - name: Icono de Google Play (512x512)
+        run: |
+          test -f out/play-store-icon-512.png || echo "logo classic: sin icono nuevo para Play"
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('out/play-store-icon-512.png') != ''
+        with:
+          name: Icono-Google-Play-512
+          path: out/play-store-icon-512.png
