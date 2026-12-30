@@ -237,7 +237,8 @@ async function pushModal(){const st=await pushPerm(),on=LS.get('py_push')!=='0',
  <div class="dw-r static"><span class="dw-t"><b>Permiso del teléfono</b><small>${txt}</small></span></div></div>
  ${ok?`<button class="btn w-full" style="min-height:50px;margin-bottom:10px" onclick="DW.pushTest()">${I('bell','sm')} Enviar aviso de prueba</button>`:(st==='denied'?`<p class="text-xs t3 mb-4">Actívalas en Ajustes del teléfono &gt; Apps &gt; PublicaYa &gt; Notificaciones.</p>`:st==='unsupported'?'':`<button class="cta mb-3" onclick="DW.pushPerm()">Permitir notificaciones</button>`)}
  <button class="btn w-full" style="min-height:50px" onclick="closeModal()">Cerrar</button>`,'top')}
-DW.pushSet=async v=>{LS.set('py_push',v?'1':'0');if(v)await askNotifPerm();toast(v?'Avisos activados':'Avisos desactivados',v?'ok':'')};
+DW.pushSet=async v=>{LS.set('py_push',v?'1':'0');if(v)await askNotifPerm();try{if(window.PYPush)v?await PYPush.on():await PYPush.off()}catch{}   /* servidor: quita o vuelve a registrar el token de este dispositivo en device_tokens */
+ toast(v?'Avisos activados':'Avisos desactivados',v?'ok':'')};
 DW.pushPerm=async()=>{await askNotifPerm();pushModal()};
 DW.pushTest=async()=>{if(!_sn)return;if(LS.get('py_push')==='0')return toast('Activa los avisos primero.','err');await _sn('PublicaYa · Aviso de prueba','¡Listo! Así verás los avisos de tus publicaciones.');toast('Aviso enviado ✓','ok')};
 
@@ -273,7 +274,7 @@ function plansModal(){const pro=plan()==='pro',ck=t=>`<li>${I('check','sm')}${t}
  <div class="dw-pl ${pro?'':'cur'}"><div class="flex items-center justify-between"><b>Free</b>${pro?'':'<span class="badge">Plan actual</span>'}</div><div class="text-sm t2" style="margin-top:2px">$0 · para probar</div>
   <ul>${ck('3 publicaciones de prueba')}${ck('Programar publicaciones')}${ck('1 cuenta por red')}</ul></div>
  <div class="dw-pl gold ${pro?'cur':''}"><div class="flex items-center justify-between"><b>Pro</b>${pro?'<span class="badge pro">Plan actual</span>':''}</div><div class="text-sm t2" style="margin-top:2px">$12 al mes · cancela cuando quieras</div>
-  <ul>${ck('Publicaciones ilimitadas')}${ck('FFmpeg de máxima calidad y subtítulos')}${ck('IA para títulos y hashtags')}${ck('Workspaces y varias cuentas por red')}${ck('Métricas y exportar a Excel')}</ul></div>
+  <ul>${ck('Publicaciones ilimitadas')}${ck('Subtítulos automáticos y encuadre 9:16')}${ck('IA para títulos y hashtags')}${ck('Workspaces y varias cuentas por red')}${ck('Métricas y exportar a Excel')}</ul></div>
  ${pro?`<p class="text-xs t3 mb-4">${PLAN_TEST()?'Estás en modo de pruebas: puedes volver a Free cuando quieras.':'Para cancelar o cambiar tu suscripción, hazlo desde el método de pago con el que contrataste Pro. Pronto podrás gestionarla aquí.'}</p>${PLAN_TEST()?`<button class="btn w-full" style="min-height:50px;margin-bottom:10px" onclick="DW.toFree()">Volver a Free (prueba)</button>`:''}`
  :`<button class="cta gold" style="margin-bottom:10px" onclick="upgrade()">${I('crown')} Actualizar a Pro · $12/mes</button>`}
  <button class="btn w-full" style="min-height:50px" onclick="closeModal()">Cerrar</button>`)}
@@ -314,9 +315,9 @@ DW.fbSend=async()=>{const t=$('#fbt').value,m=($('#fbm').value||'').trim();
 function helpModal(){
  const Q=[['¿Cómo publico un video?','En Estudio sigues 4 pasos: eliges el video o las imágenes, marcas las redes, escribes título, descripción y hashtags, y tocas Publicar (o programas la fecha y hora).'],
   ['¿Cómo conecto mis redes?','Ve a la pestaña Cuentas y toca Conectar en cada red. Con el plan Pro puedes añadir varias cuentas por red y usar workspaces.'],
-  ['¿Cómo programo una publicación?','En el paso 4 elige Programar, escoge día y hora y guarda. Deja la app abierta: se publica a la hora exacta y, si una red falla, se reintenta 3 veces y te avisamos.'],
-  ['¿Qué pasa si falla una red?','Se reintenta sola hasta 3 veces. Si sigue fallando, aparece un aviso con la red afectada y un botón para reintentar solo esa red.'],
-  ['¿Qué incluye el plan Pro?','Publicaciones ilimitadas, calidad máxima con FFmpeg, subtítulos automáticos, IA para textos, workspaces, métricas y exportar a Excel.'],
+  ['¿Cómo programo una publicación?','La programación en segundo plano estará disponible próximamente. Por ahora, en el paso 4 usa «Ahora» para publicar al instante. Cuando se active, elegirás día y hora y se publicará sola desde el servidor, aunque cierres la app.'],
+  ['¿Qué pasa si falla una red?','Si el fallo es temporal (red saturada, límite momentáneo), se reintenta sola: 1 intento y hasta 2 reintentos, con una pausa corta. Si sigue fallando, o el error no se arregla solo (permiso, cuenta o límite diario), aparece un aviso con la red afectada y un botón para reintentar solo esa red.'],
+  ['¿Qué incluye el plan Pro?','Publicaciones ilimitadas, subtítulos automáticos y encuadre 9:16, IA para textos, workspaces, métricas y exportar a Excel.'],
   ['¿Cómo exporto mi historial?','Desde este menú: Configuración de la APK > Exportar historial, o en la pestaña Historial. Disponible en el plan Pro.'],
   ['¿Cómo borro mis datos?','En este menú: Soporte y legal > Eliminar mi cuenta y datos. Se pide una confirmación en dos pasos.']];
  modal(`<div class="grab"></div><div class="flex items-center gap-3" style="margin-bottom:6px"><span class="dw-i">${I('help')}</span><h2 class="m-title">Centro de ayuda</h2></div>
@@ -358,7 +359,11 @@ DW.delGo=async()=>{if(deleting)return;const inp=$('#dwdel');if(!inp||inp.value.t
   const sb=sbc(),u=Cloud.enabled&&Cloud.user();
   if(sb&&u){
    try{await Cloud.flush()}catch{}                                         /* nada pendiente por subir: evita que se vuelva a crear lo borrado */
-   try{const r=await sb.rpc('delete_my_account');if(!r.error)full=true}catch{}   /* borra también el acceso, si existe la función en Supabase */
+   {const ses=(await sb.auth.getSession()).data.session,cf=window.PY_CONFIG||{};let res,j=null;   /* Edge Function «delete-account»: borra Auth, tablas y archivos (R2 y Storage) */
+   try{res=await fetch(cf.SUPABASE_URL+'/functions/v1/delete-account',{method:'POST',headers:{Authorization:'Bearer '+(ses&&ses.access_token),apikey:cf.SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({confirm:true})});j=await res.json().catch(()=>null)}
+   catch{const x=new Error('Sin conexión con el servidor. Revisa tu internet e inténtalo otra vez.');x.py=1;throw x}
+   if(!res.ok||!j||j.ok===false){const x=new Error((j&&j.message)||('No se pudo eliminar la cuenta (error '+res.status+'). Si acabas de actualizar la app, despliega la función delete-account.'));x.py=1;throw x}
+   full=true}   /* borra también el acceso, si existe la función en Supabase */
    if(!full){try{await sb.from('user_state').delete().eq('user_id',u.id)}catch{}}}
   /* ajustes y datos locales (se conserva solo la marca de "intro vista") */
   Object.keys(localStorage).filter(k=>/^py_/.test(k)&&k!=='py_intro_seen').forEach(k=>LS.del(k));
@@ -366,5 +371,5 @@ DW.delGo=async()=>{if(deleting)return;const inp=$('#dwdel');if(!inp||inp.value.t
   deleting=false;
   modal(`<div class="grab"></div><div class="empty" style="padding:6px 0 16px"><div class="eic" style="color:var(--ok,#6EE7B7)">${I('check')}</div><b>${full?'Cuenta eliminada':'Datos eliminados'}</b><span class="text-sm" style="max-width:36ch">${full?'Borramos tu cuenta y tus datos. Gracias por usar PublicaYa.':'Borramos tus datos y cerramos tu sesión. El acceso (correo y contraseña) se elimina siguiendo el proceso de la página «Eliminar datos»; si quieres acelerarlo, escríbenos desde ahí.'}</span></div>
   ${full?'':`<a class="btn w-full" style="min-height:50px;margin-bottom:10px" href="eliminar-datos.html" target="_blank" rel="noopener">Ver cómo completar la eliminación</a>`}<button class="cta" onclick="closeModal()">Entendido</button>`,'center')}
- catch(e){deleting=false;toast('No se pudo completar la eliminación. Revisa tu conexión e inténtalo otra vez.','err');if(b){b.disabled=false;b.textContent='Eliminar todo'}}};
+ catch(e){deleting=false;toast(e&&e.py?e.message:'No se pudo completar la eliminación. Revisa tu conexión e inténtalo otra vez.','err');if(b){b.disabled=false;b.textContent='Eliminar todo'}}};
 })();

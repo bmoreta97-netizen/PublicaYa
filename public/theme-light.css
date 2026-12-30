@@ -163,3 +163,21 @@
 :root[data-theme="light"] .fb-tool.on{background:var(--grad);border-color:transparent;color:#fff}
 :root[data-theme="light"] .ps-d.on b,:root[data-theme="light"] .ps-d.on small{color:#fff}
 :root[data-theme="light"] .langtg,:root[data-theme="light"] .yt-rf{background:#fff}
+
+/* ===== v31 · tema claro: tarjetas con fondo oscuro fijo (Portada, Formato y Encuadre, barra de subtítulos) ===== */
+/* Portada (tira de fotogramas): el fondo rgba(8,13,30,.55) y el color #C7D1FF de la hora eran fijos para el tema oscuro */
+:root[data-theme="light"] .cv-wrap{background:#F4F6FD;border-color:var(--bd2);box-shadow:inset 0 1px 0 #fff}
+:root[data-theme="light"] .cv-head b{color:var(--tx)}
+:root[data-theme="light"] .cv-time{color:#3A4690;background:rgba(76,95,224,.12)}
+:root[data-theme="light"] .cv-frames i{background-color:#DDE3F6}
+:root[data-theme="light"] .cv-cur{color:var(--t2)}
+/* Formato y Encuadre: no seleccionados claros; seleccionado azul marino con título y subtítulo en blanco */
+:root[data-theme="light"] .fmt button{background:#fff;border-color:var(--bd2);color:var(--t2)}
+:root[data-theme="light"] .fmt button b{color:var(--tx)}
+:root[data-theme="light"] .fmt button span{color:var(--t2)}
+:root[data-theme="light"] .fmt button.on{background:linear-gradient(135deg,#2B3A78,#1E2A5A);border-color:var(--ac);color:#fff;box-shadow:0 0 0 3px rgba(76,95,224,.18)}
+:root[data-theme="light"] .fmt button.on b{color:#fff}
+:root[data-theme="light"] .fmt button.on span{color:#DCE3FF}
+/* Controles de subtítulos (misma técnica de fondo oscuro fijo) */
+:root[data-theme="light"] .sbc>button,:root[data-theme="light"] .sbc>span,:root[data-theme="light"] .sbm{background:#fff;border-color:var(--bd2)}
+:root[data-theme="light"] .sbt{background:var(--bg2);border-color:var(--bd)}

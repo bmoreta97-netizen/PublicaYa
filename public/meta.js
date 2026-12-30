@@ -26,6 +26,7 @@ const MSG={
  meta_error:'Meta rechazó la solicitud. Inténtalo otra vez en unos minutos.',
  auth_expired:'Meta cerró el acceso a esta cuenta. Desconéctala y vuelve a conectarla.',
  not_connected:'No hay una cuenta de Instagram o Facebook conectada para publicar. Conéctala en la pestaña Cuentas.',
+ account_in_use:'Esa cuenta de Instagram o Facebook ya está vinculada a otro usuario de PublicaYa. Desvincúlala allí primero o conecta otra.',
  timeout:'Meta sigue procesando el video. Revisa tu perfil o Página en unos minutos antes de reintentar (puede que ya se haya publicado).',
  not_deployed:'Las funciones de Meta no están desplegadas en Supabase. Ejecuta el workflow «Desplegar funciones de Supabase».',
  offline:'Sin conexión con el servidor. Revisa tu internet o VPN e inténtalo otra vez.',
@@ -146,7 +147,7 @@ async function upload(media,p,onPct){
   try{await b.promise}finally{clearInterval(tick)}
   b.consumed.add(pid+'|'+acc);
   const r=b.res[pid];
-  if(!r||!r.ok){const e=new MtErr((r&&r.code)||'error',say(r&&r.code,r&&r.error));snap.mf[pid+'|'+acc]={t:Date.now(),e};throw e}
+  if(!r||!r.ok){const e=new MtErr((r&&r.code)||'error',say(r&&r.code,r&&r.error));if(e.code!=='meta_transient')snap.mf[pid+'|'+acc]={t:Date.now(),e};throw e}   /* meta_transient (límite de uso / error 5xx de Meta, ocurrió antes de publicar) SÍ se reintenta de verdad; el resto sigue protegido contra doble publicación */
   onPct(100);
   return{url:r.url||null,video_id:r.id||null}}
  finally{if(job)CLAIM.delete(job)}}

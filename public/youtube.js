@@ -28,6 +28,7 @@ const MSG={
  not_deployed:'Las funciones de YouTube no están desplegadas en Supabase. Mira docs/YOUTUBE.md (paso 5).',
  offline:'Sin conexión. Revisa tu internet e inténtalo otra vez.',
  no_account:'Esa cuenta de YouTube ya no está conectada. Conéctala de nuevo.',
+ account_in_use:'Esa cuenta de YouTube ya está vinculada a otro usuario de PublicaYa. Desvincúlala allí primero o conecta otra cuenta.',
  file_missing:'El video no llegó al servidor. Vuelve a intentarlo.',
  forbidden:'YouTube rechazó la subida (permisos o proyecto de Google sin verificar).',
  scope_stats:'Para ver las visualizaciones y me gustas reales de YouTube, desconecta y vuelve a conectar tu cuenta (se pide un permiso nuevo de solo lectura).'};

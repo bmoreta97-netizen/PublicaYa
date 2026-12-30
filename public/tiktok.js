@@ -24,6 +24,7 @@ const MSG={
  not_deployed:'Las funciones de TikTok no están desplegadas en Supabase. Ejecuta el workflow «Desplegar funciones de Supabase».',
  offline:'Sin conexión con el servidor: no se pudo llegar a Supabase desde este teléfono. Revisa tu internet o VPN e inténtalo otra vez.',
  no_account:'Esa cuenta de TikTok ya no está conectada. Conéctala de nuevo.',
+ account_in_use:'Esa cuenta de TikTok ya está vinculada a otro usuario de PublicaYa. Desvincúlala allí primero o conecta otra cuenta.',
  file_missing:'El video no llegó al servidor. Vuelve a intentarlo.',
  private_only:'En modo de prueba TikTok solo deja publicar a cuentas PRIVADAS. En TikTok: Perfil → Ajustes y privacidad → Privacidad → Cuenta privada.',
  rate_limit:'TikTok limitó las solicitudes por ahora. Espera unos minutos e inténtalo otra vez.',

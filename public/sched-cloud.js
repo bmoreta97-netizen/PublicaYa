@@ -89,12 +89,13 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)PYSched.re
 const PP=()=>g.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.PushNotifications;
 const native=()=>{try{return !!(g.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())}catch{return false}};
 let hooked=false,regFor=null,lastTok=null;
+const pushOff=()=>{try{return localStorage.getItem('py_push')==='0'}catch{return false}};   /* interruptor del menú lateral */
 async function saveTok(t){
- const u=uid();if(!u||!t)return;lastTok=t;const k=u+'|'+t;if(localStorage.getItem('py_fcm')===k)return;
+ const u=uid();if(!u||!t)return;lastTok=t;if(pushOff())return;const k=u+'|'+t;if(localStorage.getItem('py_fcm')===k)return;
  try{await rest('device_tokens?on_conflict=user_id,fcm_token',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:u,fcm_token:t,platform:'android',updated_at:new Date().toISOString()})});localStorage.setItem('py_fcm',k)}
  catch(e){console.warn('push token:',e&&e.message)}}
 async function initPush(){
- const P=PP();if(!P||!native()||!live())return;const u=uid();if(regFor===u)return;
+ const P=PP();if(!P||!native()||!live()||pushOff())return;const u=uid();if(regFor===u)return;
  try{
   let p=await P.checkPermissions();if(p.receive==='prompt'||p.receive==='prompt-with-rationale')p=await P.requestPermissions();
   if(p.receive!=='granted')return;
@@ -106,7 +107,19 @@ async function initPush(){
    try{await P.createChannel({id:'default',name:'Publicaciones',description:'Avisos de publicaciones programadas',importance:4,visibility:1,vibration:true})}catch{}}
   regFor=u;await P.register();if(lastTok)saveTok(lastTok)
  }catch(e){console.warn('push:',e&&e.message)}}
-g.PYPush={init:initPush};
+/* Token de ESTE dispositivo */
+const curTok=()=>{if(lastTok)return lastTok;try{const v=localStorage.getItem('py_fcm')||'',i=v.indexOf('|');return i>0?v.slice(i+1):''}catch{return''}};
+/* Quita ese token de device_tokens: el servidor deja de enviarle push. Lee la sesión de forma síncrona para poder llamarse justo antes de cerrar sesión. */
+function dropTok(){
+ const t=curTok(),u=uid();let jwt=null;
+ try{const k=Object.keys(localStorage).find(x=>/^sb-.*-auth-token$/.test(x));jwt=k?(JSON.parse(localStorage.getItem(k)).access_token||null):null}catch{}
+ try{localStorage.removeItem('py_fcm')}catch{}
+ regFor=null;
+ if(!t||!u||!jwt)return Promise.resolve();
+ return fetch(cfg().SUPABASE_URL+'/rest/v1/device_tokens?user_id=eq.'+u+'&fcm_token=eq.'+encodeURIComponent(t),{method:'DELETE',keepalive:true,headers:{Authorization:'Bearer '+jwt,apikey:cfg().SUPABASE_KEY}}).catch(()=>{})}
+g.PYPush={init:initPush,off:()=>dropTok(),on:async()=>{regFor=null;await initPush()}};
+/* Al cerrar sesión (por cualquier vía que use authService.signOut) se borra el token: no llegan push de una cuenta cerrada */
+try{if(typeof authService!=='undefined'&&authService.signOut){const _so=authService.signOut;authService.signOut=function(){dropTok();return _so.apply(authService,arguments)}}}catch{}
 setInterval(()=>{if(regFor!==uid())initPush()},8000);
 setTimeout(initPush,2500);
 })(window);
