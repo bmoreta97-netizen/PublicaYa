@@ -41,7 +41,11 @@ jobs:
         run: |
           pip install --quiet pillow
           python3 scripts/make-logo-contrast.py --android android/app/src/main/res --web public/icons --play out/play-store-icon-512.png
-          if [ "$(tr -d '[:space:]' < assets/logo-theme.txt)" != "classic" ]; then grep -rn 'ic_launcher_background' android/app/src/main/res/values*/ || true; cat android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml || true; fi
+          if [ "$(tr -d '[:space:]' < assets/logo-theme.txt 2>/dev/null)" != "classic" ]; then
+            sed -i 's|@mipmap/ic_launcher_background|@color/ic_launcher_background|g' android/app/src/main/res/mipmap-anydpi-v26/*.xml || true
+            grep -rn 'ic_launcher_background' android/app/src/main/res/values*/ || true
+            cat android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml || true
+          fi
       - name: Icono de las notificaciones (logo de PublicaYa)
         run: |
           test -f android-notif/drawable/ic_stat_publicaya.xml || { echo "::error::Falta android-notif/drawable/ic_stat_publicaya.xml (icono de notificaciones). Sube el proyecto completo al repositorio."; exit 1; }
