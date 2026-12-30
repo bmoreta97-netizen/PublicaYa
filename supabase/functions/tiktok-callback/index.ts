@@ -50,6 +50,7 @@ Deno.serve(async (req) => {
       if (ins.error && /avatar_url/.test(ins.error.message || "")) ins = await sb.from("social_accounts").insert(row).select("id").single(); // aún sin supabase/05-tiktok.sql
       if (ins.error) {
         const m = ins.error.message || "";
+        if (/account_in_use/.test(m)) throw new Fail("account_in_use", "Esa cuenta de TikTok ya está vinculada a otro usuario de PublicaYa.");
         if (/plan_limit_accounts/.test(m)) throw new Fail("plan_limit", "El plan Free permite 1 cuenta por red.");
         if (/app_ws/.test(m)) throw new Fail("db_setup", "Falta ejecutar supabase/03-youtube.sql.");
         throw new Fail("db_error", m);

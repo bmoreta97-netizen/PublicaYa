@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
 
     const scopes = ["pages_show_list", "pages_manage_posts", "pages_read_engagement", "instagram_basic", "instagram_content_publish"];
     const saved: string[] = [];
-    let skipped = 0;
+    let skipped = 0, inUse = 0; // inUse = cuentas de Meta que ya están vinculadas a OTRO usuario de PublicaYa (trigger account_in_use)
 
     const save = async (platform: "facebook" | "instagram", handle: string, externalId: string, avatar: string | null, token: string) => {
       const { data: ex } = await sb.from("social_accounts").select("id").eq("workspace_id", ws.id)
@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
           .insert({ user_id: st.user_id, workspace_id: ws.id, platform, handle, ...row }).select("id").single();
         if (ins.error) {
   console.error("social_accounts insert error:", platform, ins.error);
-  skipped++;
+  if (/account_in_use/.test(ins.error.message || "")) inUse++; else skipped++;
   return;
         }
         id = ins.data.id;
@@ -87,7 +87,7 @@ Deno.serve(async (req) => {
       const ig = p.instagram_business_account;
       if (ig?.id) await save("instagram", "@" + (ig.username || ig.id), ig.id, ig.profile_picture_url || null, p.access_token);
     }
-    if (!saved.length) return back(ret, { meta: "err", code: skipped ? "plan_limit" : "nothing_saved" });
+    if (!saved.length) return back(ret, { meta: "err", code: inUse && !skipped ? "account_in_use" : skipped ? "plan_limit" : "nothing_saved" });
     return back(ret, { meta: "ok", fb: String(saved.filter((x) => x === "facebook").length), ig: String(saved.filter((x) => x === "instagram").length) });
   } catch (e: any) {
     return back(ret, { meta: "err", code: e?.code === "meta_error" ? "meta_error" : "error" });

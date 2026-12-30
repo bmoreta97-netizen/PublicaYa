@@ -13,13 +13,44 @@ const ROW_MS = 100_000; // máximo que se espera a las redes de un registro; pas
 const MAX_PER_RUN = 10;
 
 type Net = { pid: string; handle?: string; account_id?: string; privacy?: string; text?: { title?: string; desc?: string; tags?: string[] } };
-type Res = { pid: string; handle: string; ok: boolean; error?: string; url?: string; id?: string; ttid?: string };
+type Res = { pid: string; handle: string; ok: boolean; error?: string; url?: string; id?: string; ttid?: string; tries?: string[] };
 
 const short = (s: string, n = 90) => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
 
 /** tags siempre como arreglo: arreglo tal cual; texto ("#a #b" o "a,b") separado por comas/espacios; otro tipo → []. */
 const tagList = (v: unknown): string[] =>
   Array.isArray(v) ? v.map((x) => String(x)).filter(Boolean) : typeof v === "string" ? v.split(/[,\s]+/).filter(Boolean) : [];
+
+/* ─────────────────────── reintentos ─────────────────────── */
+// 1 intento + 2 reintentos = 3 en total, con pausa de 2 s y 5 s. SOLO se reintenta un fallo transitorio y seguro (ocurrió ANTES de publicar).
+// Lo ambiguo (tiempo agotado, corte de red a mitad de la subida, «no confirmó») NO se reintenta: el video podría haber salido ya y se duplicaría.
+const TRIES = 3, BACKOFF_MS = [2000, 5000];
+const TRANSIENT = new Set(["upload_failed", "rate_limit", "tiktok_error", "google_error", "r2_error", "meta_transient", "http_429", "http_503"]);
+const retryable = (code: string, msg: string) => TRANSIENT.has(code) || (code === "youtube_error" && /error (429|5\d\d)\b/.test(msg));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const callErr = (r: { status: number; j: any }, msg: string) => Object.assign(new Error(msg), { code: typeof r.j?.code === "string" ? r.j.code : "http_" + r.status });
+
+/** Cuenta y registra cada intento (consola + `tries`). `testFail` = prueba controlada: los primeros N intentos fallan SIN llamar a la red social. */
+function logTry(net: string, n: number, code: string, msg: string, next: string, tries: string[]) {
+  tries.push(`intento ${n}/${TRIES}: ${code} · ${msg}`);
+  console.error(`[reintentos] ${net} intento ${n}/${TRIES} falló [${code}]: ${msg} → ${next}`);
+}
+async function withRetry<T>(net: string, fn: () => Promise<T>, tries: string[], until: number, testFail = 0): Promise<T> {
+  for (let n = 1; ; n++) {
+    try {
+      if (testFail && n <= testFail) throw Object.assign(new Error("Fallo de prueba controlado"), { code: "upload_failed" });
+      const v = await fn();
+      if (n > 1) console.log(`[reintentos] ${net}: salió bien en el intento ${n}/${TRIES}`);
+      return v;
+    } catch (e: any) {
+      const code = String(e?.code || "error"), msg = short(e?.message || e, 200);
+      const can = n < TRIES && retryable(code, msg), time = n < TRIES && Date.now() + BACKOFF_MS[n - 1] < until;
+      logTry(net, n, code, msg, can && time ? `reintento en ${BACKOFF_MS[n - 1] / 1000} s` : n >= TRIES ? "sin más intentos" : !can ? "no se reintenta (no es transitorio o podría duplicar)" : "sin tiempo restante", tries);
+      if (!can || !time) throw e;
+      await sleep(BACKOFF_MS[n - 1]);
+    }
+  }
+}
 
 /** Llama a otra función de PublicaYa en nombre del usuario. */
 async function callFn(name: string, uid: string, body: unknown) {
@@ -84,10 +115,11 @@ async function push(sb: any, uid: string, title: string, body: string, data: Rec
 /* ───────────────────────── publicación de un registro ───────────────────────── */
 // El video se lee directamente de R2 con su clave (row.video_path). youtube-upload y tiktok-upload NO lo borran;
 // meta-publish lo borra solo si TODAS sus redes salen bien, por eso Meta va al final.
-async function runOne(row: any): Promise<Res[]> {
+async function runOne(row: any, testFail = 0): Promise<Res[]> {
   const uid: string = row.user_id, nets: Net[] = Array.isArray(row.nets) ? row.nets : [];
   const key = String(row.video_path || "");
   const res: Res[] = [];
+  const until = Date.now() + ROW_MS - 20_000; // pasado esto ya no se empieza un reintento (el registro se cierra a los ROW_MS)
   const txt = (n: Net) => ({ title: n.text?.title || row.title || "Video", desc: n.text?.desc ?? row.description ?? "", tags: tagList(n.text?.tags) });
   const errOf = (r: { status: number; j: any }) => short(r.j?.message || r.j?.error || `error ${r.status}`, 300);
   const failAll = (msg: string) => nets.map((n) => ({ pid: n.pid, handle: n.handle || "", ok: false, error: msg }));
@@ -103,20 +135,26 @@ async function runOne(row: any): Promise<Res[]> {
 
   // YouTube y TikTok leen el video de R2 por su clave
   for (const n of nets.filter((x) => x.pid === "youtube" || x.pid === "tiktok")) tasks.push((async () => {
-    const h = n.handle || "";
+    const h = n.handle || "", tries: string[] = [];
     try {
       if (!n.account_id) throw new Fail("no_account", `La cuenta de ${NAME[n.pid]} no estaba identificada. Vuelve a programarlo.`);
       const t = txt(n);
       if (n.pid === "youtube") {
-        const r = await callFn("youtube-upload", uid, { account_id: n.account_id, r2_key: key, title: t.title, description: t.desc, tags: t.tags, ...(n.privacy ? { privacy: n.privacy } : {}), shorts: true });
-        if (r.status >= 300 || r.j?.ok === false) throw new Error(errOf(r));
-        res.push({ pid: "youtube", handle: h, ok: true, url: r.j.url, id: r.j.video_id });
+        const r = await withRetry("YouTube", async () => {
+          const r = await callFn("youtube-upload", uid, { account_id: n.account_id, r2_key: key, title: t.title, description: t.desc, tags: t.tags, ...(n.privacy ? { privacy: n.privacy } : {}), shorts: true });
+          if (r.status >= 300 || r.j?.ok === false) throw callErr(r, errOf(r));
+          return r;
+        }, tries, until, testFail);
+        res.push({ pid: "youtube", handle: h, ok: true, url: r.j.url, id: r.j.video_id, tries });
       } else {
-        const r = await callFn("tiktok-upload", uid, { account_id: n.account_id, r2_key: key, title: t.desc || t.title, ...(n.privacy ? { privacy: n.privacy } : {}) });
-        if (r.status >= 300 || r.j?.ok === false) throw new Error(errOf(r));
-        res.push({ pid: "tiktok", handle: h, ok: true, url: r.j.url, ttid: r.j.publish_id });
+        const r = await withRetry("TikTok", async () => {
+          const r = await callFn("tiktok-upload", uid, { account_id: n.account_id, r2_key: key, title: t.desc || t.title, ...(n.privacy ? { privacy: n.privacy } : {}) });
+          if (r.status >= 300 || r.j?.ok === false) throw callErr(r, errOf(r));
+          return r;
+        }, tries, until, testFail);
+        res.push({ pid: "tiktok", handle: h, ok: true, url: r.j.url, ttid: r.j.publish_id, tries });
       }
-    } catch (e) { res.push({ pid: n.pid, handle: h, ok: false, error: short((e as Error).message, 300) }); }
+    } catch (e) { res.push({ pid: n.pid, handle: h, ok: false, error: short((e as Error).message, 300), tries }); }
   })());
 
   // Instagram + Facebook: una sola llamada a meta-publish (descarga el video con una URL firmada de R2)
@@ -134,15 +172,31 @@ async function runOne(row: any): Promise<Res[]> {
       await admin().from("r2_temp_files").update({ status: "active", expires_at: new Date(Date.now() + 2 * 3600e3).toISOString() }).eq("object_key", copyKey);
       const ig = metas.find((m) => m.pid === "instagram"), fb = metas.find((m) => m.pid === "facebook");
       const cap = (n?: Net) => { if (!n) return ""; const t = txt(n); return [t.desc || t.title, (t.tags || []).map((x) => "#" + String(x).replace(/^#/, "")).join(" ")].filter(Boolean).join("\n\n").slice(0, 2200); };
-      const r = await callFn("meta-publish", uid, {
-        r2_key: copyKey, caption: cap(ig || fb), targets: metas.map((m) => m.pid), app_ws: row.workspace_id || "",
-        instagram_account_id: ig?.account_id, facebook_account_id: fb?.account_id,
-      });
-      const out = r.j?.results || {};
-      for (const n of metas) {
-        const o = out[n.pid];
-        if (o?.ok) res.push({ pid: n.pid, handle: n.handle || "", ok: true, url: o.url, id: o.id });
-        else res.push({ pid: n.pid, handle: n.handle || "", ok: false, error: short(o?.error || r.j?.message || `error ${r.status}`, 300) });
+      // Reintentos de Meta: cada vuelta llama a meta-publish SOLO con las redes que aún faltan (lo que ya salió bien no se vuelve a publicar).
+      // La copia de R2 sigue ahí mientras alguna red falle (meta-publish solo la borra si todo lo pedido salió bien).
+      let todo = metas.map((m) => m.pid);
+      const mlog: Record<string, string[]> = {};
+      for (let n = 1; todo.length; n++) {
+        let r: { status: number; j: any } = { status: 0, j: {} }, thrown: any = null;
+        try {
+          if (testFail && n <= testFail) throw Object.assign(new Error("Fallo de prueba controlado"), { code: "meta_transient" });
+          r = await callFn("meta-publish", uid, {
+            r2_key: copyKey, caption: cap(ig || fb), targets: todo, app_ws: row.workspace_id || "",
+            instagram_account_id: todo.includes("instagram") ? ig?.account_id : undefined, facebook_account_id: todo.includes("facebook") ? fb?.account_id : undefined,
+          });
+        } catch (e) { thrown = e; }
+        const out = r.j?.results || {}, next: string[] = [];
+        for (const pid of todo) {
+          const mn = metas.find((m) => m.pid === pid)!, o = out[pid], lg = (mlog[pid] ||= []);
+          if (o?.ok) { res.push({ pid, handle: mn.handle || "", ok: true, url: o.url, id: o.id, tries: lg }); continue; }
+          const code = String(thrown?.code || o?.code || r.j?.code || (r.status ? "http_" + r.status : "error"));
+          const msg = short(thrown?.message || o?.error || r.j?.message || `error ${r.status}`, 300);
+          const can = n < TRIES && retryable(code, msg), time = n < TRIES && Date.now() + BACKOFF_MS[n - 1] < until;
+          logTry(NAME[pid], n, code, msg, can && time ? `reintento en ${BACKOFF_MS[n - 1] / 1000} s` : n >= TRIES ? "sin más intentos" : !can ? "no se reintenta (no es transitorio o podría duplicar)" : "sin tiempo restante", lg);
+          if (can && time) next.push(pid); else res.push({ pid, handle: mn.handle || "", ok: false, error: msg, tries: lg });
+        }
+        todo = next;
+        if (todo.length) await sleep(BACKOFF_MS[n - 1]);
       }
     } catch (e) {
       for (const n of metas) if (!res.find((x) => x.pid === n.pid)) res.push({ pid: n.pid, handle: n.handle || "", ok: false, error: short((e as Error).message, 300) });
@@ -193,7 +247,21 @@ Deno.serve(async (req) => {
     if (!secret) throw new Fail("not_configured", "Falta el secreto CRON_SECRET en Supabase.", 500);
     if (!safeEq(req.headers.get("x-cron-secret") || "", secret)) throw new Fail("forbidden", "No autorizado.", 403);
 
+    // Cuerpo opcional (solo con el secreto de cron): { test_fail: N } hace fallar los primeros N intentos de cada red SIN publicar (prueba controlada),
+    // { selftest: { fail: N, code?: "auth_expired" } } prueba solo el motor de reintentos sin tocar ninguna cola ni red.
+    const body: any = await req.json().catch(() => ({}));
+    if (body?.selftest) {
+      const fail = Math.max(0, Math.min(5, Number(body.selftest.fail) || 0)), code = String(body.selftest.code || "upload_failed"), tries: string[] = [], t1 = Date.now();
+      let calls = 0, result = "ok";
+      try {
+        await withRetry("selftest", async () => { calls++; if (calls <= fail) throw Object.assign(new Error("Fallo de prueba controlado"), { code }); return "ok"; }, tries, Date.now() + 60_000);
+      } catch { result = "failed"; }
+      return json({ ok: true, selftest: true, result, attempts: calls, tries, elapsed_ms: Date.now() - t1, policy: { max: TRIES, backoff_ms: BACKOFF_MS, retryable_codes: [...TRANSIENT] } });
+    }
+    const testFail = Math.max(0, Math.min(3, Number(body?.test_fail) || 0));
+
     const sb = admin();
+    sb.rpc("expire_trials").then(() => {}, () => {}); // cierra las pruebas de 7 días vencidas (mejor esfuerzo; la función existe tras ejecutar supabase/10-anti-abuso.sql)
     const t0 = Date.now();
     const { data: due, error } = await sb.from("scheduled_posts").select("*").eq("status", "pending").lte("scheduled_for", new Date().toISOString()).order("scheduled_for").limit(MAX_PER_RUN);
     if (error) throw new Fail("db_error", error.message, 500);
@@ -206,7 +274,7 @@ Deno.serve(async (req) => {
       if (!row) continue;
       let res: Res[] = [];
       try {
-        res = await runOne(row); // b) redes en paralelo
+        res = await runOne(row, testFail); // b) redes en paralelo (con reintentos por red)
       } catch (e) {
         res = (Array.isArray(row.nets) ? row.nets : []).map((n: Net) => ({ pid: n.pid, handle: n.handle || "", ok: false, error: short((e as Error).message, 300) }));
       }
@@ -215,12 +283,14 @@ Deno.serve(async (req) => {
       // Primero lo más importante (estado y aviso); cada paso va aislado para que un fallo no impida los siguientes.
       const step = async (f: () => Promise<unknown>) => { try { await f(); } catch (e) { console.error("paso", (e as Error).message); } };
       if (!bad.length) { // d)
-        await step(() => sb.from("scheduled_posts").update({ status: "done", error_message: null }).eq("id", row.id));
+        // si alguna red necesitó reintentos se deja constancia (status done + nota con los intentos que fallaron)
+        const note = good.filter((r) => r.tries?.length).map((r) => `${NAME[r.pid] || r.pid}: salió en el intento ${r.tries!.length + 1}/${TRIES} (${r.tries!.join(" ; ")})`).join(" | ") || null;
+        await step(() => sb.from("scheduled_posts").update({ status: "done", error_message: note }).eq("id", row.id));
         await step(() => addHistory(sb, row, res)); // c)
         await step(() => dropR2(sb, row.video_path)); // se borra de R2
         await step(() => push(sb, row.user_id, "PublicaYa ✓", `Tu video se publicó en ${good.map((r) => NAME[r.pid] || r.pid).join(", ")}.`, { type: "scheduled_done", id: row.id })); // e)
       } else {
-        const msg = bad.map((r) => `${NAME[r.pid] || r.pid || "General"}: ${r.error}`).join(" | ");
+        const msg = bad.map((r) => `${NAME[r.pid] || r.pid || "General"}: ${r.error}${r.tries && r.tries.length > 1 ? ` [${r.tries.join(" ; ")}]` : ""}`).join(" | ");
         await step(() => sb.from("scheduled_posts").update({ status: "failed", error_message: msg }).eq("id", row.id));
         await step(() => addHistory(sb, row, res)); // las redes que sí salieron bien quedan en el historial
         // el video no se borra aún (por si lo revisas), pero se acorta su vida en R2 a 24 h para no ocupar cupo
@@ -228,7 +298,7 @@ Deno.serve(async (req) => {
         const names = bad.map((r) => NAME[r.pid] || r.pid || "las redes");
         await step(() => push(sb, row.user_id, "Error al publicar", `No se pudo subir a ${names.join(", ")}: ${short(bad[0].error || "error desconocido", 80)}.`, { type: "scheduled_failed", id: row.id }));
       }
-      summary.push({ id: row.id, ok: good.length, failed: bad.length });
+      summary.push({ id: row.id, ok: good.length, failed: bad.length, attempts: Object.fromEntries(res.filter((r) => r.pid).map((r) => [r.pid, (r.tries?.length || 0) + (r.ok ? 1 : 0)])) });
     }
     return json({ ok: true, due: due?.length || 0, processed: summary });
   } catch (e) { return fail(e); }

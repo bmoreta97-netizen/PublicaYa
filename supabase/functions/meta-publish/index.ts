@@ -16,7 +16,9 @@ async function gx(url: string, init?: RequestInit) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) {
     const e = j?.error || {};
-    const code = e.code === 190 ? "auth_expired" : "meta_error";
+    // meta_transient = límite de uso / servicio caído / error 5xx de Meta: es seguro reintentar (process-scheduled y la app lo reintentan solos)
+    const transient = e.is_transient === true || r.status === 429 || r.status >= 500 || [2, 4, 17, 32, 341, 613].includes(e.code);
+    const code = e.code === 190 ? "auth_expired" : transient ? "meta_transient" : "meta_error";
     const msg = code === "auth_expired"
       ? "Meta cerró el acceso a esta cuenta. Desconéctala y vuelve a conectarla."
       : (e.error_user_msg || e.message || `Meta respondió ${r.status}`);

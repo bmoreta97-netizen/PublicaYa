@@ -57,6 +57,7 @@ Deno.serve(async (req) => {
       const ins = await sb.from("social_accounts").insert({ user_id: st.uid, workspace_id: ws.id, platform: "youtube", handle, external_id: ui.sub, app_ws: st.aws }).select("id").single();
       if (ins.error) {
         const m = ins.error.message || "";
+        if (/account_in_use/.test(m)) throw new Fail("account_in_use", "Esa cuenta de YouTube ya está vinculada a otro usuario de PublicaYa.");
         if (/plan_limit_accounts/.test(m)) throw new Fail("plan_limit", "El plan Free permite 1 cuenta por red.");
         if (/app_ws/.test(m)) throw new Fail("db_setup", "Falta ejecutar supabase/03-youtube.sql.");
         throw new Fail("db_error", m);
@@ -64,7 +65,7 @@ Deno.serve(async (req) => {
       acc = ins.data;
     } else {
       const upd = await sb.from("social_accounts").update({ handle, app_ws: st.aws, external_id: ui.sub }).eq("id", acc.id);
-      if (upd.error) throw new Fail("db_error", upd.error.message);
+      if (upd.error) throw new Fail(/account_in_use/.test(upd.error.message || "") ? "account_in_use" : "db_error", upd.error.message);
     }
     console.log("oauth-callback: cuenta", acc!.id, found.length ? `reconectada (filas repetidas fusionadas: ${Math.max(found.length - 1, 0)})` : "nueva");
     const { data: old } = await sb.from("social_tokens").select("refresh_token_enc").eq("account_id", acc!.id).maybeSingle();
