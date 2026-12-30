@@ -57,8 +57,6 @@ jobs:
           test -n "$f" || { echo "::error::No se creó XSharePlugin.java (falta scripts/xshare-android.py en el repositorio)."; exit 1; }
           grep -rq 'registerPlugin(XSharePlugin.class)' android/app/src/main/java || { echo "::error::XSharePlugin no quedó registrado en MainActivity."; exit 1; }
           echo "Plugin XShare listo: $f"
-      # (Se quitó el paso de alarmas exactas: Google Play solo permite USE_EXACT_ALARM a apps de despertador/calendario.
-      #  Los avisos programados salen por servidor + push FCM.)
       - name: Icono y color de las notificaciones (marca de PublicaYa)
         run: |
           pip install --quiet pillow
