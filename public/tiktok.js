@@ -24,7 +24,7 @@ const MSG={
  not_deployed:'Las funciones de TikTok no están desplegadas en Supabase. Ejecuta el workflow «Desplegar funciones de Supabase».',
  offline:'Sin conexión con el servidor: no se pudo llegar a Supabase desde este teléfono. Revisa tu internet o VPN e inténtalo otra vez.',
  no_account:'Esa cuenta de TikTok ya no está conectada. Conéctala de nuevo.',
- account_in_use:'Esa cuenta de TikTok ya está vinculada a otro usuario de PublicaYa. Desvincúlala allí primero o conecta otra cuenta.',
+ account_in_use:'Esa cuenta ya está vinculada a otro usuario de PublicaYa.',
  file_missing:'El video no llegó al servidor. Vuelve a intentarlo.',
  private_only:'En modo de prueba TikTok solo deja publicar a cuentas PRIVADAS. En TikTok: Perfil → Ajustes y privacidad → Privacidad → Cuenta privada.',
  rate_limit:'TikTok limitó las solicitudes por ahora. Espera unos minutos e inténtalo otra vez.',
@@ -32,7 +32,7 @@ const MSG={
  bad_video:'TikTok no aceptó el video. Usa MP4 (H.264 + AAC).',
  scope_stats:'Para ver las visualizaciones, los me gusta y los comentarios de TikTok, desconecta y vuelve a conectar tu cuenta (se pide un permiso nuevo de solo lectura).',
  not_real:'Esta cuenta de TikTok no está conectada con TikTok. Desconéctala y pulsa «Conectar» para ver cifras reales.'};
-const say=(c,d)=>MSG[c]||d||('No se pudo completar con TikTok ('+c+').');
+const say=(c,d)=>MSG[c]||d||('No se pudo completar con TikTok. Inténtalo de nuevo.');
 
 async function token(){
  try{if(Cloud.token)return await Cloud.token()}catch{}
@@ -81,7 +81,7 @@ async function back(url){
  const st=q.get('tt');if(!st)return false;
  PENDING=0;
  if(st==='ok'){await sync();toast('✓ TikTok conectado','ok')}
- else{const c=q.get('code')||'error';toast(say(c,'No se pudo conectar TikTok ('+c+').'),'err')}
+ else{const c=q.get('code')||'error';toast(say(c,'No se pudo conectar TikTok. Inténtalo de nuevo.'),'err')}
  S.tab='acc';if(typeof closeModal==='function')closeModal();render();return true}
 
 /* trae del servidor las cuentas REALES y las refleja en la pestaña Cuentas */

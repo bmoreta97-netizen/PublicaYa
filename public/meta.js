@@ -26,7 +26,7 @@ const MSG={
  meta_error:'Meta rechazó la solicitud. Inténtalo otra vez en unos minutos.',
  auth_expired:'Meta cerró el acceso a esta cuenta. Desconéctala y vuelve a conectarla.',
  not_connected:'No hay una cuenta de Instagram o Facebook conectada para publicar. Conéctala en la pestaña Cuentas.',
- account_in_use:'Esa cuenta de Instagram o Facebook ya está vinculada a otro usuario de PublicaYa. Desvincúlala allí primero o conecta otra.',
+ account_in_use:'Esa cuenta ya está vinculada a otro usuario de PublicaYa.',
  timeout:'Meta sigue procesando el video. Revisa tu perfil o Página en unos minutos antes de reintentar (puede que ya se haya publicado).',
  not_deployed:'Las funciones de Meta no están desplegadas en Supabase. Ejecuta el workflow «Desplegar funciones de Supabase».',
  offline:'Sin conexión con el servidor. Revisa tu internet o VPN e inténtalo otra vez.',
@@ -36,7 +36,7 @@ const MSG={
  multi_account:'Por ahora solo se puede publicar en una cuenta por red de Meta en cada publicación.',
  partial_or_failed:'Meta no pudo publicar en esta red.',
  error:'No se pudo completar con Meta. Inténtalo otra vez.'};
-const say=(c,d)=>(c==='meta_error'&&d)?d:(MSG[c]||d||('No se pudo completar con Meta ('+c+').'));
+const say=(c,d)=>(c==='meta_error'&&d)?d:(MSG[c]||d||('No se pudo completar con Meta. Inténtalo de nuevo.'));
 
 async function token(){
  try{if(Cloud.token)return await Cloud.token()}catch{}

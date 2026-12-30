@@ -11,9 +11,7 @@ let LANG='es';try{LANG=localStorage.getItem(KEY)==='en'?'en':'es'}catch{}
 /* ---------- diccionario exacto (español → inglés) ---------- */
 const DICT={
 /* una cuenta de red = un usuario */
-"Esa cuenta de YouTube ya está vinculada a otro usuario de PublicaYa. Desvincúlala allí primero o conecta otra cuenta.":"That YouTube account is already linked to another PublicaYa user. Unlink it there first or connect a different account.",
-"Esa cuenta de TikTok ya está vinculada a otro usuario de PublicaYa. Desvincúlala allí primero o conecta otra cuenta.":"That TikTok account is already linked to another PublicaYa user. Unlink it there first or connect a different account.",
-"Esa cuenta de Instagram o Facebook ya está vinculada a otro usuario de PublicaYa. Desvincúlala allí primero o conecta otra.":"That Instagram or Facebook account is already linked to another PublicaYa user. Unlink it there first or connect a different one.",
+"Esa cuenta ya está vinculada a otro usuario de PublicaYa.":"That account is already linked to another PublicaYa user.",
 /* TikTok real */
 "Abriendo TikTok…":"Opening TikTok…","✓ TikTok conectado":"✓ TikTok connected",
 "TikTok aún no está configurado en el servidor (faltan secretos en Supabase).":"TikTok isn't configured on the server yet (Supabase secrets are missing).",
