@@ -41,6 +41,18 @@ async function api(name,body,ms){
  if(!res.ok||!j||j.ok===false){const c=(j&&typeof j.code==='string')?j.code:'http_'+res.status;throw new AiErr(c,(j&&j.message)||MSG[c]||('Supabase respondió con error HTTP '+res.status+(raw&&!j?': '+raw.trim().slice(0,200):'')))}
  return j}
 
+/* ---- Saldo de IA por plan (usos/generaciones, nunca tokens). El servidor lo calcula (supabase/11-ia-limites.sql); aquí solo se muestra. ---- */
+function usageText(u){if(!u||typeof u.remaining!=='number')return'';const n=u.remaining;
+ return (n===1?'Te queda 1 uso de IA ':'Te quedan '+n+' usos de IA ')+(u.scope==='month'?'este mes':'en total')}
+function noteUsage(u){if(!u||typeof u.remaining!=='number')return;g.PYGemini.usage=u;g.PYGemini.usageAt=Date.now();
+ const t=usageText(u)+(typeof u.day_remaining==='number'?' · hoy: '+u.day_remaining:'');
+ try{setTimeout(()=>{if(typeof g.toast==='function')g.toast(t)},1200)}catch{}}
+/* Lee el saldo actual sin gastar ningún uso (función my_ai_quota de Supabase). Devuelve null si no hay nube o falta el SQL. */
+async function quota(){
+ try{const sb=g.Cloud&&Cloud.client&&Cloud.client();if(!sb||!(g.Cloud.user&&Cloud.user()))return null;
+  const r=await sb.rpc('my_ai_quota');if(r.error||!r.data||typeof r.data.remaining!=='number')return null;
+  g.PYGemini.usage=r.data;g.PYGemini.usageAt=Date.now();return r.data}catch{return null}}
+
 const fileB64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(r.error);r.readAsDataURL(blob)});
 
 /* Video → WAV mono 16 kHz (decodeAudioData ya lo remuestrea al ritmo del contexto, así gasta poca memoria). */
@@ -67,13 +79,13 @@ async function subtitles(file,o){
  body.lang=o.lang||'es';
  if(body.audio_b64.length>19e6)throw new AiErr('too_big','El video es demasiado grande para transcribirlo ('+Math.round(body.audio_b64.length/1.37e6)+' MB). Usa uno más corto.');
  const j=await api('gemini-subtitles',body,150000);
- g.PYGemini.last={detected:j.detected_language||'',target:j.target||body.lang,translated:!!j.translated,model:j.model||''};
+ g.PYGemini.last={detected:j.detected_language||'',target:j.target||body.lang,translated:!!j.translated,model:j.model||''};noteUsage(j.usage);
  return Array.isArray(j.subtitles)?j.subtitles:[]}
 
 /* Textos por red, en UNA sola llamada: devuelve {tiktok:{title,desc,tags},…}. */
 async function captions(o){
  const j=await api('gemini-captions',{topic:o.topic||'',transcript:o.transcript||'',nets:o.nets||[],lang:o.lang||'es'});
- return j.captions||{}}
+ noteUsage(j.usage);return j.captions||{}}
 
-g.PYGemini={subtitles,captions,MAX_AUDIO_SEC};
+g.PYGemini={subtitles,captions,quota,usageText,usage:null,usageAt:0,MAX_AUDIO_SEC};
 })(window);

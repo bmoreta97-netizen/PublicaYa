@@ -174,6 +174,10 @@ function themeBlock(){const th=themePref(),ef=effTheme();
 function paint(){const s=session();if(!s||!root)return;
  const pro=s.plan==='pro',tr=pro?billingService.trialInfo():null,em=s.email||'',ws=social.wsList(),nat=native(),pushOff=LS.get('py_push')==='0',nh=social.history().length,sl=syncLine();
  const test=(typeof DEV==='function'&&DEV())?`<div class="dw-r static"><span class="dw-i">${I('bolt')}</span><span class="dw-t"><b>Plan de prueba (solo desarrollo)</b><small>Solo cambia la interfaz; el servidor decide el plan real</small></span></div><div style="padding:0 14px 14px"><div class="seg"><button type="button" class="${!pro?'on':''}" data-a="planfree">Free</button><button type="button" class="${pro?'on':''}" data-a="planpro">${I('crown','sm')} Pro</button></div></div>`:'';
+ /* Saldo de IA (usos restantes, no tokens): se lee del servidor y se repinta al llegar; se refresca como mucho cada 30 s */
+ if(window.PYGemini&&PYGemini.quota&&Date.now()-(PYGemini.usageAt||0)>30000&&!paint.aiBusy){paint.aiBusy=true;PYGemini.quota().then(()=>{paint.aiBusy=false;if(root&&root.classList.contains('on'))paint()},()=>{paint.aiBusy=false})}
+ const aiu=window.PYGemini&&PYGemini.usage&&PYGemini.usageText?PYGemini.usageText(PYGemini.usage):'';
+ const aib=aiu?`<div class="dw-r static" style="padding-bottom:11px"><span class="dw-i">${I('sparkles')}</span><span class="dw-t"><b>Uso de IA</b><small>${aiu}${typeof PYGemini.usage.day_remaining==='number'?' · hoy: '+PYGemini.usage.day_remaining:''}</small></span></div>`:'';
  const wsb=pro?`<div class="dw-r static"><span class="dw-i">${I('grid')}</span><span class="dw-t"><b>Espacio de trabajo</b><small>Cambia de marca o perfil</small></span></div><div class="dw-ws"><select class="inp" data-ws aria-label="Espacio de trabajo">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button type="button" class="btn" style="min-height:48px" aria-label="Nuevo espacio de trabajo" data-a="wsnew">${I('plus')}</button></div>`
   :`<button type="button" class="dw-r" data-a="wslock"><span class="dw-i">${I('grid')}</span><span class="dw-t"><b>Espacio de trabajo</b><small>Varias marcas y perfiles</small></span><span class="pro">PRO</span></button>`;
  root.querySelector('.dw-p').innerHTML=`
@@ -183,7 +187,7 @@ function paint(){const s=session();if(!s||!root)return;
  <div class="sec-label dw-l">Cuenta y acceso</div>
  <div class="dw-c">${row('push','bell','Notificaciones Push',pushOff?'Desactivadas':'Avisos de publicación en tu teléfono')}${row('mail','mail','Configuración de correo electrónico',esc(em))}${tgl('bio','finger','Huella digital para entrar',nat?'Pide tu huella al abrir la app':'Solo disponible en la app Android',bioOn(),!nat)}</div>
  <div class="sec-label dw-l">Plan y workspace</div>
- <div class="dw-c">${row('plans','crown','Ver planes y suscripción',pro?(tr?'Prueba gratis · quedan '+tr.days+(tr.days===1?' día':' días'):'Plan Pro activo'):'Free · Pro desde $7.50/mes')}${test}${wsb}</div>
+ <div class="dw-c">${row('plans','crown','Ver planes y suscripción',pro?(tr?'Prueba gratis · quedan '+tr.days+(tr.days===1?' día':' días'):'Plan Pro activo'):'Free · Pro desde $7.50/mes')}${test}${aib}${wsb}</div>
  <div class="sec-label dw-l">Configuración de la APK</div>
  <div class="dw-c">${themeBlock()}${langBlock()}${tgl('confirm','shield','Confirmar antes de publicar','Muestra un resumen antes de enviar',pref('confirm'))}${tgl('lastnet','link','Recordar última red usada','Preselecciona tus redes de la última vez',pref('lastnet'))}${tgl('histopen','chart','Ver historial al abrir','La app abre directo en Historial',pref('histopen'))}${row('export','download','Exportar historial','CSV / Excel · '+nh+' publicaci'+(nh===1?'ón':'ones'))}</div>
  <div class="sec-label dw-l">Soporte y legal</div>

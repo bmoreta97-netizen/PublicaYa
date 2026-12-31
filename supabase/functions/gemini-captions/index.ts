@@ -3,7 +3,7 @@
 //   - Si ya hay transcripción (los subtítulos), se manda ella y NO el video: así se gastan muy pocos tokens.
 // Salida: { ok:true, captions:{ <red>:{ title, desc, tags } }, model }   (tags = "#uno #dos #tres")
 import { cors, fail, Fail, json, userFrom } from "../_shared/util.ts";
-import { gemini, GEMINI_MODEL, needGemini } from "../_shared/gemini.ts";
+import { AI_MAX_PROMPT, AI_TOKENS_PER_NET, aiRefund, aiReserve, aiUsage, gemini, GEMINI_MODEL, needGemini } from "../_shared/gemini.ts";
 
 const NETS = ["tiktok", "youtube", "instagram", "facebook", "x"] as const;
 type Net = typeof NETS[number];
@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
     const nets = [...new Set((Array.isArray(b.nets) ? b.nets : []).map((n: unknown) => String(n).toLowerCase()))]
       .filter((n): n is Net => (NETS as readonly string[]).includes(n));
     if (!nets.length) throw new Fail("bad_request", "Elige al menos una red (tiktok, youtube, instagram, facebook o x).", 400);
-    const topic = String(b.topic ?? "").trim().slice(0, 600);
+    const topic = String(b.topic ?? "").trim().slice(0, AI_MAX_PROMPT);   // máx. 500 caracteres escritos por el usuario
     const transcript = String(b.transcript ?? "").trim().slice(0, 6000);
     if (!topic && !transcript) throw new Fail("bad_request", "Escribe de qué trata el video o genera primero los subtítulos.", 400);
     const lang = LANGS[String(b.lang || "es").toLowerCase().slice(0, 2)] || "español";
@@ -66,7 +66,11 @@ Deno.serve(async (req) => {
       nets.map((n) => `- ${n}: ${RULES[n]}`).join("\n") +
       `\nCada red debe sonar distinta y natural, sin repetir el mismo texto. No inventes datos que no estén en el tema o la transcripción.`;
 
-    const out = await gemini([{ text: prompt }], schema, 0.8);
+    // Límite por plan: se reserva 1 uso ANTES de llamar a Gemini (429 si superó el tope) y se devuelve si Gemini falla.
+    const quota = await aiReserve(user.id);
+    let out: any;
+    try { out = await gemini([{ text: prompt }], schema, 0.8, Math.min(AI_TOKENS_PER_NET * nets.length, 2500)); }
+    catch (e) { await aiRefund(user.id, quota); throw e; }
 
     const captions: Record<string, { title: string; desc: string; tags: string }> = {};
     for (const n of nets) {
@@ -84,7 +88,7 @@ Deno.serve(async (req) => {
       }
       captions[n] = { title, desc, tags: t };
     }
-    return json({ ok: true, captions, model: GEMINI_MODEL() });
+    return json({ ok: true, captions, model: GEMINI_MODEL(), usage: aiUsage(quota) });
   } catch (e) {
     return fail(e);
   }

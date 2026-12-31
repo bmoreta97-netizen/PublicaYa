@@ -10,7 +10,7 @@
 //   no_speech / audio_unclear (audio), too_big (tamaño), rate_limit (cuota 429), ai_unreachable (tiempo/red con Gemini),
 //   ai_busy / ai_denied / ai_model / not_configured (Gemini o secretos), no_session (sesión), bad_request (datos).
 import { cors, fail, Fail, json, env, userFrom } from "../_shared/util.ts";
-import { gemini, GEMINI_MODEL, needGemini, toB64 } from "../_shared/gemini.ts";
+import { aiRefund, aiReserve, aiUsage, AI_TOKENS_SUBS, gemini, GEMINI_MODEL, needGemini, toB64 } from "../_shared/gemini.ts";
 
 const MAX_B64 = 19_000_000;          // el límite de Gemini para datos "inline" es ~20 MB por petición
 const MAX_URL_BYTES = 14 * 1024 * 1024;
@@ -93,7 +93,11 @@ Deno.serve(async (req) => {
       `- "detected_language": código de 2 letras del idioma HABLADO (es, en, pt, fr, it, de…).\n\n` +
       `Responde ÚNICAMENTE con JSON: {"speech":"clear","detected_language":"en","subtitles":[{"start":0.0,"end":2.4,"text":"..."}]}`;
 
-    const out = await gemini([{ inlineData: { mimeType: mime, data } }, { text: prompt }], SCHEMA, 0);
+    // Límite por plan: se reserva 1 uso ANTES de llamar a Gemini (429 si superó el tope) y se devuelve si Gemini falla.
+    const quota = await aiReserve(user.id);
+    let out: any;
+    try { out = await gemini([{ inlineData: { mimeType: mime, data } }, { text: prompt }], SCHEMA, 0, AI_TOKENS_SUBS); }
+    catch (e) { await aiRefund(user.id, quota); throw e; }
     const res: any = Array.isArray(out) ? { speech: "clear", detected_language: "", subtitles: out } : (out || {});
     const speech = String(res.speech || "clear");
     if (speech === "none") throw new Fail("no_speech", "No se detectó voz en el video (solo música o silencio).", 422);
@@ -116,7 +120,7 @@ Deno.serve(async (req) => {
     const det = String(res.detected_language || "").toLowerCase().slice(0, 2);
     return json({
       ok: true, subtitles: subs, detected_language: det, target: lang,
-      translated: !!(langName && det && det !== lang.slice(0, 2)), model: GEMINI_MODEL(),
+      translated: !!(langName && det && det !== lang.slice(0, 2)), model: GEMINI_MODEL(), usage: aiUsage(quota),
     });
   } catch (e) {
     return fail(e);
