@@ -10,6 +10,10 @@ let LANG='es';try{LANG=localStorage.getItem(KEY)==='en'?'en':'es'}catch{}
 
 /* ---------- diccionario exacto (español → inglés) ---------- */
 const DICT={
+/* límites de IA por plan (usos/generaciones) */
+"15 usos de IA en total (máx. 3 al día)":"15 AI uses in total (max. 3 per day)","100 usos de IA al mes (máx. 15 al día)":"100 AI uses per month (max. 15 per day)",
+"150 usos de IA al mes (máx. 20 al día)":"150 AI uses per month (max. 20 per day)","200 usos de IA al mes (máx. 25 al día)":"200 AI uses per month (max. 25 per day)",
+"Usos de IA":"AI uses","15 total":"15 total","100–200/mes":"100–200/mo",
 /* workspaces por plan, tarjetas de planes y prueba gratis */
 "Acceso completo · 3 workspaces":"Full access · 3 workspaces","Equivale a $8/mes · 4 workspaces":"Equals $8/month · 4 workspaces","Equivale a $7.50/mes · 5 workspaces/marcas":"Equals $7.50/month · 5 workspaces/brands",
 "Separa tu trabajo en espacios (workspaces): uno por marca, cliente o perfil, cada uno con sus propias cuentas conectadas.":"Split your work into spaces (workspaces): one per brand, client or profile, each with its own connected accounts.",

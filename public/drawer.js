@@ -287,13 +287,13 @@ DW.manage=async()=>{try{await billingService.manageSubscription();closeModal();r
 function plansModal(){const pro=plan()==='pro',cy=pro?curCycle():null,ck=t=>`<li>${I('check','sm')}${t}</li>`;
  modal(`<div class="grab"></div><h2 class="m-title mb-1">Planes y suscripción</h2><p class="text-sm t2 mb-4">Tu plan actual: <b style="color:var(--tx)">${pro?'Pro':'Free'}</b></p>
  <div class="dw-pl ${pro?'':'cur'}"><div class="flex items-center justify-between"><b>Free</b>${pro?'':'<span class="badge">Plan actual</span>'}</div><div class="text-sm t2" style="margin-top:2px">$0 · para probar</div>
-  <ul>${ck('3 publicaciones de prueba')}${ck('Programar publicaciones')}${ck('1 cuenta por red')}${ck('1 workspace')}</ul></div>
+  <ul>${ck('3 publicaciones de prueba')}${ck('Programar publicaciones')}${ck('1 cuenta por red')}${ck('1 workspace')}${ck('15 usos de IA en total (máx. 3 al día)')}</ul></div>
  <div class="dw-pl gold ${cy==='month'?'cur':''}"><div class="flex items-center justify-between"><b>Pro Mensual</b><span class="badge ${cy==='month'?'pro':''}">Básico${cy==='month'?' • PLAN ACTUAL':''}</span></div><div class="text-sm t2" style="margin-top:2px">$10 / mes</div>
-  <ul>${ck('Publicaciones ilimitadas (TikTok, IG, YT, FB, X)')}${ck('Subtítulos con IA y encuadre 9:16')}${ck('Textos con IA')}${ck('3 workspaces')}</ul></div>
+  <ul>${ck('Publicaciones ilimitadas (TikTok, IG, YT, FB, X)')}${ck('Subtítulos con IA y encuadre 9:16')}${ck('Textos con IA')}${ck('3 workspaces')}${ck('100 usos de IA al mes (máx. 15 al día)')}</ul></div>
  <div class="dw-pl gold ${cy==='quarter'?'cur':''}"><div class="flex items-center justify-between"><b>Pro Trimestral</b><span class="badge pro">AHORRA 20%${cy==='quarter'?' • PLAN ACTUAL':''}</span></div><div class="text-sm t2" style="margin-top:2px">$24 / 3 meses (Equivale a $8/mes)</div>
-  <ul>${ck('Todo lo de Pro Mensual')}${ck('4 workspaces')}${ck('Facturado cada 3 meses')}</ul></div>
+  <ul>${ck('Todo lo de Pro Mensual')}${ck('4 workspaces')}${ck('150 usos de IA al mes (máx. 20 al día)')}${ck('Facturado cada 3 meses')}</ul></div>
  <div class="dw-pl gold ${cy==='year'?'cur':''}"><div class="flex items-center justify-between"><b>Pro Anual (Agencia)</b><span class="badge pro">AHORRA 25%${cy==='year'?' • PLAN ACTUAL':''}</span></div><div class="text-sm t2" style="margin-top:2px">$90 / año (Equivale a $7.50/mes)</div>
-  <ul>${ck('Todo lo de Pro Mensual')}${ck('5 workspaces/marcas')}</ul></div>
+  <ul>${ck('Todo lo de Pro Mensual')}${ck('5 workspaces/marcas')}${ck('200 usos de IA al mes (máx. 25 al día)')}</ul></div>
  ${pro?subBlock()
  :`<button class="cta gold" style="margin-bottom:10px" onclick="upgrade()">${I('crown')} Suscribirme a Pro · elegir plan</button>`}
  <button class="btn w-full" style="min-height:50px" onclick="closeModal()">Cerrar</button>`)}
