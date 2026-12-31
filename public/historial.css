@@ -42,6 +42,10 @@
 .hf-t span{display:block;margin-top:2px;font-size:11px;color:var(--t2)}
 .hf-seg button{font-size:12.5px;padding:8px 4px}
 
+/* ---- rendimiento (Android WebView): solo se pinta lo visible y las barras fijas van en su propia capa GPU. Sin cambios visuales. ---- */
+.hist-item{content-visibility:auto;contain-intrinsic-size:auto 260px}
+header,.bnav{transform:translateZ(0)}
+
 /* ---- tema claro ---- */
 :root[data-theme="light"] .hm-h{background:rgba(76,95,224,.05)}
 :root[data-theme="light"] .hm-lk{color:#8A5A0A}
