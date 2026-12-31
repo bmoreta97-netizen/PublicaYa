@@ -75,13 +75,25 @@ const SZ={tiktok:{n:'TikTok',t:12,b:24,l:4,r:17},reels:{n:'Reels',t:10,b:20,l:4,
 
 /* ================= CAPA DE SERVICIOS (reemplazar por backend real) ================= */
 /* authService → Supabase Auth cuando hay nube (config.js); si no, modo local de pruebas. */
-const PLAN_TEST=()=>!Cloud.enabled||Cloud.testMode;   /* ¿mostrar el interruptor Free/Pro de pruebas? */
+const PLAN_TEST=()=>false;   /* seguridad: ya no existe ningún interruptor Free/Pro en la app; Pro solo lo concede el servidor (suscripción -> sync_plan) */
+/* MODO DEV (solo para diseñar/probar la interfaz): oculto para usuarios normales y NUNCA activo en la app Android.
+   Se activa en localhost/127.0.0.1 o abriendo la web con ?dev=1 (se recuerda en esa pestaña). Solo cambia lo que ve la interfaz:
+   el servidor sigue decidiendo el plan real (límites, métricas, pagos). Consola: window.setDevPlan('pro') / ('free') / ('off'). */
+const DEV=()=>{try{if(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())return false;if(/[?&]dev=1(&|$)/.test(location.search))sessionStorage.setItem('py_dev','1');return /^(localhost|127\.0\.0\.1)$/.test(location.hostname)||sessionStorage.getItem('py_dev')==='1'}catch{return false}};
+/* ⚠ TEMPORAL — INTERRUPTOR DE PAGO SIMULADO: true = "Suscribirme" activa Pro/Mensual/Trimestral/Anual en LOCAL sin cobrar (también en el APK).
+   Es solo visual: el servidor no da límites Pro con esto. ANTES DE PUBLICAR en Play Store / producción, cámbialo a false (y conecta la pasarela real). */
+const SIM_BILLING=true;
+const SIM=()=>SIM_BILLING||DEV();
+const devPlan=()=>{if(!SIM())return null;const v=store.get('py_dev_plan',null);return v==='pro'||v==='free'?v:null};
+window.setDevPlan=function(p){if(!DEV()){console.warn('setDevPlan: solo disponible en localhost o con ?dev=1 (no en la app Android).');return null}
+ if(p==='pro'||p==='free')store.set('py_dev_plan',p);else try{localStorage.removeItem('py_dev_plan')}catch{}
+ try{render()}catch{}return devPlan()||'off'};
 const authService={
  session(){
   if(Cloud.enabled){const u=Cloud.user();if(!u)return null;
    const ov=Cloud.testMode?store.get('py_plan_override',null):null;
-   return{email:u.email,plan:ov||Cloud.plan()}}
-  return store.get('py_session',null)},
+   return{email:u.email,plan:devPlan()||(ov==='free'?'free':Cloud.plan())}}   /* en producción el cliente nunca sube a Pro; solo el modo DEV (oculto) lo simula en la interfaz */
+  {const s=store.get('py_session',null),dv=devPlan();if(s&&dv)s.plan=dv;return s}},
  async signIn(email,pw){
   if(Cloud.enabled){await Cloud.signIn(email,pw);return this.session()}
   await sleep(250);const s={email,plan:'free'};store.set('py_session',s);return s},
@@ -92,10 +104,21 @@ const authService={
  signOut(){S.intro=true;if(Cloud.enabled){Cloud.signOut();return}try{localStorage.removeItem('py_session')}catch{}}};
 /* billingService → PRODUCCIÓN: Lemon Squeezy / Stripe; el Webhook crea la fila en "subscriptions" y el plan cambia solo. */
 const billingService={
- async checkout(){
-  if(Cloud.enabled&&!Cloud.testMode)throw new Error('El pago aún no está conectado. Pronto podrás activar Pro desde aquí.');
-  await sleep(900);return this.setPlan('pro')},                                            // TODO POST /api/checkout → redirigir al checkout
+ /* ⚠ TEMPORAL (solo pruebas, hasta conectar la pasarela de pago real): en modo DEV (localhost o ?dev=1, nunca en el APK) "pagar" activa Pro
+    en el estado LOCAL sin cobrar nada, para probar cómo se ve y funciona el modo Pro. Fuera de DEV sigue bloqueado: el plan real solo lo da el servidor.
+    TODO: sustituir por POST /api/checkout → checkout de la pasarela (Lemon Squeezy / Stripe / Google Play Billing) y borrar esta rama DEV. */
+ async checkout(cycle){
+  if(SIM()){await sleep(400);store.set('py_dev_plan','pro');store.set('py_dev_cycle',cycle||'month');return authService.session()}
+  throw new Error('El pago aún no está conectado. Pronto podrás activar Pro desde aquí.')},   /* seguridad: sin simulación que regale Pro; el plan solo cambia por el webhook de pagos en el servidor */                                            // TODO POST /api/checkout → redirigir al checkout
+ /* PLACEHOLDER (sin lógica de cobro): más adelante abrirá Google Play Subscriptions (compras en la app Android) o el portal de la pasarela de pago
+    (Lemon Squeezy / Stripe customer portal) para administrar o cancelar la suscripción. Hasta entonces solo avisa. */
+ /* ⚠ TEMPORAL (pruebas): en modo DEV "cancelar" solo devuelve el estado LOCAL a Free para probar ese flujo. TODO: reemplazar por Google Play Subscriptions / portal de la pasarela. */
+ async manageSubscription(){if(SIM()){store.set('py_dev_plan','free');toast('Suscripción cancelada (simulación local): volviste a Free','ok');return authService.session()}
+  throw new Error('La gestión de la suscripción estará disponible pronto. Mientras tanto, cancélala desde el método de pago con el que contrataste Pro.')},
+ /* PLACEHOLDER: luego leerá la fila de "subscriptions" (status, current_period_end, cancel_at_period_end). Devuelve null = estado desconocido, o {cancelAtEnd:boolean,end:ms}. */
+ subscriptionStatus(){return SIM()&&devPlan()==='pro'?{cancelAtEnd:false}:null},   /* DEV: renovación activa simulada */
  setPlan(p){
+  if(p==='pro')return authService.session();   /* seguridad: Pro no se puede fijar desde el cliente */
   if(Cloud.enabled){if(Cloud.testMode)store.set('py_plan_override',p);return authService.session()}   // prueba local; el plan real lo manda el servidor
   const s=authService.session();s.plan=p;store.set('py_session',s);return s}};
 /* videoProcessorService → PRODUCCIÓN: backend Node/Python con FFmpeg (cola BullMQ/Celery) y Whisper para subtítulos. */
@@ -151,8 +174,7 @@ function render(){
   <div class="ml-auto flex items-center gap-2 py-2">
    <span class="badge ${pro?'pro':''}">${pro?I('crown','sm'):''}${pro?'Pro':'Free'}</span>
    <span class="hidden md:flex items-center gap-2">${window.PYLang?PYLang.btn():''}${pro?`<select class="inp s" style="width:auto;min-height:40px;font-size:14px" onchange="S.ws=this.value;S.sel=new Set();render()">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button class="btn sm" onclick="wsModal()" title="Nuevo workspace">${I('plus','sm')}</button>`:''}
-   ${PLAN_TEST()?`<div class="seg" style="width:130px"><button style="padding:6px" class="${!pro?'on':''}" onclick="setPlan('free')">Free</button><button style="padding:6px" class="${pro?'on':''}" onclick="setPlan('pro')">Pro</button></div>`:''}
-   ${pro?'':'<button class="btn sm" onclick="upgrade()">Actualizar</button>'}
+   ${pro?'':'<button class="btn sm" onclick="upgrade()">Pro</button>'}
    <button class="btn sm" onclick="authService.signOut();render()">Salir</button></span>
    <button class="iconbtn md:hidden" aria-label="Menú" onclick="openDrawer()">${I('menu')}</button></div></div></header>
   <main class="max-w-6xl mx-auto px-4 py-5 ${S.tab==='studio'?'':'nobar'}"><div id="notifs">${notifBar()}</div>${{studio:viewStudio,sched:viewSched,acc:viewAcc,hist:viewHist}[S.tab]()}</main>
@@ -189,7 +211,7 @@ function upgrade(why){modal(`<div class="grab"></div><div class="pro-hero"><span
  <p class="text-xs t3 mb-2">La prueba gratis de 7 días es única: se activa una sola vez al descargar la app y conectar tus cuentas.</p>
  <p class="text-xs t3 mb-4">${Cloud.enabled&&!Cloud.testMode?'El pago se conectará pronto; el plan se activa automáticamente al pagar.':'Simulación de pruebas. En producción el pago crea la suscripción y el plan cambia solo.'}</p>
  <button id="pay" class="cta gold mb-3" onclick="pay()">${CYCLES[CYCLE].pay}</button><button class="btn w-full" style="min-height:50px" onclick="closeModal()">Ahora no</button>`)}
-async function pay(){const b=$('#pay');b.textContent='Procesando pago…';try{await billingService.checkout()}catch(e){b.textContent=CYCLES[CYCLE].pay;return toast(e.message,'err')}closeModal();toast('Ahora eres Pro 🎉','ok');render()}
+async function pay(){const b=$('#pay');b.textContent='Procesando pago…';try{await billingService.checkout(CYCLE)}catch(e){b.textContent=CYCLES[CYCLE].pay;return toast(e.message,'err')}closeModal();toast('Ahora eres Pro 🎉','ok');render()}
 const APP_V='31';
 function syncLine(){if(!Cloud.enabled)return'';if(Cloud.noTable())return`<div class="tip mb-4" style="margin-top:0">${I('alert','sm')}<span>La base de datos aún no está lista: tus datos se guardan solo en este teléfono.</span></div>`;const st=Cloud.status(),n=Cloud.pending(),ok=st==='ok'||st==='idle'&&!n;
  return`<div class="tip mb-4" style="margin-top:0">${I(ok?'check':st==='error'?'alert':'refresh','sm')}<span>${ok?'Tus datos están guardados en la nube.':st==='error'?'Sin conexión: tus cambios se subirán cuando vuelva internet.':'Guardando en la nube…'}</span></div>`}

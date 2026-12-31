@@ -173,7 +173,7 @@ function themeBlock(){const th=themePref(),ef=effTheme();
  return`<div class="dw-r static"><span class="dw-i">${I(ef==='dark'?'moon':'sun')}</span><span class="dw-t"><b>Tema de la app</b><small>${sub}</small></span></div><div style="padding:0 14px 14px"><div class="seg">${[['auto','Automático'],['dark','Oscuro'],['light','Claro']].map(([k,l])=>`<button type="button" class="${th===k?'on':''}" data-a="theme-${k}">${l}</button>`).join('')}</div></div>`}
 function paint(){const s=session();if(!s||!root)return;
  const pro=s.plan==='pro',em=s.email||'',ws=social.wsList(),nat=native(),pushOff=LS.get('py_push')==='0',nh=social.history().length,sl=syncLine();
- const test=PLAN_TEST()?`<div class="dw-r static"><span class="dw-i">${I('bolt')}</span><span class="dw-t"><b>Plan de prueba</b><small>Cambia entre Free y Pro</small></span></div><div style="padding:0 14px 14px"><div class="seg"><button type="button" class="${!pro?'on':''}" data-a="planfree">Free</button><button type="button" class="${pro?'on':''}" data-a="planpro">${I('crown','sm')} Pro</button></div></div>`:'';
+ const test=(typeof DEV==='function'&&DEV())?`<div class="dw-r static"><span class="dw-i">${I('bolt')}</span><span class="dw-t"><b>Plan de prueba (solo desarrollo)</b><small>Solo cambia la interfaz; el servidor decide el plan real</small></span></div><div style="padding:0 14px 14px"><div class="seg"><button type="button" class="${!pro?'on':''}" data-a="planfree">Free</button><button type="button" class="${pro?'on':''}" data-a="planpro">${I('crown','sm')} Pro</button></div></div>`:'';
  const wsb=pro?`<div class="dw-r static"><span class="dw-i">${I('grid')}</span><span class="dw-t"><b>Espacio de trabajo</b><small>Cambia de marca o perfil</small></span></div><div class="dw-ws"><select class="inp" data-ws aria-label="Espacio de trabajo">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button type="button" class="btn" style="min-height:48px" aria-label="Nuevo espacio de trabajo" data-a="wsnew">${I('plus')}</button></div>`
   :`<button type="button" class="dw-r" data-a="wslock"><span class="dw-i">${I('grid')}</span><span class="dw-t"><b>Espacio de trabajo</b><small>Varias marcas y perfiles</small></span><span class="pro">PRO</span></button>`;
  root.querySelector('.dw-p').innerHTML=`
@@ -196,8 +196,8 @@ const ACT={
  push:()=>{closeDrawer();pushModal()},
  mail:()=>{closeDrawer();mailModal()},
  plans:()=>{closeDrawer();if(plan()==='pro')plansModal();else upgrade()},
- planfree:()=>{closeDrawer();setPlan('free')},
- planpro:()=>{closeDrawer();setPlan('pro')},
+ planfree:()=>{closeDrawer();window.setDevPlan('free')},
+ planpro:()=>{closeDrawer();window.setDevPlan('pro')},
  wsnew:()=>{closeDrawer();wsModal()},
  wslock:()=>{closeDrawer();upgrade('Los workspaces son exclusivos del plan Pro.')},
  export:()=>{closeDrawer();exportModal()},
@@ -269,13 +269,28 @@ DW.passSave=async()=>{const v=$('#dwpw').value||'';
  catch(e){toast(Cloud.message?Cloud.message(e):(e.message||'No se pudo cambiar la contraseña.'),'err')}};
 
 /* ---------- Planes y suscripción ---------- */
-function plansModal(){const pro=plan()==='pro',ck=t=>`<li>${I('check','sm')}${t}</li>`;
+/* Estado de la suscripción (Pro): lo que diga billingService.subscriptionStatus(); null = aún sin dato del servidor */
+const CYN={month:'Pro Mensual',quarter:'Pro Trimestral',year:'Pro Anual (Agencia)'};
+/* ciclo activo: solo se conoce en la simulación local (py_dev_cycle); con pagos reales vendrá de la fila de "subscriptions" */
+const curCycle=()=>{try{const c=SIM()&&store.get('py_dev_cycle',null);return CYN[c]?c:null}catch{return null}};
+function subBlock(){let st=null;try{st=billingService.subscriptionStatus()}catch{}
+ const cy=curCycle();
+ const line=!st?'Suscripción Pro activa':st.cancelAtEnd?'Cancelado · Pro disponible hasta '+(st.end?new Date(st.end).toLocaleDateString('es'):'el fin del periodo'):'Renovación automática activa';
+ return`<div class="dw-pl" style="margin-bottom:12px"><div class="text-sm t2">Plan actual</div><b style="font-size:16px">${cy?CYN[cy]:'Pro'}</b><div class="text-sm" style="margin-top:4px;color:var(--ok,#6EE7B7)">${line}</div></div>
+ <p class="text-xs t3 mb-3">Si cancelas, seguirás teniendo acceso Pro hasta que termine el periodo que ya pagaste.</p>
+ <button type="button" class="link mut mb-3" style="display:block;margin:0 auto 6px" onclick="DW.manage()">Administrar / Cancelar suscripción</button>`}
+DW.manage=async()=>{try{await billingService.manageSubscription();closeModal();render()}catch(e){toast(e&&e.message||'No se pudo abrir la gestión de la suscripción.','err')}};
+function plansModal(){const pro=plan()==='pro',cy=pro?curCycle():null,ck=t=>`<li>${I('check','sm')}${t}</li>`;
  modal(`<div class="grab"></div><h2 class="m-title mb-1">Planes y suscripción</h2><p class="text-sm t2 mb-4">Tu plan actual: <b style="color:var(--tx)">${pro?'Pro':'Free'}</b></p>
  <div class="dw-pl ${pro?'':'cur'}"><div class="flex items-center justify-between"><b>Free</b>${pro?'':'<span class="badge">Plan actual</span>'}</div><div class="text-sm t2" style="margin-top:2px">$0 · para probar</div>
   <ul>${ck('3 publicaciones de prueba')}${ck('Programar publicaciones')}${ck('1 cuenta por red')}</ul></div>
- <div class="dw-pl gold ${pro?'cur':''}"><div class="flex items-center justify-between"><b>Pro</b>${pro?'<span class="badge pro">Plan actual</span>':''}</div><div class="text-sm t2" style="margin-top:2px">Mensual $10 · Trimestral $24 (ahorra 20%) · Anual $90 (ahorra 25%) · cancela cuando quieras</div>
-  <ul>${ck('Publicaciones ilimitadas en TikTok, Instagram, YouTube, Facebook y X (modo rápido)')}${ck('Subtítulos con IA y encuadre 9:16')}${ck('Textos con IA')}${ck('Plan anual (Agencia): hasta 5 workspaces/marcas')}${ck('Métricas y exportar a CSV / Excel')}</ul></div>
- ${pro?`<p class="text-xs t3 mb-4">${PLAN_TEST()?'Estás en modo de pruebas: puedes volver a Free cuando quieras.':'Para cancelar o cambiar tu suscripción, hazlo desde el método de pago con el que contrataste Pro. Pronto podrás gestionarla aquí.'}</p>${PLAN_TEST()?`<button class="btn w-full" style="min-height:50px;margin-bottom:10px" onclick="DW.toFree()">Volver a Free (prueba)</button>`:''}`
+ <div class="dw-pl gold ${cy==='month'?'cur':''}"><div class="flex items-center justify-between"><b>Pro Mensual</b><span class="badge ${cy==='month'?'pro':''}">Básico${cy==='month'?' • PLAN ACTUAL':''}</span></div><div class="text-sm t2" style="margin-top:2px">$10 / mes</div>
+  <ul>${ck('Publicaciones ilimitadas (TikTok, IG, YT, FB, X)')}${ck('Subtítulos con IA y encuadre 9:16')}${ck('Textos con IA')}</ul></div>
+ <div class="dw-pl gold ${cy==='quarter'?'cur':''}"><div class="flex items-center justify-between"><b>Pro Trimestral</b><span class="badge pro">AHORRA 20%${cy==='quarter'?' • PLAN ACTUAL':''}</span></div><div class="text-sm t2" style="margin-top:2px">$24 / 3 meses (Equivale a $8/mes)</div>
+  <ul>${ck('Todo lo de Pro Mensual')}${ck('Facturado cada 3 meses')}</ul></div>
+ <div class="dw-pl gold ${cy==='year'?'cur':''}"><div class="flex items-center justify-between"><b>Pro Anual (Agencia)</b><span class="badge pro">AHORRA 25%${cy==='year'?' • PLAN ACTUAL':''}</span></div><div class="text-sm t2" style="margin-top:2px">$90 / año (Equivale a $7.50/mes)</div>
+  <ul>${ck('Todo lo de Pro Mensual')}${ck('Hasta 5 workspaces/marcas')}</ul></div>
+ ${pro?subBlock()
  :`<button class="cta gold" style="margin-bottom:10px" onclick="upgrade()">${I('crown')} Suscribirme a Pro · elegir plan</button>`}
  <button class="btn w-full" style="min-height:50px" onclick="closeModal()">Cerrar</button>`)}
 DW.toFree=()=>{closeModal();setPlan('free')};

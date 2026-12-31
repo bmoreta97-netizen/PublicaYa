@@ -12,6 +12,11 @@ let LANG='es';try{LANG=localStorage.getItem(KEY)==='en'?'en':'es'}catch{}
 const DICT={
 /* una cuenta de red = un usuario */
 "Esa cuenta ya está vinculada a otro usuario de PublicaYa.":"That account is already linked to another PublicaYa user.",
+/* gestión de la suscripción */
+"Suscripción Pro activa":"Pro subscription active","Renovación automática activa":"Auto-renewal on",
+"Si cancelas, seguirás teniendo acceso Pro hasta que termine el periodo que ya pagaste.":"If you cancel, you'll keep Pro access until the period you already paid for ends.",
+"Administrar / Cancelar suscripción":"Manage / Cancel subscription",
+"La gestión de la suscripción estará disponible pronto. Mientras tanto, cancélala desde el método de pago con el que contrataste Pro.":"Subscription management will be available soon. Meanwhile, cancel it from the payment method you used to subscribe to Pro.",
 /* planes: mensual / trimestral / anual */
 "Elige tu plan · cancela cuando quieras":"Choose your plan · cancel anytime","Mensual":"Monthly","Trimestral":"Quarterly","Anual":"Yearly",
 "Anual (Agencia)":"Yearly (Agency)","Acceso completo, sin límites":"Full access, no limits","Equivale a $8/mes":"Equals $8/month","Equivale a $7.50/mes · hasta 5 workspaces/marcas":"Equals $7.50/month · up to 5 workspaces/brands",
