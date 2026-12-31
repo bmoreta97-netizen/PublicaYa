@@ -1,6 +1,6 @@
 // Paso 2: TikTok devuelve aquí al usuario con un "code". Se cambia por tokens (con el secreto del servidor),
 // se guardan CIFRADOS y se vuelve a la app (publicaya://auth). Función pública (la abre el navegador): se despliega con --no-verify-jwt.
-import { admin, env, Fail, readState, seal } from "../_shared/util.ts";
+import { admin, env, Fail, readState, seal, startTrialOnce } from "../_shared/util.ts";
 import { needTikTok, TT_API, TT_REDIRECT, ttCheck } from "../_shared/tiktok.ts";
 
 const back = (ret: string, q: Record<string, string>) =>
@@ -71,6 +71,7 @@ Deno.serve(async (req) => {
       scopes, updated_at: new Date().toISOString(),
     }, { onConflict: "account_id" });
     if (up.error) throw new Fail("db_error", up.error.message);
+    await startTrialOnce(sb, st.uid); // prueba gratis de 7 días la primera vez que se vincula una cuenta
     return back(ret, { tt: "ok", handle, acct: acc!.id });
   } catch (e: any) {
     console.error("tiktok-callback:", e?.message || e);

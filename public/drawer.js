@@ -172,18 +172,18 @@ function themeBlock(){const th=themePref(),ef=effTheme();
  const sub=th==='auto'?'Automático · sigue al sistema ('+(ef==='dark'?'oscuro':'claro')+')':th==='dark'?'Oscuro · el tema de siempre':'Claro';
  return`<div class="dw-r static"><span class="dw-i">${I(ef==='dark'?'moon':'sun')}</span><span class="dw-t"><b>Tema de la app</b><small>${sub}</small></span></div><div style="padding:0 14px 14px"><div class="seg">${[['auto','Automático'],['dark','Oscuro'],['light','Claro']].map(([k,l])=>`<button type="button" class="${th===k?'on':''}" data-a="theme-${k}">${l}</button>`).join('')}</div></div>`}
 function paint(){const s=session();if(!s||!root)return;
- const pro=s.plan==='pro',em=s.email||'',ws=social.wsList(),nat=native(),pushOff=LS.get('py_push')==='0',nh=social.history().length,sl=syncLine();
+ const pro=s.plan==='pro',tr=pro?billingService.trialInfo():null,em=s.email||'',ws=social.wsList(),nat=native(),pushOff=LS.get('py_push')==='0',nh=social.history().length,sl=syncLine();
  const test=(typeof DEV==='function'&&DEV())?`<div class="dw-r static"><span class="dw-i">${I('bolt')}</span><span class="dw-t"><b>Plan de prueba (solo desarrollo)</b><small>Solo cambia la interfaz; el servidor decide el plan real</small></span></div><div style="padding:0 14px 14px"><div class="seg"><button type="button" class="${!pro?'on':''}" data-a="planfree">Free</button><button type="button" class="${pro?'on':''}" data-a="planpro">${I('crown','sm')} Pro</button></div></div>`:'';
  const wsb=pro?`<div class="dw-r static"><span class="dw-i">${I('grid')}</span><span class="dw-t"><b>Espacio de trabajo</b><small>Cambia de marca o perfil</small></span></div><div class="dw-ws"><select class="inp" data-ws aria-label="Espacio de trabajo">${ws.map(w=>`<option value="${w.id}" ${w.id===S.ws?'selected':''}>${esc(w.name)}</option>`).join('')}</select><button type="button" class="btn" style="min-height:48px" aria-label="Nuevo espacio de trabajo" data-a="wsnew">${I('plus')}</button></div>`
   :`<button type="button" class="dw-r" data-a="wslock"><span class="dw-i">${I('grid')}</span><span class="dw-t"><b>Espacio de trabajo</b><small>Varias marcas y perfiles</small></span><span class="pro">PRO</span></button>`;
  root.querySelector('.dw-p').innerHTML=`
- <div class="dw-h"><span class="mav">${esc((em||'?').charAt(0).toUpperCase())}</span><div class="min-w-0 flex-1"><div class="dw-em">${esc(em)}</div><span class="badge ${pro?'pro':''}">${pro?I('crown','sm'):''}Plan ${pro?'Pro':'Free'}</span></div><button type="button" class="iconbtn" aria-label="Cerrar menú" data-a="close">${I('x')}</button></div>
+ <div class="dw-h"><span class="mav">${esc((em||'?').charAt(0).toUpperCase())}</span><div class="min-w-0 flex-1"><div class="dw-em">${esc(em)}</div><span class="badge ${pro?'pro':''}">${pro?I('crown','sm'):''}${tr?'Prueba · '+tr.days+(tr.days===1?' día':' días'):'Plan '+(pro?'Pro':'Free')}</span></div><button type="button" class="iconbtn" aria-label="Cerrar menú" data-a="close">${I('x')}</button></div>
  <div class="dw-body">
  ${sl?`<div style="margin-top:14px">${sl}</div>`:''}
  <div class="sec-label dw-l">Cuenta y acceso</div>
  <div class="dw-c">${row('push','bell','Notificaciones Push',pushOff?'Desactivadas':'Avisos de publicación en tu teléfono')}${row('mail','mail','Configuración de correo electrónico',esc(em))}${tgl('bio','finger','Huella digital para entrar',nat?'Pide tu huella al abrir la app':'Solo disponible en la app Android',bioOn(),!nat)}</div>
  <div class="sec-label dw-l">Plan y workspace</div>
- <div class="dw-c">${row('plans','crown','Ver planes y suscripción',pro?'Plan Pro activo':'Free · Pro desde $7.50/mes')}${test}${wsb}</div>
+ <div class="dw-c">${row('plans','crown','Ver planes y suscripción',pro?(tr?'Prueba gratis · quedan '+tr.days+(tr.days===1?' día':' días'):'Plan Pro activo'):'Free · Pro desde $7.50/mes')}${test}${wsb}</div>
  <div class="sec-label dw-l">Configuración de la APK</div>
  <div class="dw-c">${themeBlock()}${langBlock()}${tgl('confirm','shield','Confirmar antes de publicar','Muestra un resumen antes de enviar',pref('confirm'))}${tgl('lastnet','link','Recordar última red usada','Preselecciona tus redes de la última vez',pref('lastnet'))}${tgl('histopen','chart','Ver historial al abrir','La app abre directo en Historial',pref('histopen'))}${row('export','download','Exportar historial','CSV / Excel · '+nh+' publicaci'+(nh===1?'ón':'ones'))}</div>
  <div class="sec-label dw-l">Soporte y legal</div>
@@ -195,7 +195,7 @@ const ACT={
  close:()=>closeDrawer(),
  push:()=>{closeDrawer();pushModal()},
  mail:()=>{closeDrawer();mailModal()},
- plans:()=>{closeDrawer();if(plan()==='pro')plansModal();else upgrade()},
+ plans:()=>{closeDrawer();if(plan()==='pro'&&!billingService.trialInfo())plansModal();else upgrade()},   /* en la prueba gratis no hay nada que cancelar: se muestran los planes para suscribirse */
  planfree:()=>{closeDrawer();window.setDevPlan('free')},
  planpro:()=>{closeDrawer();window.setDevPlan('pro')},
  wsnew:()=>{closeDrawer();wsModal()},
@@ -283,13 +283,13 @@ DW.manage=async()=>{try{await billingService.manageSubscription();closeModal();r
 function plansModal(){const pro=plan()==='pro',cy=pro?curCycle():null,ck=t=>`<li>${I('check','sm')}${t}</li>`;
  modal(`<div class="grab"></div><h2 class="m-title mb-1">Planes y suscripción</h2><p class="text-sm t2 mb-4">Tu plan actual: <b style="color:var(--tx)">${pro?'Pro':'Free'}</b></p>
  <div class="dw-pl ${pro?'':'cur'}"><div class="flex items-center justify-between"><b>Free</b>${pro?'':'<span class="badge">Plan actual</span>'}</div><div class="text-sm t2" style="margin-top:2px">$0 · para probar</div>
-  <ul>${ck('3 publicaciones de prueba')}${ck('Programar publicaciones')}${ck('1 cuenta por red')}</ul></div>
+  <ul>${ck('3 publicaciones de prueba')}${ck('Programar publicaciones')}${ck('1 cuenta por red')}${ck('1 workspace')}</ul></div>
  <div class="dw-pl gold ${cy==='month'?'cur':''}"><div class="flex items-center justify-between"><b>Pro Mensual</b><span class="badge ${cy==='month'?'pro':''}">Básico${cy==='month'?' • PLAN ACTUAL':''}</span></div><div class="text-sm t2" style="margin-top:2px">$10 / mes</div>
-  <ul>${ck('Publicaciones ilimitadas (TikTok, IG, YT, FB, X)')}${ck('Subtítulos con IA y encuadre 9:16')}${ck('Textos con IA')}</ul></div>
+  <ul>${ck('Publicaciones ilimitadas (TikTok, IG, YT, FB, X)')}${ck('Subtítulos con IA y encuadre 9:16')}${ck('Textos con IA')}${ck('3 workspaces')}</ul></div>
  <div class="dw-pl gold ${cy==='quarter'?'cur':''}"><div class="flex items-center justify-between"><b>Pro Trimestral</b><span class="badge pro">AHORRA 20%${cy==='quarter'?' • PLAN ACTUAL':''}</span></div><div class="text-sm t2" style="margin-top:2px">$24 / 3 meses (Equivale a $8/mes)</div>
-  <ul>${ck('Todo lo de Pro Mensual')}${ck('Facturado cada 3 meses')}</ul></div>
+  <ul>${ck('Todo lo de Pro Mensual')}${ck('4 workspaces')}${ck('Facturado cada 3 meses')}</ul></div>
  <div class="dw-pl gold ${cy==='year'?'cur':''}"><div class="flex items-center justify-between"><b>Pro Anual (Agencia)</b><span class="badge pro">AHORRA 25%${cy==='year'?' • PLAN ACTUAL':''}</span></div><div class="text-sm t2" style="margin-top:2px">$90 / año (Equivale a $7.50/mes)</div>
-  <ul>${ck('Todo lo de Pro Mensual')}${ck('Hasta 5 workspaces/marcas')}</ul></div>
+  <ul>${ck('Todo lo de Pro Mensual')}${ck('5 workspaces/marcas')}</ul></div>
  ${pro?subBlock()
  :`<button class="cta gold" style="margin-bottom:10px" onclick="upgrade()">${I('crown')} Suscribirme a Pro · elegir plan</button>`}
  <button class="btn w-full" style="min-height:50px" onclick="closeModal()">Cerrar</button>`)}

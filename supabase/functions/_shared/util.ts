@@ -44,6 +44,19 @@ export async function userFrom(req: Request) {
   return error || !data.user ? null : data.user;
 }
 
+/** Prueba gratis de 7 días: se intenta la PRIMERA vez que el usuario vincula una cuenta de red (una sola vez por usuario).
+ *  La decide start_trial() (supabase/10-anti-abuso.sql): exige una identidad de red real y rechaza identidades que ya usaron la prueba.
+ *  Nunca rompe la vinculación: cualquier fallo solo se registra. */
+export async function startTrialOnce(sb: any, uid: string) {
+  try {
+    if (!uid) return;
+    const prev = await sb.from("subscriptions").select("id").eq("user_id", uid).eq("provider", "trial").limit(1);
+    if (prev.data && prev.data.length) return; // ya tuvo (o tiene) su prueba: no se vuelve a intentar
+    const { data, error } = await sb.rpc("start_trial", { p_uid: uid, p_days: 7 });
+    if (error) console.error("start_trial:", error.message); else console.log("start_trial:", JSON.stringify(data));
+  } catch (e: any) { console.error("start_trial:", e?.message || e); }
+}
+
 /** Comparación en tiempo constante (para secretos). */
 export function safeEq(a: string, b: string) {
   if (a.length !== b.length) return false;

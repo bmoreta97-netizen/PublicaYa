@@ -10,6 +10,16 @@ let LANG='es';try{LANG=localStorage.getItem(KEY)==='en'?'en':'es'}catch{}
 
 /* ---------- diccionario exacto (español → inglés) ---------- */
 const DICT={
+/* workspaces por plan, tarjetas de planes y prueba gratis */
+"Acceso completo · 3 workspaces":"Full access · 3 workspaces","Equivale a $8/mes · 4 workspaces":"Equals $8/month · 4 workspaces","Equivale a $7.50/mes · 5 workspaces/marcas":"Equals $7.50/month · 5 workspaces/brands",
+"Separa tu trabajo en espacios (workspaces): uno por marca, cliente o perfil, cada uno con sus propias cuentas conectadas.":"Split your work into spaces (workspaces): one per brand, client or profile, each with its own connected accounts.",
+"Workspaces según tu plan: 3, 4 o 5, uno por marca o cliente":"Workspaces depending on your plan: 3, 4 or 5, one per brand or client","Workspaces (3 / 4 / 5)":"Workspaces (3 / 4 / 5)",
+"Pro Mensual":"Pro Monthly","Pro Trimestral":"Pro Quarterly","Pro Anual (Agencia)":"Pro Yearly (Agency)","Básico":"Basic","Básico • PLAN ACTUAL":"Basic • CURRENT PLAN",
+"AHORRA 20% • PLAN ACTUAL":"SAVE 20% • CURRENT PLAN","AHORRA 25% • PLAN ACTUAL":"SAVE 25% • CURRENT PLAN",
+"$10 / mes":"$10 / month","$24 / 3 meses (Equivale a $8/mes)":"$24 / 3 months (Equals $8/month)","$90 / año (Equivale a $7.50/mes)":"$90 / year (Equals $7.50/month)",
+"Publicaciones ilimitadas (TikTok, IG, YT, FB, X)":"Unlimited posts (TikTok, IG, YT, FB, X)","Todo lo de Pro Mensual":"Everything in Pro Monthly","Facturado cada 3 meses":"Billed every 3 months",
+"1 workspace":"1 workspace","3 workspaces":"3 workspaces","4 workspaces":"4 workspaces","5 workspaces/marcas":"5 workspaces/brands",
+"Suscripción cancelada (simulación local): volviste a Free":"Subscription canceled (local simulation): you're back on Free",
 /* una cuenta de red = un usuario */
 "Esa cuenta ya está vinculada a otro usuario de PublicaYa.":"That account is already linked to another PublicaYa user.",
 /* gestión de la suscripción */
@@ -160,6 +170,11 @@ const DICT={
 const WK=['M','T','W','T','F','S','S'];
 const one=(n,a,b)=>n==1?a:b;
 const PAT=[
+ [/^Prueba · (\d+) días?$/,(m,n)=>'Trial · '+n+one(n,' day',' days')],
+ [/^Prueba gratis · quedan (\d+) días?$/,(m,n)=>'Free trial · '+n+one(n,' day',' days')+' left'],
+ [/^Tu plan permite (\d+) workspaces?\. Suscríbete a Pro para crear más: Mensual 3 · Trimestral 4 · Anual 5\.$/,(m,n)=>'Your plan allows '+n+one(n,' workspace',' workspaces')+'. Subscribe to Pro to create more: Monthly 3 · Quarterly 4 · Yearly 5.'],
+ [/^Tu plan permite (\d+) workspaces?\. Cambia a un plan superior para crear más: Trimestral 4 · Anual 5\.$/,(m,n)=>'Your plan allows '+n+one(n,' workspace',' workspaces')+'. Switch to a higher plan to create more: Quarterly 4 · Yearly 5.'],
+ [/^Llegaste al máximo de 5 workspaces de tu plan\.$/,'You reached your plan\'s maximum of 5 workspaces.'],
  [/^([✓!]) (.+)$/,(m,a,b)=>a+' '+tr(b)],
  [/^Paso (\d): (.+)$/,(m,n,t)=>'Step '+n+': '+tr(t)],
  [/^Paso (\d) de (\d)$/,'Step $1 of $2'],

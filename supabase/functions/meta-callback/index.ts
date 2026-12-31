@@ -1,7 +1,7 @@
 // meta-callback: PÚBLICA (la abre el navegador al volver de Facebook). Valida el state firmado, cambia el code
 // por un token corto, lo convierte en largo, lee Páginas e Instagram profesional y guarda cuentas + tokens cifrados.
 // Secretos (solo en Supabase): META_APP_ID, META_APP_SECRET, META_REDIRECT_URI, PY_SECRET_KEY.
-import { admin, allowedReturn, env, readState, seal } from "../_shared/util.ts";
+import { admin, allowedReturn, env, readState, seal, startTrialOnce } from "../_shared/util.ts";
 
 const G = "https://graph.facebook.com/v23.0";
 
@@ -88,6 +88,7 @@ Deno.serve(async (req) => {
       if (ig?.id) await save("instagram", "@" + (ig.username || ig.id), ig.id, ig.profile_picture_url || null, p.access_token);
     }
     if (!saved.length) return back(ret, { meta: "err", code: inUse && !skipped ? "account_in_use" : skipped ? "plan_limit" : "nothing_saved" });
+    await startTrialOnce(sb, st.user_id); // prueba gratis de 7 días la primera vez que se vincula una cuenta
     return back(ret, { meta: "ok", fb: String(saved.filter((x) => x === "facebook").length), ig: String(saved.filter((x) => x === "instagram").length) });
   } catch (e: any) {
     return back(ret, { meta: "err", code: e?.code === "meta_error" ? "meta_error" : "error" });

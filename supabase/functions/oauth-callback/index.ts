@@ -1,6 +1,6 @@
 // Paso 2: Google devuelve aquí al usuario con un "code". Se cambia por tokens (con el secreto del servidor),
 // se guardan CIFRADOS y se vuelve a la app. Esta función es pública (la abre el navegador): se despliega con --no-verify-jwt.
-import { admin, env, Fail, needSecrets, readState, REDIRECT_URI, seal } from "../_shared/util.ts";
+import { admin, env, Fail, needSecrets, readState, REDIRECT_URI, seal, startTrialOnce } from "../_shared/util.ts";
 
 const back = (ret: string, q: Record<string, string>) =>
   new Response(null, { status: 302, headers: { Location: ret + (ret.includes("?") ? "&" : "?") + new URLSearchParams(q) } });
@@ -78,6 +78,7 @@ Deno.serve(async (req) => {
     }, { onConflict: "account_id" });
     if (up.error) throw new Fail("db_error", up.error.message);
     console.log("oauth-callback: token guardado; permisos en la base:", String(tk.scope).split(" ").map((s) => s.split("/").pop()).join(", "), tk.refresh_token ? "(refresh token NUEVO)" : "(Google no envió refresh token: se conservó el anterior)");
+    await startTrialOnce(sb, st.uid); // prueba gratis de 7 días la primera vez que se vincula una cuenta
     return back(ret, { yt: "ok", handle, acct: acc!.id });
   } catch (e: any) {
     console.error("oauth-callback:", e?.message || e);
