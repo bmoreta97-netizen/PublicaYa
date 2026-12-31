@@ -12,6 +12,29 @@ let LANG='es';try{LANG=localStorage.getItem(KEY)==='en'?'en':'es'}catch{}
 const DICT={
 /* una cuenta de red = un usuario */
 "Esa cuenta ya está vinculada a otro usuario de PublicaYa.":"That account is already linked to another PublicaYa user.",
+/* planes: mensual / trimestral / anual */
+"Elige tu plan · cancela cuando quieras":"Choose your plan · cancel anytime","Mensual":"Monthly","Trimestral":"Quarterly","Anual":"Yearly",
+"Anual (Agencia)":"Yearly (Agency)","Acceso completo, sin límites":"Full access, no limits","Equivale a $8/mes":"Equals $8/month","Equivale a $7.50/mes · hasta 5 workspaces/marcas":"Equals $7.50/month · up to 5 workspaces/brands",
+"AHORRA 20%":"SAVE 20%","AHORRA 25% • MEJOR VALOR":"SAVE 25% • BEST VALUE",
+"/ mes":"/ month","/ 3 meses":"/ 3 months","/ año":"/ year","Suscribirme · $10/mes":"Subscribe · $10/month","Suscribirme · $24 / 3 meses":"Subscribe · $24 / 3 months","Suscribirme · $90/año":"Subscribe · $90/year",
+"Publicaciones ilimitadas en TikTok, Instagram, YouTube, Facebook y X (modo rápido)":"Unlimited posts on TikTok, Instagram, YouTube, Facebook and X (quick mode)","Programación de publicaciones (próximamente)":"Post scheduling (coming soon)","Subtítulos con IA y encuadre 9:16":"AI subtitles and 9:16 framing","Textos con IA: títulos, descripciones y hashtags":"AI text: titles, descriptions and hashtags","Textos con IA":"AI text","Plan anual (Agencia): hasta 5 workspaces/marcas":"Yearly plan (Agency): up to 5 workspaces/brands",
+"La prueba gratis de 7 días es única: se activa una sola vez al descargar la app y conectar tus cuentas.":"The 7-day free trial is one-time only: it activates once when you download the app and connect your accounts.",
+"Suscribirme a Pro · elegir plan":"Subscribe to Pro · choose plan","Mensual $10 · Trimestral $24 (ahorra 20%) · Anual $90 (ahorra 25%) · cancela cuando quieras":"Monthly $10 · Quarterly $24 (save 20%) · Yearly $90 (save 25%) · cancel anytime",
+"Prueba PublicaYa sin pagar. Cuando lo necesites, Pro desbloquea todo desde $7.50 al mes (plan anual) y puedes cancelar cuando quieras. También hay plan mensual ($10) y trimestral ($24).":"Try PublicaYa for free. When you need it, Pro unlocks everything from $7.50 a month (yearly plan) and you can cancel anytime. There's also a monthly ($10) and quarterly ($24) plan.",
+"Free · Pro desde $7.50/mes":"Free · Pro from $7.50/month","Métricas y exportar a CSV / Excel":"Metrics and export to CSV / Excel",
+"Quiero Pro · desde $7.50/mes":"I want Pro · from $7.50/month",
+/* bienvenida (onboarding) */
+"Próximamente":"Coming soon",
+"PublicaYa te ahorra subir el mismo video varias veces. Lo subes una vez, escribes el texto y lo publicas desde la app en TikTok, Instagram, YouTube y Facebook. X funciona en modo rápido: se abre la app nativa de X con todo listo.":"PublicaYa saves you from uploading the same video several times. Upload it once, write the text and post it from the app to TikTok, Instagram, YouTube and Facebook. X works in quick mode: the native X app opens with everything ready.",
+"TikTok, Instagram, YouTube y Facebook se publican desde la app":"TikTok, Instagram, YouTube and Facebook are posted from the app",
+"X en modo rápido: abre la app nativa con tu texto listo":"X in quick mode: opens the native app with your text ready",
+"Videos y carruseles de imágenes":"Videos and image carousels",
+"Al descargar la app y unir tus cuentas tienes 7 días gratis de prueba. Con Pro publicas todo lo que quieras, en todas tus redes, sin contar ni preocuparte.":"When you download the app and link your accounts you get a 7-day free trial. With Pro you post as much as you want, on all your networks, without counting or worrying.",
+"Prueba":"Trial","días gratis":"free days","7 días gratis":"7 days free",
+"Separa tu trabajo en hasta 5 espacios (workspaces): uno por marca, cliente o perfil, cada uno con sus propias cuentas conectadas.":"Split your work into up to 5 spaces (workspaces): one per brand, client or profile, each with its own connected accounts.",
+"Hasta 5 workspaces: uno por marca o cliente":"Up to 5 workspaces: one per brand or client",
+"Exporta tu historial a CSV / Excel":"Export your history to CSV / Excel","Exportar CSV / Excel":"Export CSV / Excel",
+"Workspaces (hasta 5)":"Workspaces (up to 5)","Métricas y CSV / Excel":"Metrics & CSV / Excel",
 /* TikTok real */
 "Abriendo TikTok…":"Opening TikTok…","✓ TikTok conectado":"✓ TikTok connected",
 "TikTok aún no está configurado en el servidor (faltan secretos en Supabase).":"TikTok isn't configured on the server yet (Supabase secrets are missing).",

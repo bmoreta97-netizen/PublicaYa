@@ -183,7 +183,7 @@ function paint(){const s=session();if(!s||!root)return;
  <div class="sec-label dw-l">Cuenta y acceso</div>
  <div class="dw-c">${row('push','bell','Notificaciones Push',pushOff?'Desactivadas':'Avisos de publicación en tu teléfono')}${row('mail','mail','Configuración de correo electrónico',esc(em))}${tgl('bio','finger','Huella digital para entrar',nat?'Pide tu huella al abrir la app':'Solo disponible en la app Android',bioOn(),!nat)}</div>
  <div class="sec-label dw-l">Plan y workspace</div>
- <div class="dw-c">${row('plans','crown','Ver planes y suscripción',pro?'Plan Pro activo':'Free · pasa a Pro por $12/mes')}${test}${wsb}</div>
+ <div class="dw-c">${row('plans','crown','Ver planes y suscripción',pro?'Plan Pro activo':'Free · Pro desde $7.50/mes')}${test}${wsb}</div>
  <div class="sec-label dw-l">Configuración de la APK</div>
  <div class="dw-c">${themeBlock()}${langBlock()}${tgl('confirm','shield','Confirmar antes de publicar','Muestra un resumen antes de enviar',pref('confirm'))}${tgl('lastnet','link','Recordar última red usada','Preselecciona tus redes de la última vez',pref('lastnet'))}${tgl('histopen','chart','Ver historial al abrir','La app abre directo en Historial',pref('histopen'))}${row('export','download','Exportar historial','CSV / Excel · '+nh+' publicaci'+(nh===1?'ón':'ones'))}</div>
  <div class="sec-label dw-l">Soporte y legal</div>
@@ -195,7 +195,7 @@ const ACT={
  close:()=>closeDrawer(),
  push:()=>{closeDrawer();pushModal()},
  mail:()=>{closeDrawer();mailModal()},
- plans:()=>{closeDrawer();plansModal()},
+ plans:()=>{closeDrawer();if(plan()==='pro')plansModal();else upgrade()},
  planfree:()=>{closeDrawer();setPlan('free')},
  planpro:()=>{closeDrawer();setPlan('pro')},
  wsnew:()=>{closeDrawer();wsModal()},
@@ -273,10 +273,10 @@ function plansModal(){const pro=plan()==='pro',ck=t=>`<li>${I('check','sm')}${t}
  modal(`<div class="grab"></div><h2 class="m-title mb-1">Planes y suscripción</h2><p class="text-sm t2 mb-4">Tu plan actual: <b style="color:var(--tx)">${pro?'Pro':'Free'}</b></p>
  <div class="dw-pl ${pro?'':'cur'}"><div class="flex items-center justify-between"><b>Free</b>${pro?'':'<span class="badge">Plan actual</span>'}</div><div class="text-sm t2" style="margin-top:2px">$0 · para probar</div>
   <ul>${ck('3 publicaciones de prueba')}${ck('Programar publicaciones')}${ck('1 cuenta por red')}</ul></div>
- <div class="dw-pl gold ${pro?'cur':''}"><div class="flex items-center justify-between"><b>Pro</b>${pro?'<span class="badge pro">Plan actual</span>':''}</div><div class="text-sm t2" style="margin-top:2px">$12 al mes · cancela cuando quieras</div>
-  <ul>${ck('Publicaciones ilimitadas')}${ck('Subtítulos automáticos y encuadre 9:16')}${ck('IA para títulos y hashtags')}${ck('Workspaces y varias cuentas por red')}${ck('Métricas y exportar a Excel')}</ul></div>
+ <div class="dw-pl gold ${pro?'cur':''}"><div class="flex items-center justify-between"><b>Pro</b>${pro?'<span class="badge pro">Plan actual</span>':''}</div><div class="text-sm t2" style="margin-top:2px">Mensual $10 · Trimestral $24 (ahorra 20%) · Anual $90 (ahorra 25%) · cancela cuando quieras</div>
+  <ul>${ck('Publicaciones ilimitadas en TikTok, Instagram, YouTube, Facebook y X (modo rápido)')}${ck('Subtítulos con IA y encuadre 9:16')}${ck('Textos con IA')}${ck('Plan anual (Agencia): hasta 5 workspaces/marcas')}${ck('Métricas y exportar a CSV / Excel')}</ul></div>
  ${pro?`<p class="text-xs t3 mb-4">${PLAN_TEST()?'Estás en modo de pruebas: puedes volver a Free cuando quieras.':'Para cancelar o cambiar tu suscripción, hazlo desde el método de pago con el que contrataste Pro. Pronto podrás gestionarla aquí.'}</p>${PLAN_TEST()?`<button class="btn w-full" style="min-height:50px;margin-bottom:10px" onclick="DW.toFree()">Volver a Free (prueba)</button>`:''}`
- :`<button class="cta gold" style="margin-bottom:10px" onclick="upgrade()">${I('crown')} Actualizar a Pro · $12/mes</button>`}
+ :`<button class="cta gold" style="margin-bottom:10px" onclick="upgrade()">${I('crown')} Suscribirme a Pro · elegir plan</button>`}
  <button class="btn w-full" style="min-height:50px" onclick="closeModal()">Cerrar</button>`)}
 DW.toFree=()=>{closeModal();setPlan('free')};
 

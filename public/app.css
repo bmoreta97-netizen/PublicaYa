@@ -438,7 +438,7 @@ details[open]>summary::after{transform:rotate(-135deg)}
 /* 5 */
 .s5 .live{position:absolute;top:10px;left:10px;display:flex;align-items:center;gap:5px;font-size:10px;font-weight:700;color:#fff;background:rgba(5,8,16,.6);padding:3px 9px;border-radius:99px}
 .s5 .live b{width:6px;height:6px;border-radius:50%;background:#F87171;animation:in-blink 1s infinite}@keyframes in-blink{50%{opacity:.2}}
-.s5 .cap{position:absolute;left:8px;right:8px;text-align:center;font-weight:800;font-size:14px;line-height:1.2;color:#fff;text-shadow:0 1px 6px #000;opacity:0;animation:in-cap 9s infinite}
+.s5 .cap{position:absolute;left:6px;right:6px;box-sizing:border-box;padding:0 4px;overflow-wrap:anywhere;text-align:center;font-weight:800;font-size:11.5px;line-height:1.2;color:#fff;text-shadow:0 1px 6px #000;opacity:0;animation:in-cap 9s infinite}
 .s5 .c1{bottom:44px}.s5 .c2{top:50%;color:#FACC15;animation-delay:3s}.s5 .c3{top:46px;animation-delay:6s}
 @keyframes in-cap{0%{opacity:0;clip-path:inset(0 100% 0 0)}3%{opacity:1}12%{opacity:1;clip-path:inset(0)}30%{opacity:1;clip-path:inset(0)}33%,100%{opacity:0;clip-path:inset(0)}}
 .s5 .wv{position:absolute;top:104px;display:flex;align-items:center;gap:4px;height:64px}.s5 .wv.l{left:12px}.s5 .wv.r{right:12px}
@@ -457,7 +457,7 @@ details[open]>summary::after{transform:rotate(-135deg)}
 .s6 .caret{width:2px;height:18px;background:var(--gold);animation:in-blink .8s infinite;text-decoration:none}
 .s6 .gcard{position:absolute;left:20px;top:92px;width:300px;padding:14px;border-radius:20px;background:rgba(16,23,41,.94);border:1px solid var(--bd2);display:grid;gap:11px;box-shadow:0 24px 50px -18px #000}
 .s6 .gtabs{display:flex;gap:6px}
-.s6 .gtabs span{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:5px 10px 5px 6px;border-radius:99px;border:1px solid var(--bd2);color:var(--t2);animation:in-tab 6s infinite}
+.s6 .gtabs span{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:700;padding:7px 12px;border-radius:99px;border:1px solid var(--bd2);color:var(--t2);animation:in-tab 6s infinite}
 .s6 .gtabs svg{width:16px;height:16px}.s6 .gtabs em{font-style:normal}
 @keyframes in-tab{0%,30%{background:var(--acs);color:var(--tx);border-color:var(--ac)}34%,100%{background:transparent;color:var(--t2);border-color:var(--bd2)}}
 .s6 .gl{height:11px;border-radius:6px;background:linear-gradient(90deg,var(--ac),rgba(106,133,255,.2));transform-origin:left;transform:scaleX(0);animation:in-line 6s ease infinite}
