@@ -10,6 +10,8 @@ let LANG='es';try{LANG=localStorage.getItem(KEY)==='en'?'en':'es'}catch{}
 
 /* ---------- diccionario exacto (español → inglés) ---------- */
 const DICT={
+/* saldo de IA (fila de la barra lateral y aviso tras cada uso) */
+"Uso de IA":"AI usage",
 /* límites de IA por plan (usos/generaciones) */
 "15 usos de IA en total (máx. 3 al día)":"15 AI uses in total (max. 3 per day)","100 usos de IA al mes (máx. 15 al día)":"100 AI uses per month (max. 15 per day)",
 "150 usos de IA al mes (máx. 20 al día)":"150 AI uses per month (max. 20 per day)","200 usos de IA al mes (máx. 25 al día)":"200 AI uses per month (max. 25 per day)",
@@ -173,7 +175,14 @@ const DICT={
 /* ---------- patrones (números y nombres variables) ---------- */
 const WK=['M','T','W','T','F','S','S'];
 const one=(n,a,b)=>n==1?a:b;
+const MES={enero:'January',febrero:'February',marzo:'March',abril:'April',mayo:'May',junio:'June',julio:'July',agosto:'August',septiembre:'September',octubre:'October',noviembre:'November',diciembre:'December'};
 const PAT=[
+ /* saldo de IA: "Te quedan 98 usos de IA este mes · hoy: 14" / "Te queda 1 uso de IA en total" (siempre usos, nunca tokens) */
+ [/^Te quedan? (\d+) usos? de IA (este mes|en total)(?: · hoy: (\d+))?$/,(m,n,s,d)=>n+one(n,' AI use',' AI uses')+' left '+(s==='este mes'?'this month':'in total')+(d!==undefined?' · today: '+d:'')],
+ /* errores 429 del servidor al superar el límite de IA */
+ [/^Alcanzaste tu tope diario de IA \((\d+) usos por día\)\. Vuelve a intentarlo mañana\.$/,'You reached your daily AI limit ($1 uses per day). Try again tomorrow.'],
+ [/^Alcanzaste tu tope mensual de IA \((\d+) usos al mes\)\.(?: Se renueva el (\d+) de ([a-záéíóú]+)\.)?$/,(m,n,d,mo)=>'You reached your monthly AI limit ('+n+' uses per month).'+(d?' It renews on '+(MES[mo]||mo)+' '+d+'.':'')],
+ [/^Usaste tus (\d+) usos de IA del plan gratis \(son en total, no se renuevan\)\. Suscríbete a Pro para seguir usando la IA\.$/,'You used all $1 of your free-plan AI uses (they are a total, not renewed). Subscribe to Pro to keep using AI.'],
  [/^Prueba · (\d+) días?$/,(m,n)=>'Trial · '+n+one(n,' day',' days')],
  [/^Prueba gratis · quedan (\d+) días?$/,(m,n)=>'Free trial · '+n+one(n,' day',' days')+' left'],
  [/^Tu plan permite (\d+) workspaces?\. Suscríbete a Pro para crear más: Mensual 3 · Trimestral 4 · Anual 5\.$/,(m,n)=>'Your plan allows '+n+one(n,' workspace',' workspaces')+'. Subscribe to Pro to create more: Monthly 3 · Quarterly 4 · Yearly 5.'],
