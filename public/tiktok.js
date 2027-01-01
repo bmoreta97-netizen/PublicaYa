@@ -178,8 +178,13 @@ function ttGate(){   /* «Publicar ahora» queda desactivado mientras falte algo
  const m=ttList().map(ttMissing).find(Boolean);
  if(m){b.disabled=true;b.title=m}}
 function ttTitleSet(i,v){const h=ttList()[i];if(!h)return;const s=stOf(h);s.title=String(v);s.te=true}   /* sin render: no se pierde el foco al escribir */
+function ttCloseDD(){Object.keys(ST).forEach(h=>{ST[h].open=false});document.querySelectorAll('.tt-dl').forEach(x=>x.remove());document.querySelectorAll('.tt-sel').forEach(x=>x.setAttribute('aria-expanded','false'))}
+function ttDD(i){const h=ttList()[i];if(!h)return;const s=stOf(h);if(s.open){ttCloseDD();return}ttCloseDD();s.open=true;render()}   /* abre / cierra el menú de privacidad */
+function ttPick(i,k){const h=ttList()[i];if(!h)return;stOf(h).open=false;ttSet(i,'priv',k)}
+document.addEventListener('pointerdown',e=>{if(!Object.keys(ST).some(h=>ST[h].open))return;if(e.target.closest&&e.target.closest('.tt-dd'))return;ttCloseDD()},true);   /* tocar fuera lo cierra sin cambiar la selección */
+(()=>{const st=document.createElement('style');st.textContent='.tt-sel{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;cursor:pointer;font:inherit;color:var(--tx)}.tt-sel svg{flex:none;transition:transform .15s}.tt-sel[aria-expanded=true] svg{transform:rotate(180deg)}.tt-dl{margin-top:6px;border:1px solid var(--bd2);border-radius:14px;background:var(--bx);overflow:hidden}.tt-op{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:13px 14px;background:none;border:0;border-bottom:1px solid var(--bd);color:var(--tx);font:inherit;text-align:left;cursor:pointer}.tt-op:last-child{border-bottom:0}.tt-op:disabled{opacity:.45;cursor:not-allowed}.tt-op small{display:block;color:var(--t3);font-size:11.5px}.tt-rd{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--bd2);position:relative}.tt-rd.on{border-color:var(--gold)}.tt-rd.on::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--gold)}';document.head.appendChild(st)})();
 function ttSet(i,k,v){
- const h=ttList()[i];if(!h)return;const s=stOf(h);s[k]=v;
+ const h=ttList()[i];if(!h)return;const s=stOf(h);s[k]=v;s.open=false;
  if(k==='priv'&&v==='SELF_ONLY')s.bc=false;
  if(k==='brand'&&!v){s.own=false;s.bc=false}
  if(k==='bc'&&v&&s.priv==='SELF_ONLY')s.priv='';
@@ -205,7 +210,8 @@ function ttPanel(){
  <label class="fld" style="margin-top:0">Título</label>
  <textarea class="inp mb-3" rows="3" maxlength="2200" style="min-height:84px;resize:vertical" oninput="PYTikTok.title(${i},this.value)">${esc(ttl)}</textarea>
  <label class="fld">¿Quién puede ver este video?</label>
- <select class="inp mb-3" onchange="PYTikTok.set(${i},'priv',this.value)"><option value="">Selecciona quién puede ver este video</option>${opts.map(k=>`<option value="${k}" ${s.priv===k?'selected':''} ${k==='SELF_ONLY'&&self?'disabled':''}>${PRIV[k]}${k==='SELF_ONLY'&&self?' (no disponible con contenido de marca)':''}</option>`).join('')}</select>
+ <div class="tt-dd mb-3"><button type="button" class="inp tt-sel" aria-haspopup="listbox" aria-expanded="${s.open?'true':'false'}" onclick="PYTikTok.dd(${i})"><span class="${s.priv?'':'t3'}">${s.priv?PRIV[s.priv]:'Selecciona quién puede ver este video'}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+ ${s.open?`<div class="tt-dl" role="listbox">${opts.map(k=>{const off=k==='SELF_ONLY'&&self;return`<button type="button" role="option" aria-selected="${s.priv===k}" class="tt-op" ${off?'disabled':''} onclick="PYTikTok.pick(${i},'${k}')"><span>${PRIV[k]}${off?'<small>No disponible con contenido de marca</small>':''}</span><i class="tt-rd ${s.priv===k?'on':''}"></i></button>`}).join('')}</div>`:''}</div>
  <label class="fld">Permitir a los usuarios</label>
  <div class="dw-c mb-3">${row('cm','Comentarios',dis(c.comment_disabled),s.cm&&!c.comment_disabled,c.comment_disabled)}${row('du','Dúo',dis(c.duet_disabled),s.du&&!c.duet_disabled,c.duet_disabled)}${row('st','Stitch',dis(c.stitch_disabled),s.st&&!c.stitch_disabled,c.stitch_disabled)}</div>
  <div class="dw-c mb-3">${row('brand','Divulgar contenido del video','Actívalo si este video promociona tu marca, un producto o un servicio',s.brand,false)}
@@ -287,5 +293,5 @@ async function stats(items){
   catch(e){err=e;part.forEach(x=>miss.push(x.k))}}
  return{items:out,missing:miss,err}}
 
-g.PYTikTok={connect,sync,upload,stats,pre,open:openExternal,set:ttSet,title:ttTitleSet,retry:ttRetry};
+g.PYTikTok={connect,sync,upload,stats,pre,open:openExternal,set:ttSet,title:ttTitleSet,dd:ttDD,pick:ttPick,retry:ttRetry};
 })(window);

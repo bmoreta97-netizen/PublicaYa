@@ -76,21 +76,25 @@ button.dw-r:active,label.dw-r:active{background:rgba(128,151,255,.1)}
 .pc-rv{min-height:52px;border:1px solid rgba(128,151,255,.35)}
 .pc-go{min-height:52px;padding:13px;color:#fff!important;font-weight:700;border:0;background:linear-gradient(135deg,#7C5CFA 0%,#4F7CFF 100%)!important;box-shadow:0 12px 26px -12px rgba(99,102,241,.9),inset 0 1px 0 rgba(255,255,255,.22)}
 .pc-go:active{filter:brightness(.92)}
-/* modal «PublicaYa Pro» (upgrade): arriba y compacto para que quepa completo sin scroll en un teléfono estándar */
-.ov.top.pro-up{align-items:flex-start;padding:max(10px,env(safe-area-inset-top)) 12px 10px}
-.ov.top.pro-up>.card{padding:14px 16px calc(12px + env(safe-area-inset-bottom,0px))!important;max-height:calc(100dvh - 24px);overflow-y:auto}   /* el scroll queda solo como respaldo en pantallas muy pequeñas */
+/* modal «PublicaYa Pro» (upgrade): PANTALLA COMPLETA real (sin tarjeta flotante ni fondo visible) */
+.ov.top.pro-up{position:fixed;left:0;right:0;top:0;bottom:0;height:100dvh;align-items:stretch;justify-content:stretch;padding:0;background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;animation:none}
+.ov.top.pro-up>.card{width:100%!important;max-width:none!important;height:100dvh;min-height:100dvh;max-height:none!important;margin:0;border:0!important;border-radius:0!important;box-shadow:none!important;display:flex;flex-direction:column;justify-content:space-between;gap:12px;overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 16px) 18px calc(env(safe-area-inset-bottom,0px) + 16px)!important}   /* el scroll queda solo como respaldo en pantallas muy pequeñas */
+.ov.pro-up .pro-x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;z-index:3;width:38px;height:38px}
+.ov.pro-up .pro-top,.ov.pro-up .pro-bot{flex:none}
+.ov.pro-up .pro-mid{flex:1 0 auto;display:flex;align-items:center}
+.ov.pro-up .pro-mid .perks{width:100%;margin:8px 0}
 .ov.pro-up .pro-hero{padding:0}
-.ov.pro-up .pro-crown{width:44px;height:44px;border-radius:15px;box-shadow:0 0 0 5px rgba(228,190,122,.12),0 10px 22px -8px rgba(228,190,122,.8)}
-.ov.pro-up .pro-crown svg{width:22px;height:22px}
-.ov.pro-up .pro-hero .m-title{font-size:20px;margin-top:8px}
-.ov.pro-up .pro-price{margin-top:2px;font-size:12.5px}
-.ov.pro-up #cyc{margin-top:10px!important;gap:6px}
-.ov.pro-up #cyc .btn{min-height:50px!important;padding:6px 12px}
-.ov.pro-up #cyc small{font-size:11px;line-height:1.25}
-.ov.pro-up .tip{margin-top:8px!important}
-.ov.pro-up .perks{margin:10px 0;gap:3px}
-.ov.pro-up .perks li{font-size:12.5px;line-height:1.3;padding:2px 0;gap:8px}
-.ov.pro-up .perks li svg{width:18px;height:18px;padding:3px;margin-top:0}
-.ov.pro-up p.text-xs{margin-bottom:6px!important;font-size:11px;line-height:1.35}
-.ov.pro-up .cta,.ov.pro-up .btn.w-full{min-height:46px!important}
+.ov.pro-up .pro-crown{width:52px;height:52px;border-radius:18px;box-shadow:0 0 0 6px rgba(228,190,122,.12),0 12px 26px -8px rgba(228,190,122,.8)}
+.ov.pro-up .pro-crown svg{width:26px;height:26px}
+.ov.pro-up .pro-hero .m-title{font-size:22px;margin-top:10px}
+.ov.pro-up .pro-price{margin-top:2px;font-size:13px}
+.ov.pro-up #cyc{margin-top:14px!important;gap:8px}
+.ov.pro-up #cyc .btn{min-height:56px!important;padding:8px 14px}
+.ov.pro-up #cyc small{font-size:11.5px;line-height:1.3}
+.ov.pro-up .tip{margin-top:10px!important}
+.ov.pro-up .perks{gap:6px}
+.ov.pro-up .perks li{font-size:13px;line-height:1.35;padding:2px 0;gap:9px}
+.ov.pro-up .perks li svg{width:20px;height:20px;padding:3px;margin-top:0}
+.ov.pro-up p.text-xs{margin-bottom:6px!important;font-size:11.5px;line-height:1.4}
+.ov.pro-up .cta,.ov.pro-up .btn.w-full{min-height:48px!important}
 .ov.pro-up .cta.gold{margin-bottom:8px!important}
