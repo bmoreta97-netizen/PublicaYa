@@ -1,13 +1,13 @@
 /* PublicaYa · menú lateral (drawer) — mismo tema oscuro "Aurora" (usa las variables de theme.css) */
 body.dw-open{overflow:hidden}
-.dw{position:fixed;inset:0;z-index:60;pointer-events:none;visibility:hidden;transition:visibility 0s linear .3s}
+.dw{position:fixed;inset:0;z-index:60;pointer-events:none;visibility:hidden;transition:visibility 0s linear .22s}
 .dw.on{pointer-events:auto;visibility:visible;transition-delay:0s}
-.dw-bd{position:absolute;inset:0;background:rgba(3,6,16,.62);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);opacity:0;transition:opacity .3s var(--ease);will-change:opacity}   /* blur ligero y FIJO: solo se anima opacity */
+.dw-bd{position:absolute;inset:0;background:rgba(3,6,16,.78);opacity:0;transition:opacity 180ms ease;will-change:opacity}   /* sin backdrop-filter (costoso en la GPU del WebView): fondo oscuro semi-opaco, solo se anima opacity */
 .dw.on .dw-bd{opacity:1}
 .dw-p{position:absolute;top:0;right:0;bottom:0;width:80%;max-width:380px;min-width:290px;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;
  padding:calc(env(safe-area-inset-top,0px) + 14px) 14px calc(env(safe-area-inset-bottom,0px) + 18px);
  background:linear-gradient(170deg,#141D42,#0A0F24 70%);border-left:1px solid var(--bd2);border-radius:26px 0 0 26px;
- box-shadow:-24px 0 60px -20px #000,inset 1px 0 0 rgba(255,255,255,.05);transform:translate3d(104%,0,0);transition:transform .32s var(--ease);will-change:transform;backface-visibility:hidden;-webkit-backface-visibility:hidden}   /* capa GPU propia: sin pantallazo blanco al abrir */
+ box-shadow:-10px 0 24px -12px #000,inset 1px 0 0 rgba(255,255,255,.05);transform:translate3d(100%,0,0);transition:transform 220ms cubic-bezier(0.22,1,0.36,1);will-change:transform;backface-visibility:hidden;-webkit-backface-visibility:hidden}   /* capa GPU propia: sin pantallazo blanco al abrir */
 .dw.on .dw-p{transform:translate3d(0,0,0)}
 .dw-h{display:flex;align-items:center;gap:12px;padding:12px;border-radius:20px;background:var(--glass);border:1px solid rgba(128,151,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
 .dw-em{font-weight:700;font-size:14px;color:var(--tx,#EEF2FF);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:5px}
@@ -76,3 +76,21 @@ button.dw-r:active,label.dw-r:active{background:rgba(128,151,255,.1)}
 .pc-rv{min-height:52px;border:1px solid rgba(128,151,255,.35)}
 .pc-go{min-height:52px;padding:13px;color:#fff!important;font-weight:700;border:0;background:linear-gradient(135deg,#7C5CFA 0%,#4F7CFF 100%)!important;box-shadow:0 12px 26px -12px rgba(99,102,241,.9),inset 0 1px 0 rgba(255,255,255,.22)}
 .pc-go:active{filter:brightness(.92)}
+/* modal «PublicaYa Pro» (upgrade): arriba y compacto para que quepa completo sin scroll en un teléfono estándar */
+.ov.top.pro-up{align-items:flex-start;padding:max(10px,env(safe-area-inset-top)) 12px 10px}
+.ov.top.pro-up>.card{padding:14px 16px calc(12px + env(safe-area-inset-bottom,0px))!important;max-height:calc(100dvh - 24px);overflow-y:auto}   /* el scroll queda solo como respaldo en pantallas muy pequeñas */
+.ov.pro-up .pro-hero{padding:0}
+.ov.pro-up .pro-crown{width:44px;height:44px;border-radius:15px;box-shadow:0 0 0 5px rgba(228,190,122,.12),0 10px 22px -8px rgba(228,190,122,.8)}
+.ov.pro-up .pro-crown svg{width:22px;height:22px}
+.ov.pro-up .pro-hero .m-title{font-size:20px;margin-top:8px}
+.ov.pro-up .pro-price{margin-top:2px;font-size:12.5px}
+.ov.pro-up #cyc{margin-top:10px!important;gap:6px}
+.ov.pro-up #cyc .btn{min-height:50px!important;padding:6px 12px}
+.ov.pro-up #cyc small{font-size:11px;line-height:1.25}
+.ov.pro-up .tip{margin-top:8px!important}
+.ov.pro-up .perks{margin:10px 0;gap:3px}
+.ov.pro-up .perks li{font-size:12.5px;line-height:1.3;padding:2px 0;gap:8px}
+.ov.pro-up .perks li svg{width:18px;height:18px;padding:3px;margin-top:0}
+.ov.pro-up p.text-xs{margin-bottom:6px!important;font-size:11px;line-height:1.35}
+.ov.pro-up .cta,.ov.pro-up .btn.w-full{min-height:46px!important}
+.ov.pro-up .cta.gold{margin-bottom:8px!important}

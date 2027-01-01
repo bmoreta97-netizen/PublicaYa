@@ -153,11 +153,14 @@ function build(){if(root)return;
  p.addEventListener('touchend',e=>{if(x0==null)return;const d=e.changedTouches[0].clientX-x0;x0=null;if(d>90)closeDrawer()},{passive:true});   /* deslizar a la derecha = cerrar */
  root.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const f=ACT[b.dataset.a];if(f)f(b)});
  root.addEventListener('change',onChange)}
+let painted=false;   /* el contenido se pinta UNA vez antes de abrir; las siguientes veces se refresca DESPUÉS del primer fotograma para no bloquear la animación */
 function openDrawer(){
  if(!session()){if(typeof menuModal==='function')return menuModal();return}
- try{build();paint()}catch(e){console.error('drawer',e);if(typeof menuModal==='function'){if(root){root.remove();root=null}return menuModal()}return}   /* si algo fallara, el menú antiguo sigue funcionando */
+ const fresh=!painted;
+ try{build();if(fresh){paint();painted=true}}catch(e){console.error('drawer',e);if(typeof menuModal==='function'){if(root){root.remove();root=null}painted=false;return menuModal()}return}   /* si algo fallara, el menú antiguo sigue funcionando */
  root.classList.add('on');root.setAttribute('aria-hidden','false');document.body.classList.add('dw-open');
- if(!hist){try{history.pushState({dw:1},'');hist=true}catch{}}}                 /* el botón "atrás" de Android cierra el panel */
+ if(!hist){try{history.pushState({dw:1},'');hist=true}catch{}}                 /* el botón "atrás" de Android cierra el panel */
+ if(!fresh)requestAnimationFrame(()=>requestAnimationFrame(()=>{try{if(root&&root.classList.contains('on'))paint()}catch(e){console.error('drawer',e)}}))}
 function closeDrawer(fromPop){if(!root||!root.classList.contains('on'))return;
  root.classList.remove('on');root.setAttribute('aria-hidden','true');document.body.classList.remove('dw-open');
  if(hist&&!fromPop){hist=false;try{history.back()}catch{}}else hist=false}

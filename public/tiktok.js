@@ -220,7 +220,17 @@ social.publish=function(media,p,text,onPct,attempt,handle){
 
 /* «Publicar ahora»: primero se validan los ajustes de TikTok (si hay cuenta real seleccionada); sin TikTok no cambia nada. */
 const pub0=g.publish;
-if(typeof pub0==='function')g.publish=function(){const a=arguments,self=this;pre().then(ok=>{if(ok)pub0.apply(self,a)})};
+/* Una sola cadena por pulsación: validar → subir → publicar, hasta el final. Mientras dura, el botón queda deshabilitado (S.pubing) y se ignoran pulsaciones repetidas. */
+let BUSYP=false;
+if(typeof pub0==='function')g.publish=async function(){
+ if(BUSYP||S.busy)return;
+ BUSYP=true;S.pubing=true;try{render()}catch{}
+ try{
+  let ok=false;
+  try{ok=await pre()}catch(e){console.warn('tiktok pre:',e);toast('No se pudieron validar los ajustes de TikTok. Inténtalo de nuevo.','err')}
+  if(ok)await pub0.apply(this,arguments)}
+ catch(e){console.error('publish:',e);toast((e&&e.message)||'No se pudo publicar. Inténtalo de nuevo.','err')}
+ finally{BUSYP=false;S.pubing=false;try{render()}catch{}}};
 
 const dis1=social.disconnect.bind(social);
 social.disconnect=function(ws,pid,h){
