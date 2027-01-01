@@ -140,7 +140,7 @@ function confirmPub(){const t=targets(),sched=S.when==='sched'&&S.at,n=t.length,
  <div class="pc-pv"><div class="pc-th">${thumb}</div><div class="pc-i"><div class="pc-n">${esc(title||name)}</div>${title?`<div class="pc-n t3" style="font-weight:500;font-size:12px;margin-top:1px">${esc(name)}</div>`:''}${chips?`<div class="pc-m">${chips}</div>`:''}${desc?`<div class="pc-d">${esc(desc)}</div>`:`<div class="pc-d t3">Sin descripción</div>`}${tags?`<div class="pc-g">${esc(tags)}</div>`:''}</div></div>
  <div class="pc-l">${rows}</div>
  <div class="grid grid-cols-2 gap-3"><button class="btn pc-rv" onclick="closeModal()">Revisar</button><button class="cta pc-go" onclick="DW.pubGo()">${sched?'Programar':'Publicar'}</button></div>`,1)}
-DW.pubGo=()=>{closeModal();_pub()};
+DW.pubGo=()=>{closeModal();const P=window.PYTikTok;if(P&&P.pre)P.pre().then(ok=>{if(ok)_pub()});else _pub()};
 
 /* ---------- el panel ---------- */
 function build(){if(root)return;

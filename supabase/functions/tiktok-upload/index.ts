@@ -19,6 +19,24 @@ Deno.serve(async (req) => {
     const user = await userFrom(req);
     if (!user) throw new Fail("no_session", "Inicia sesión en PublicaYa e inténtalo de nuevo.", 401);
     const b = await req.json().catch(() => ({}));
+    // Datos del creador para la pantalla «Publicar en TikTok» (las guías de TikTok exigen mostrar su usuario y SUS opciones de privacidad antes de publicar).
+    if (b.action === "creator_info") {
+      const aid = String(b.account_id || "");
+      const { data: a0 } = await sb.from("social_accounts").select("id,user_id,platform").eq("id", aid).maybeSingle();
+      if (!a0 || a0.user_id !== user.id || a0.platform !== "tiktok") throw new Fail("no_account", "Esa cuenta de TikTok no está conectada. Conéctala de nuevo.", 404);
+      const tk0 = await ttFreshToken(sb, aid);
+      const r0 = await fetch(`${TT_API}/v2/post/publish/creator_info/query/`, { method: "POST", headers: { Authorization: `Bearer ${tk0}`, "Content-Type": "application/json; charset=UTF-8" }, body: "{}" });
+      const ci = ttCheck(await r0.json().catch(() => ({})), r0.status);
+      return json({
+        ok: true,
+        creator: {
+          nickname: String(ci.creator_nickname || ""), username: String(ci.creator_username || ""), avatar: String(ci.creator_avatar_url || ""),
+          privacy_level_options: Array.isArray(ci.privacy_level_options) ? ci.privacy_level_options : [],
+          comment_disabled: !!ci.comment_disabled, duet_disabled: !!ci.duet_disabled, stitch_disabled: !!ci.stitch_disabled,
+          max_video_post_duration_sec: Number(ci.max_video_post_duration_sec) || 0,
+        },
+      });
+    }
     // El video viene de Cloudflare R2 (r2_key: lo borra la app con r2-delete cuando TODAS las redes terminan) o, como antes, de Supabase Storage (path).
     const r2key = String(b.r2_key || "");
     path = r2key ? "" : String(b.path || "");
@@ -62,15 +80,33 @@ Deno.serve(async (req) => {
     const cr = await fetch(`${TT_API}/v2/post/publish/creator_info/query/`, { method: "POST", headers: auth, body: "{}" });
     const info = ttCheck(await cr.json().catch(() => ({})), cr.status);
     const opts: string[] = Array.isArray(info.privacy_level_options) ? info.privacy_level_options : [];
-    const want = PRIVACY.includes(b.privacy) ? b.privacy : "SELF_ONLY"; // por defecto PRIVADO (modo prueba)
-    const privacy = opts.includes(want) ? want : opts.includes("SELF_ONLY") ? "SELF_ONLY" : opts[0] || "SELF_ONLY";
     const title = String(b.title || "").replace(/[<>]/g, "").trim().slice(0, 2200);
+    // b.ui === 2: pantalla «Publicar en TikTok» (el usuario eligió privacidad, interacción y contenido comercial). Sin esa pantalla (app antigua) se conserva el comportamiento de antes.
+    const ui2 = b.ui === 2;
+    let privacy: string, postInfo: Record<string, unknown>;
+    if (ui2) {
+      if (!PRIVACY.includes(b.privacy) || !opts.includes(b.privacy)) throw new Fail("privacy_option_mismatch", "La privacidad elegida no está permitida para esta cuenta de TikTok.");
+      privacy = b.privacy;
+      const brandContent = b.brand_content === true, brandOrganic = b.brand_organic === true;
+      if (brandContent && privacy === "SELF_ONLY") throw new Fail("branded_private", "La visibilidad del contenido de marca no puede ser privada.");
+      postInfo = {
+        title, privacy_level: privacy,
+        disable_comment: !(b.allow_comment === true) || !!info.comment_disabled,   // nada viene marcado por defecto y lo que el creador desactivó en TikTok no se puede activar
+        disable_duet: !(b.allow_duet === true) || !!info.duet_disabled,
+        disable_stitch: !(b.allow_stitch === true) || !!info.stitch_disabled,
+        brand_content_toggle: brandContent, brand_organic_toggle: brandOrganic,
+      };
+    } else {
+      const want = PRIVACY.includes(b.privacy) ? b.privacy : "SELF_ONLY"; // por defecto PRIVADO (modo prueba)
+      privacy = opts.includes(want) ? want : opts.includes("SELF_ONLY") ? "SELF_ONLY" : opts[0] || "SELF_ONLY";
+      postInfo = { title, privacy_level: privacy, disable_duet: !!info.duet_disabled, disable_comment: !!info.comment_disabled, disable_stitch: !!info.stitch_disabled };
+    }
 
     // 2) iniciar la publicación directa (FILE_UPLOAD, un solo trozo)
     const init = await fetch(`${TT_API}/v2/post/publish/video/init/`, {
       method: "POST", headers: auth,
       body: JSON.stringify({
-        post_info: { title, privacy_level: privacy, disable_duet: !!info.duet_disabled, disable_comment: !!info.comment_disabled, disable_stitch: !!info.stitch_disabled },
+        post_info: postInfo,
         source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: chunk, total_chunk_count: count },
       }),
     });
