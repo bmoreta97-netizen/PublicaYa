@@ -141,71 +141,76 @@ async function upload(media,text,onPct,handle){
   return{url:j.url,video_id:j.publish_id||null}}
  finally{if(job)CLAIM.delete(job)}}
 
-/* ---------- pantalla «Publicar en TikTok» ----------
-   TikTok la exige (Direct Post → Content Sharing Guidelines): usuario del creador, título editable, privacidad SIN valor por defecto (solo las opciones
-   que devuelve TikTok), comentarios / dúo / stitch apagados por defecto, declaración de contenido comercial, aceptación explícita, vista previa y aviso
-   de que puede tardar unos minutos. Solo se muestra al publicar en TikTok con una cuenta REAL; las demás redes no la ven. */
-const OPTS={};   /* elecciones por cuenta, solo en memoria: nunca se publica sin que el usuario las confirme */
+/* ---------- ajustes de TikTok integrados en el paso «¿Cuándo se publica?» ----------
+   TikTok exige (Direct Post → Content Sharing Guidelines): usuario del creador, privacidad SIN valor por defecto (solo las opciones que devuelve TikTok),
+   comentarios / dúo / stitch apagados por defecto, declaración de contenido comercial y aceptación de la Confirmación de uso de música.
+   Se muestra dentro del paso (sin ventana emergente) solo si hay una cuenta REAL de TikTok seleccionada; "Publicar ahora" valida y envía en un solo clic. */
+const OPTS={};   /* elecciones confirmadas al pulsar «Publicar ahora», solo en memoria: nunca se publica sin ellas */
 const PRIV={PUBLIC_TO_EVERYONE:'Todos',MUTUAL_FOLLOW_FRIENDS:'Amigos',FOLLOWER_OF_CREATOR:'Seguidores',SELF_ONLY:'Solo yo'};
 const URL_MUSIC='https://www.tiktok.com/legal/page/global/music-usage-confirmation/en',URL_BC='https://www.tiktok.com/legal/page/global/bc-policy/en';
-let TTX=null;
-const $id=i=>document.getElementById(i);
-function ttClose(v){const x=TTX;TTX=null;if(x){clearInterval(x.w);x.res(v)}}
-function ttCancel(){try{closeModal()}catch{}ttClose(null)}
-function ttSync(){
- if(!TTX||!$id('tt_priv'))return;
- const brand=$id('tt_brand').checked,own=$id('tt_own').checked,bc=$id('tt_bc').checked,priv=$id('tt_priv').value,self=$id('tt_priv').querySelector('option[value="SELF_ONLY"]');
- $id('tt_sub').style.display=brand?'':'none';
- if(self){self.disabled=brand&&bc;self.textContent=PRIV.SELF_ONLY+(brand&&bc?' (no disponible con contenido de marca)':'')}   /* contenido de marca no puede ser privado */
- $id('tt_bc').disabled=priv==='SELF_ONLY';
- $id('tt_bcnote').style.display=brand&&priv==='SELF_ONLY'?'':'none';
- const lab=brand?(bc?'Tu video se etiquetará como «Colaboración pagada»':own?'Tu video se etiquetará como «Contenido promocional»':''):'';
- $id('tt_label').textContent=lab;$id('tt_label').style.display=lab?'':'none';
- const bad=brand&&!own&&!bc;$id('tt_warn').style.display=bad?'':'none';
- const a=(u,t)=>`<a href="#" style="text-decoration:underline" onclick="PYTikTok.open('${u}');return false">${t}</a>`;
- $id('tt_consent').innerHTML=brand&&bc?'Al publicar, aceptas la '+a(URL_BC,'Política de contenido de marca')+' y la '+a(URL_MUSIC,'Confirmación de uso de música')+' de TikTok.':'Al publicar, aceptas la '+a(URL_MUSIC,'Confirmación de uso de música')+' de TikTok.';
- const go=$id('tt_go'),ok=!!priv&&!bad;go.disabled=!ok;go.style.opacity=ok?'':'.5';
- go.title=bad?'Debes indicar si tu contenido promociona tu marca, a un tercero o ambos.':'';
-}
-function ttGo(){
- const x=TTX;if(!x||!$id('tt_priv'))return;
- const brand=$id('tt_brand').checked,own=brand&&$id('tt_own').checked,bc=brand&&$id('tt_bc').checked,priv=$id('tt_priv').value;
- if(!priv||(brand&&!own&&!bc))return ttSync();
- if(bc&&priv==='SELF_ONLY')return ttSync();
- const o={title:($id('tt_title').value||'').trim(),privacy:priv,comment:$id('tt_cm').checked&&!$id('tt_cm').disabled,duet:$id('tt_du').checked&&!$id('tt_du').disabled,stitch:$id('tt_st').checked&&!$id('tt_st').disabled,own,bc};
- try{closeModal()}catch{}ttClose(o)}
-function ask(handle){return new Promise(async res=>{
- const id=accountId(handle);let c;
- try{toast('Consultando tu cuenta de TikTok…');c=(await api('tiktok-upload',{action:'creator_info',account_id:id})).creator||{}}
- catch(e){toast(say(e&&e.code,e&&e.message),'err');return res(null)}
- const opts=(Array.isArray(c.privacy_level_options)?c.privacy_level_options:[]).filter(k=>PRIV[k]);
- if(!opts.length){toast('TikTok no permite publicar con esta cuenta en este momento. Inténtalo más tarde.','err');return res(null)}
- const d=(S.meta&&S.meta.d)||0,mx=Number(c.max_video_post_duration_sec)||0;
- if(mx&&d>mx){toast('Tu cuenta de TikTok permite videos de hasta '+mx+' s y este dura '+Math.round(d)+' s.','err');return res(null)}
+const CI={};   /* handle → {t,load} | {t,err} | {t,c:datos del creador} */
+const ST={};   /* handle → lo que el usuario va eligiendo en pantalla */
+const stOf=h=>ST[h]||(ST[h]={priv:'',cm:false,du:false,st:false,brand:false,own:false,bc:false});
+const ttList=()=>{if(!live()||S.mode!=='video'||S.when==='sched')return[];return[...S.sel].filter(k=>k.indexOf('tiktok|')===0).map(k=>k.slice(7)).filter(h=>accountId(h))};
+function ttLoad(h){
+ const x=CI[h];if(x&&(x.load||Date.now()-x.t<3e5))return;   /* datos frescos: se piden de nuevo pasados 5 min */
+ CI[h]={t:Date.now(),load:true};
+ api('tiktok-upload',{action:'creator_info',account_id:accountId(h)})
+  .then(j=>{CI[h]={t:Date.now(),c:j.creator||{}}})
+  .catch(e=>{CI[h]={t:Date.now(),err:say(e&&e.code,e&&e.message)}})
+  .finally(()=>{try{render()}catch{}})}
+function ttTitle(){
  const t0=(typeof textFor==='function'&&textFor('tiktok'))||S.text||{},t=typeof t0==='string'?{desc:t0}:t0,tt=String(t.title||'').trim(),dd=String(t.desc||'').trim(),tg=String(t.tags||'').trim();
- /* Título del Estudio → se precarga lo que el usuario escribió: Título + Descripción, o el que tenga texto; el nombre del archivo solo si todo está vacío */
- const cap=[tt&&dd?tt+'\n\n'+dd:(dd||tt),tg].filter(Boolean).join('\n\n')||String(S.file&&S.file.name||'').replace(/\.[^.]+$/,'');
- const who=c.username?'@'+String(c.username).replace(/^@/,''):(c.nickname||handle),dis=(f,l)=>f?' disabled':'',note=f=>f?'<small>Desactivado en tu TikTok</small>':'';
- const row=(i,ttl,off,sub)=>`<label class="dw-r ${off?'off':''}"><span class="dw-t"><b>${ttl}</b>${sub||''}</span><input type="checkbox" class="sw" id="${i}" ${off?'disabled':''} onchange="PYTikTok.ttSync()"></label>`;
- const av=c.avatar?`<img src="${esc(c.avatar)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:16px">`:I('video');
- const thumb=S.url?`<video src="${S.url}#t=${(S.seek||0)+.1}" ${S.cover?`poster="${S.cover}"`:''} muted playsinline preload="metadata"></video>`:I('video');
- modal(`<div class="grab"></div>
- <div class="pc-h"><span class="pc-ic" style="overflow:hidden;padding:0">${av}</span><div class="min-w-0"><div class="pc-t">Publicar en TikTok</div><div class="pc-s">Cuenta: <b>${esc(who)}</b>${c.nickname&&c.username?' · '+esc(c.nickname):''}</div></div></div>
- <div class="pc-pv"><div class="pc-th">${thumb}</div><div class="pc-i"><div class="pc-n">${esc(String(S.file&&S.file.name||'Video'))}</div><div class="pc-m">${d?`<span>${fmtDur(d)}</span>`:''}</div><div class="pc-d t3">Vista previa del video que se enviará</div></div></div>
- <label class="fld">Título</label><textarea id="tt_title" class="inp mb-3" rows="3" maxlength="2200" style="min-height:84px;resize:vertical">${esc(cap)}</textarea>
- <label class="fld">¿Quién puede ver este video?</label>
- <select id="tt_priv" class="inp mb-3" onchange="PYTikTok.ttSync()"><option value="">Selecciona quién puede ver este video</option>${opts.map(k=>`<option value="${k}">${PRIV[k]}</option>`).join('')}</select>
+ /* Descripción; si está vacía, Título; el nombre del archivo solo si no hay ningún texto */
+ return[dd||tt,tg].filter(Boolean).join('\n\n')||String(S.file&&S.file.name||'').replace(/\.[^.]+$/,'')}
+function ttSet(i,k,v){
+ const h=ttList()[i];if(!h)return;const s=stOf(h);s[k]=v;
+ if(k==='priv'&&v==='SELF_ONLY')s.bc=false;
+ if(k==='brand'&&!v){s.own=false;s.bc=false}
+ if(k==='bc'&&v&&s.priv==='SELF_ONLY')s.priv='';
+ render()}
+function ttRetry(i){const h=ttList()[i];if(h){delete CI[h];render()}}
+function ttPanel(){
+ const hs=ttList();if(!hs.length)return'';
+ const a=(u,l)=>`<a href="#" style="text-decoration:underline" onclick="PYTikTok.open('${u}');return false">${l}</a>`;
+ return hs.map((h,i)=>{
+  ttLoad(h);const x=CI[h]||{load:true},s=stOf(h),c=x.c||{},ok=!!x.c;
+  const who=c.username?'@'+String(c.username).replace(/^@/,''):h,sub=c.nickname&&c.username?' • '+esc(c.nickname):'';
+  const av=c.avatar?`<img src="${esc(c.avatar)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:16px">`:I('video');
+  const head=`<div class="pc-h" style="margin-bottom:12px"><span class="pc-ic" style="overflow:hidden;padding:0">${av}</span><div class="min-w-0"><div class="pc-t" style="font-size:17px">Ajustes de TikTok</div><div class="pc-s">${esc(who)}${sub}</div></div></div>`;
+  if(!ok)return`<div class="card" style="margin-top:14px;padding:18px">${head}${x.err?`<div class="text-sm" style="color:var(--er,#F87171)">${esc(x.err)}</div><button type="button" class="btn sm" style="margin-top:10px" onclick="PYTikTok.retry(${i})">Reintentar</button>`:`<div class="text-sm t2">Cargando los ajustes de tu cuenta de TikTok…</div>`}</div>`;
+  const opts=(c.privacy_level_options||[]).filter(k=>PRIV[k]),self=s.brand&&s.bc;
+  const row=(k,l,sb,on,off)=>`<label class="dw-r ${off?'off':''}"><span class="dw-t"><b>${l}</b>${sb?`<small>${sb}</small>`:''}</span><input type="checkbox" class="sw" ${on?'checked':''} ${off?'disabled':''} onchange="PYTikTok.set(${i},'${k}',this.checked)"></label>`;
+  const dis=f=>f?'Desactivado en tu TikTok':'';
+  const lab=s.brand?(s.bc?'Tu video se etiquetará como «Colaboración pagada»':s.own?'Tu video se etiquetará como «Contenido promocional»':''):'';
+  return`<div class="card" style="margin-top:14px;padding:18px">${head}
+ <label class="fld" style="margin-top:0">¿Quién puede ver este video?</label>
+ <select class="inp mb-3" onchange="PYTikTok.set(${i},'priv',this.value)"><option value="">Selecciona quién puede ver este video</option>${opts.map(k=>`<option value="${k}" ${s.priv===k?'selected':''} ${k==='SELF_ONLY'&&self?'disabled':''}>${PRIV[k]}${k==='SELF_ONLY'&&self?' (no disponible con contenido de marca)':''}</option>`).join('')}</select>
  <label class="fld">Permitir a los usuarios</label>
- <div class="dw-c mb-3">${row('tt_cm','Comentarios',c.comment_disabled,note(c.comment_disabled))}${row('tt_du','Dúo',c.duet_disabled,note(c.duet_disabled))}${row('tt_st','Stitch',c.stitch_disabled,note(c.stitch_disabled))}</div>
- <div class="dw-c mb-3"><label class="dw-r"><span class="dw-t"><b>Divulgar contenido del video</b><small>Actívalo si este video promociona tu marca, un producto o un servicio</small></span><input type="checkbox" class="sw" id="tt_brand" onchange="PYTikTok.ttSync()"></label>
-  <div id="tt_sub" style="display:none">${row('tt_own','Tu marca',false,'<small>Promocionas tu propio negocio o marca</small>')}${row('tt_bc','Contenido de marca',false,'<small>Promocionas a un tercero (colaboración pagada)</small>')}<div id="tt_bcnote" class="text-xs t3" style="display:none;padding:0 14px 10px">La visibilidad del contenido de marca no puede ser privada.</div></div></div>
- <div id="tt_label" class="text-xs" style="display:none;margin:-4px 2px 8px;color:var(--gold)"></div>
- <div id="tt_warn" class="text-xs" style="display:none;margin:-4px 2px 8px;color:var(--er,#F87171)">Debes indicar si tu contenido promociona tu marca, a un tercero o ambos.</div>
- <p id="tt_consent" class="text-xs t2 mb-2"></p>
- <p class="text-xs t3 mb-3">TikTok puede tardar unos minutos en mostrar la publicación en tu perfil.${opts.length===1&&opts[0]==='SELF_ONLY'?' Mientras la app no esté aprobada por TikTok, solo se permite «Solo yo».':''}</p>
- <div class="grid grid-cols-2 gap-3"><button type="button" class="btn pc-rv" onclick="PYTikTok.ttCancel()">Cancelar</button><button type="button" id="tt_go" class="cta pc-go" disabled style="opacity:.5" onclick="PYTikTok.ttGo()">Publicar en TikTok</button></div>`,'top');
- TTX={res,handle,w:setInterval(()=>{const m=document.getElementById('modal');if(!m||!m.firstElementChild)ttClose(null)},600)};
- ttSync()})}
+ <div class="dw-c mb-3">${row('cm','Comentarios',dis(c.comment_disabled),s.cm&&!c.comment_disabled,c.comment_disabled)}${row('du','Dúo',dis(c.duet_disabled),s.du&&!c.duet_disabled,c.duet_disabled)}${row('st','Stitch',dis(c.stitch_disabled),s.st&&!c.stitch_disabled,c.stitch_disabled)}</div>
+ <div class="dw-c mb-3">${row('brand','Divulgar contenido del video','Actívalo si este video promociona tu marca, un producto o un servicio',s.brand,false)}
+  ${s.brand?`${row('own','Tu marca','Promocionas tu propio negocio o marca',s.own,false)}${row('bc','Contenido de marca','Promocionas a un tercero (colaboración pagada)',s.bc,s.priv==='SELF_ONLY')}${s.priv==='SELF_ONLY'?'<div class="text-xs t3" style="padding:0 14px 10px">La visibilidad del contenido de marca no puede ser privada.</div>':''}`:''}</div>
+ ${lab?`<div class="text-xs" style="margin:-4px 2px 8px;color:var(--gold)">${lab}</div>`:''}
+ ${s.brand&&!s.own&&!s.bc?'<div class="text-xs" style="margin:-4px 2px 8px;color:var(--er,#F87171)">Debes indicar si tu contenido promociona tu marca, a un tercero o ambos.</div>':''}
+ <p class="text-xs t2" style="margin:0">${s.brand&&s.bc?'Al publicar, aceptas la '+a(URL_BC,'Política de contenido de marca')+' y la '+a(URL_MUSIC,'Confirmación de uso de música')+' de TikTok.':'Al publicar, aceptas la '+a(URL_MUSIC,'Confirmación de uso de música')+' de TikTok.'} Puede tardar unos minutos en aparecer en tu perfil.${opts.length===1&&opts[0]==='SELF_ONLY'?' Mientras la app no esté aprobada por TikTok, solo se permite «Solo yo».':''}</p></div>`}).join('')}
+
+/* Valida lo elegido y lo deja listo para upload(). false = no publicar (ya avisó con un mensaje). Lo usa «Publicar ahora» y el «Publicar» del aviso de confirmación de drawer.js. */
+async function pre(){
+ if(S.busy||typeof maxStep!=='function'||maxStep()<3)return true;
+ const hs=ttList(),err=m=>{toast(m,'err');return false};
+ for(const h of hs){
+  const x=CI[h],s=stOf(h);
+  if(!x||x.load)return err('Cargando los ajustes de TikTok… inténtalo en un momento.');
+  if(!x.c)return err(x.err||'No se pudieron cargar los ajustes de TikTok.');
+  const c=x.c;
+  if(!s.priv||!(c.privacy_level_options||[]).includes(s.priv))return err('Por favor, selecciona quién puede ver el video en TikTok');
+  if(s.brand&&!s.own&&!s.bc)return err('Debes indicar si tu contenido promociona tu marca, a un tercero o ambos.');
+  if(s.brand&&s.bc&&s.priv==='SELF_ONLY')return err('La visibilidad del contenido de marca no puede ser privada.');
+  const d=(S.meta&&S.meta.d)||0,mx=Number(c.max_video_post_duration_sec)||0;
+  if(mx&&d>mx)return err('Tu cuenta de TikTok permite videos de hasta '+mx+' s y este dura '+Math.round(d)+' s.');
+  OPTS[h]={title:ttTitle(),privacy:s.priv,comment:s.cm&&!c.comment_disabled,duet:s.du&&!c.duet_disabled,stitch:s.st&&!c.stitch_disabled,own:s.brand&&s.own,bc:s.brand&&s.bc}}
+ return true}
+g.ttPanel=ttPanel;
 
 /* ---------- enganches (las demás redes no se tocan) ---------- */
 const pub1=social.publish.bind(social);   /* ya incluye el enganche de YouTube */
@@ -213,19 +218,8 @@ social.publish=function(media,p,text,onPct,attempt,handle){
  if(!p||p.id!=='tiktok'||!live())return pub1.apply(this,arguments);
  return upload(media,text,onPct||(()=>{}),handle)};
 
-/* Antes de publicar: por cada cuenta REAL de TikTok seleccionada se muestra la pantalla de TikTok; si el usuario cancela, no se publica nada. Sin TikTok seleccionado no cambia nada. */
+/* «Publicar ahora»: primero se validan los ajustes de TikTok (si hay cuenta real seleccionada); sin TikTok no cambia nada. */
 const pub0=g.publish;
-/* pre(): true si se puede seguir (sin TikTok, o ya confirmado); false si el usuario canceló. Lo usa también el «Publicar» del aviso de confirmación de drawer.js. */
-let PRE=false;
-async function pre(){
- if(PRE)return false;PRE=true;
- try{
-  if(!S.busy&&S.mode==='video'&&S.file&&S.when!=='sched'&&live()&&typeof maxStep==='function'&&maxStep()>=3){
-   const hs=[...S.sel].filter(k=>k.indexOf('tiktok|')===0).map(k=>k.slice(7)).filter(h=>accountId(h)&&!OPTS[h]);
-   for(const h of hs){const o=await ask(h);if(!o)return false;OPTS[h]=o}}
-  return true}
- catch(e){console.warn('tiktok ux:',e);return true}   /* si algo fallara aquí, upload() no publica sin las opciones confirmadas */
- finally{PRE=false}}
 if(typeof pub0==='function')g.publish=function(){const a=arguments,self=this;pre().then(ok=>{if(ok)pub0.apply(self,a)})};
 
 const dis1=social.disconnect.bind(social);
@@ -261,5 +255,5 @@ async function stats(items){
   catch(e){err=e;part.forEach(x=>miss.push(x.k))}}
  return{items:out,missing:miss,err}}
 
-g.PYTikTok={connect,sync,upload,stats,pre,open:openExternal,ttGo,ttCancel,ttSync};
+g.PYTikTok={connect,sync,upload,stats,pre,open:openExternal,set:ttSet,retry:ttRetry};
 })(window);
