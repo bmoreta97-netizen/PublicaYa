@@ -182,7 +182,9 @@ function ask(handle){return new Promise(async res=>{
  if(!opts.length){toast('TikTok no permite publicar con esta cuenta en este momento. Inténtalo más tarde.','err');return res(null)}
  const d=(S.meta&&S.meta.d)||0,mx=Number(c.max_video_post_duration_sec)||0;
  if(mx&&d>mx){toast('Tu cuenta de TikTok permite videos de hasta '+mx+' s y este dura '+Math.round(d)+' s.','err');return res(null)}
- const t=(typeof textFor==='function'&&textFor('tiktok'))||S.text||'',cap=(typeof t==='string'?t:'').trim()||String(S.file&&S.file.name||'').replace(/\.[^.]+$/,'');
+ const t0=(typeof textFor==='function'&&textFor('tiktok'))||S.text||{},t=typeof t0==='string'?{desc:t0}:t0,tt=String(t.title||'').trim(),dd=String(t.desc||'').trim(),tg=String(t.tags||'').trim();
+ /* Título del Estudio → se precarga lo que el usuario escribió: Título + Descripción, o el que tenga texto; el nombre del archivo solo si todo está vacío */
+ const cap=[tt&&dd?tt+'\n\n'+dd:(dd||tt),tg].filter(Boolean).join('\n\n')||String(S.file&&S.file.name||'').replace(/\.[^.]+$/,'');
  const who=c.username?'@'+String(c.username).replace(/^@/,''):(c.nickname||handle),dis=(f,l)=>f?' disabled':'',note=f=>f?'<small>Desactivado en tu TikTok</small>':'';
  const row=(i,ttl,off,sub)=>`<label class="dw-r ${off?'off':''}"><span class="dw-t"><b>${ttl}</b>${sub||''}</span><input type="checkbox" class="sw" id="${i}" ${off?'disabled':''} onchange="PYTikTok.ttSync()"></label>`;
  const av=c.avatar?`<img src="${esc(c.avatar)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:16px">`:I('video');
