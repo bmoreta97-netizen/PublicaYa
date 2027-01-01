@@ -37,7 +37,7 @@ function applyLast(){if(!pref('lastnet'))return;const k=lastMap()[S.ws];if(!k||!
 
 /* ---------- Tema: Automático (sigue al sistema) / Oscuro (el de siempre) / Claro ---------- */
 const mqD=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)'),mqL=window.matchMedia&&matchMedia('(prefers-color-scheme: light)');
-const themePref=()=>{const v=LS.get('py_theme');return v==='dark'||v==='light'?v:'auto'};
+const themePref=()=>{const v=LS.get('py_theme');return v==='dark'||v==='light'||v==='auto'?v:'light'};   /* sin elección guardada: CLARO por defecto */
 const sysTheme=()=>mqD&&mqD.matches?'dark':mqL&&mqL.matches?'light':'dark';
 const effTheme=()=>{const t=themePref();return t==='auto'?sysTheme():t};
 function applyTheme(){const e=effTheme(),h=document.documentElement;h.dataset.theme=e;h.style.colorScheme=e;
