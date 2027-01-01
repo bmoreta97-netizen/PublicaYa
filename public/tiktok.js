@@ -163,6 +163,21 @@ function ttTitle(){
  const t0=(typeof textFor==='function'&&textFor('tiktok'))||S.text||{},t=typeof t0==='string'?{desc:t0}:t0,tt=String(t.title||'').trim(),dd=String(t.desc||'').trim(),tg=String(t.tags||'').trim();
  /* Descripción; si está vacía, Título; el nombre del archivo solo si no hay ningún texto */
  return[dd||tt,tg].filter(Boolean).join('\n\n')||String(S.file&&S.file.name||'').replace(/\.[^.]+$/,'')}
+function ttMissing(h){   /* qué falta para poder publicar ('' = todo listo) */
+ const x=CI[h],s=stOf(h);
+ if(!x||x.load)return'Cargando los ajustes de tu cuenta de TikTok…';
+ if(!x.c)return x.err||'No se pudieron cargar los ajustes de TikTok.';
+ const c=x.c,d=(S.meta&&S.meta.d)||0,mx=Number(c.max_video_post_duration_sec)||0;
+ if(!s.priv||!(c.privacy_level_options||[]).includes(s.priv))return'Elige quién puede ver el video para activar «Publicar ahora».';
+ if(s.brand&&!s.own&&!s.bc)return'Indica si el contenido promociona tu marca, a un tercero o ambos para activar «Publicar ahora».';
+ if(s.brand&&s.bc&&s.priv==='SELF_ONLY')return'El contenido de marca no puede ser privado: elige otra visibilidad.';
+ if(mx&&d>mx)return'Tu cuenta de TikTok permite videos de hasta '+mx+' s y este dura '+Math.round(d)+' s.';
+ return''}
+function ttGate(){   /* «Publicar ahora» queda desactivado mientras falte algo (solo si hay TikTok seleccionado) */
+ const b=document.querySelector('.abar .cta[onclick="publish()"]');if(!b)return;
+ const m=ttList().map(ttMissing).find(Boolean);
+ if(m){b.disabled=true;b.title=m}}
+function ttTitleSet(i,v){const h=ttList()[i];if(!h)return;const s=stOf(h);s.title=String(v);s.te=true}   /* sin render: no se pierde el foco al escribir */
 function ttSet(i,k,v){
  const h=ttList()[i];if(!h)return;const s=stOf(h);s[k]=v;
  if(k==='priv'&&v==='SELF_ONLY')s.bc=false;
@@ -183,15 +198,20 @@ function ttPanel(){
   const row=(k,l,sb,on,off)=>`<label class="dw-r ${off?'off':''}"><span class="dw-t"><b>${l}</b>${sb?`<small>${sb}</small>`:''}</span><input type="checkbox" class="sw" ${on?'checked':''} ${off?'disabled':''} onchange="PYTikTok.set(${i},'${k}',this.checked)"></label>`;
   const dis=f=>f?'Desactivado en tu TikTok':'';
   const lab=s.brand?(s.bc?'Tu video se etiquetará como «Colaboración pagada»':s.own?'Tu video se etiquetará como «Contenido promocional»':''):'';
-  return`<div class="card" style="margin-top:14px;padding:18px">${head}
- <label class="fld" style="margin-top:0">¿Quién puede ver este video?</label>
+  const d=(S.meta&&S.meta.d)||0,miss=ttMissing(h),ttl=s.te?String(s.title||''):ttTitle();
+  const thumb=S.url?`<video src="${S.url}#t=${(S.seek||0)+.1}" ${S.cover?`poster="${S.cover}"`:''} muted playsinline preload="metadata"></video>`:I('video');
+  const prev=`<div class="pc-pv" style="margin-bottom:12px"><div class="pc-th">${thumb}</div><div class="pc-i"><div class="pc-n">${esc(String(S.file&&S.file.name||'Video'))}</div><div class="pc-m">${d?`<span>${fmtDur(d)}</span>`:''}</div><div class="pc-d t3">Vista previa del video que se enviará</div></div></div>`;
+  return`<div class="card" style="margin-top:14px;padding:18px">${prev}${head}
+ <label class="fld" style="margin-top:0">Título</label>
+ <textarea class="inp mb-3" rows="3" maxlength="2200" style="min-height:84px;resize:vertical" oninput="PYTikTok.title(${i},this.value)">${esc(ttl)}</textarea>
+ <label class="fld">¿Quién puede ver este video?</label>
  <select class="inp mb-3" onchange="PYTikTok.set(${i},'priv',this.value)"><option value="">Selecciona quién puede ver este video</option>${opts.map(k=>`<option value="${k}" ${s.priv===k?'selected':''} ${k==='SELF_ONLY'&&self?'disabled':''}>${PRIV[k]}${k==='SELF_ONLY'&&self?' (no disponible con contenido de marca)':''}</option>`).join('')}</select>
  <label class="fld">Permitir a los usuarios</label>
  <div class="dw-c mb-3">${row('cm','Comentarios',dis(c.comment_disabled),s.cm&&!c.comment_disabled,c.comment_disabled)}${row('du','Dúo',dis(c.duet_disabled),s.du&&!c.duet_disabled,c.duet_disabled)}${row('st','Stitch',dis(c.stitch_disabled),s.st&&!c.stitch_disabled,c.stitch_disabled)}</div>
  <div class="dw-c mb-3">${row('brand','Divulgar contenido del video','Actívalo si este video promociona tu marca, un producto o un servicio',s.brand,false)}
   ${s.brand?`${row('own','Tu marca','Promocionas tu propio negocio o marca',s.own,false)}${row('bc','Contenido de marca','Promocionas a un tercero (colaboración pagada)',s.bc,s.priv==='SELF_ONLY')}${s.priv==='SELF_ONLY'?'<div class="text-xs t3" style="padding:0 14px 10px">La visibilidad del contenido de marca no puede ser privada.</div>':''}`:''}</div>
  ${lab?`<div class="text-xs" style="margin:-4px 2px 8px;color:var(--gold)">${lab}</div>`:''}
- ${s.brand&&!s.own&&!s.bc?'<div class="text-xs" style="margin:-4px 2px 8px;color:var(--er,#F87171)">Debes indicar si tu contenido promociona tu marca, a un tercero o ambos.</div>':''}
+ ${miss?`<div class="text-xs" style="margin:0 2px 8px;color:var(--gold)">${esc(miss)}</div>`:''}
  <p class="text-xs t2" style="margin:0">${s.brand&&s.bc?'Al publicar, aceptas la '+a(URL_BC,'Política de contenido de marca')+' y la '+a(URL_MUSIC,'Confirmación de uso de música')+' de TikTok.':'Al publicar, aceptas la '+a(URL_MUSIC,'Confirmación de uso de música')+' de TikTok.'} Puede tardar unos minutos en aparecer en tu perfil.${opts.length===1&&opts[0]==='SELF_ONLY'?' Mientras la app no esté aprobada por TikTok, solo se permite «Solo yo».':''}</p></div>`}).join('')}
 
 /* Valida lo elegido y lo deja listo para upload(). false = no publicar (ya avisó con un mensaje). Lo usa «Publicar ahora» y el «Publicar» del aviso de confirmación de drawer.js. */
@@ -208,9 +228,11 @@ async function pre(){
   if(s.brand&&s.bc&&s.priv==='SELF_ONLY')return err('La visibilidad del contenido de marca no puede ser privada.');
   const d=(S.meta&&S.meta.d)||0,mx=Number(c.max_video_post_duration_sec)||0;
   if(mx&&d>mx)return err('Tu cuenta de TikTok permite videos de hasta '+mx+' s y este dura '+Math.round(d)+' s.');
-  OPTS[h]={title:ttTitle(),privacy:s.priv,comment:s.cm&&!c.comment_disabled,duet:s.du&&!c.duet_disabled,stitch:s.st&&!c.stitch_disabled,own:s.brand&&s.own,bc:s.brand&&s.bc}}
+  OPTS[h]={title:((s.te?String(s.title||'').trim():'')||ttTitle()),privacy:s.priv,comment:s.cm&&!c.comment_disabled,duet:s.du&&!c.duet_disabled,stitch:s.st&&!c.stitch_disabled,own:s.brand&&s.own,bc:s.brand&&s.bc}}
  return true}
 g.ttPanel=ttPanel;
+const rnd0=g.render;   /* tras cada render se aplica el bloqueo del botón «Publicar ahora» si falta algo de TikTok */
+if(typeof rnd0==='function')g.render=function(){const r=rnd0.apply(this,arguments);try{ttGate()}catch{}return r};
 
 /* ---------- enganches (las demás redes no se tocan) ---------- */
 const pub1=social.publish.bind(social);   /* ya incluye el enganche de YouTube */
@@ -265,5 +287,5 @@ async function stats(items){
   catch(e){err=e;part.forEach(x=>miss.push(x.k))}}
  return{items:out,missing:miss,err}}
 
-g.PYTikTok={connect,sync,upload,stats,pre,open:openExternal,set:ttSet,retry:ttRetry};
+g.PYTikTok={connect,sync,upload,stats,pre,open:openExternal,set:ttSet,title:ttTitleSet,retry:ttRetry};
 })(window);
