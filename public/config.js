@@ -10,7 +10,7 @@ window.PY_CONFIG={
   /* true = YouTube y TikTok leen el video desde Cloudflare R2 (tope duro 8 GB, 150 MB por video). false = como antes (Supabase Storage, 50 MB). */
   R2:true,
   /* Datos que aparecen en la política de privacidad y los términos (TikTok, Meta y Google los revisan). PON LOS TUYOS: */
-  CONTACT_EMAIL:'',          /* tu correo de contacto, ej: soporte@tudominio.com */
+  CONTACT_EMAIL:'soportepublicaya@gmail.com',   /* correo de contacto y soporte (lo muestran las páginas legales) */
   OWNER_NAME:'PublicaYa',    /* tu nombre o el de tu empresa */
   OWNER_COUNTRY:'Ecuador'
 };

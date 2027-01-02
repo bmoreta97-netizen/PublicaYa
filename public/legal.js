@@ -9,8 +9,9 @@
   document.querySelectorAll('[data-c]').forEach(e=>{const v=val[e.dataset.c];
    if(!v){e.className='warn';e.textContent=e.dataset.c==='email'?'[configura CONTACT_EMAIL en config.js]':'[configurar]';return}
    if(e.dataset.c==='email'){e.innerHTML='';const a=document.createElement('a');a.href='mailto:'+v;a.textContent=v;e.append(a)}else e.textContent=v})}
+ function sup(){const v=C.CONTACT_EMAIL;document.querySelectorAll('a[data-s]').forEach(a=>{if(!v){a.hidden=true;return}a.href='mailto:'+v+'?subject='+encodeURIComponent(lang==='en'?a.dataset.en:a.dataset.es)})}
  function apply(){
-  document.documentElement.lang=lang;
+  document.documentElement.lang=lang;sup();
   document.querySelectorAll('[data-lang]').forEach(e=>{e.hidden=e.dataset.lang!==lang});
   document.querySelectorAll('.lb button').forEach(b=>b.classList.toggle('on',b.dataset.l===lang));
   document.title=(document.querySelector('[data-lang="'+lang+'"] h1')||{}).textContent+' · PublicaYa'}
