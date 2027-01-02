@@ -2,11 +2,11 @@
 """Aplica la marca de PublicaYa al proyecto Android generado por Capacitor.
 Se ejecuta en el workflow después de `cap add android` y de copiar android-res.
 
-Portada nativa de Android: SOLO color sólido (#6A6CFC, morado/azul de la marca), sin logo. Así no se ve ningún logo estirado/pixelado
+Portada nativa de Android: SOLO color sólido (#FFFFFF, blanco), sin logo. Así no se ve ningún logo estirado/pixelado
 y pasa directo a la portada nítida de public/index.html (que tiene el mismo fondo)."""
 import pathlib, re, struct, sys, zlib
 
-FONDO = (0x6A, 0x6C, 0xFC)          # #6A6CFC = color medio del degradado morado/azul de la portada HTML
+FONDO = (0xFF, 0xFF, 0xFF)          # #FFFFFF = fondo blanco de la portada HTML
 res = pathlib.Path('android/app/src/main/res')
 if not res.exists():
     sys.exit('No existe android/. Ejecuta primero: npx cap add android')
@@ -41,7 +41,7 @@ x = st.read_text()
 x = re.sub(r'\n?\s*<item name="windowSplashScreen(Background|AnimatedIcon|IconBackgroundColor|AnimationDuration)">[^<]*</item>', '', x)
 x = x.replace('<item name="android:background">@drawable/splash</item>',
     '<item name="android:background">@drawable/splash</item>\n'
-    '        <item name="windowSplashScreenBackground">#6A6CFC</item>\n'
+    '        <item name="windowSplashScreenBackground">#FFFFFF</item>\n'
     '        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>')
 if 'splash_empty' not in x:
     sys.exit('No pude ajustar styles.xml: la plantilla de Capacitor cambió.')
@@ -50,7 +50,7 @@ st.write_text(x)
 # 4) Barra de estado / navegación con el color de la app
 col = res/'values/colors.xml'
 c = col.read_text() if col.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
-for name, val in (('colorPrimary', '#6A6CFC'), ('colorPrimaryDark', '#6A6CFC'), ('colorAccent', '#6A85FF')):
+for name, val in (('colorPrimary', '#080C18'), ('colorPrimaryDark', '#080C18'), ('colorAccent', '#6A85FF')):
     if f'name="{name}"' in c:
         c = re.sub(rf'(<color name="{name}">)[^<]*(</color>)', rf'\g<1>{val}\g<2>', c)
     else:

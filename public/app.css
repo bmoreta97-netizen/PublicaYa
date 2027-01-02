@@ -316,8 +316,8 @@ details[open]>summary::after{transform:rotate(-135deg)}
 .auth-hero .brand-logo{height:46px}
 
 /* ---- Portada (splash) ---- */
-#splash{position:fixed;inset:0;z-index:100;background:radial-gradient(520px 420px at 50% 38%,rgba(255,255,255,.16),transparent 70%),linear-gradient(160deg,#7666FC,#5E72FD);display:grid;place-items:center;transition:opacity .45s ease}
-#splash img{width:min(64vw,300px);height:auto;animation:in .6s var(--ease) both}
+#splash{position:fixed;inset:0;z-index:100;background:#FFFFFF;display:grid;place-items:center;transition:opacity .45s ease}
+#splash img{width:min(64vw,300px);height:auto;filter:brightness(0);animation:in .6s var(--ease) both}
 #splash.out{opacity:0;pointer-events:none}
 
 /* ---- Teclado ---- */
