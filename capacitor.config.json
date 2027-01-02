@@ -6,12 +6,12 @@
     "allowMixedContent": false,
     "adjustMarginsForEdgeToEdge": "force"
   },
-  "backgroundColor": "#080C18",
+  "backgroundColor": "#6A6CFC",
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 0,
       "launchAutoHide": true,
-      "backgroundColor": "#080C18",
+      "backgroundColor": "#6A6CFC",
       "showSpinner": false,
       "androidScaleType": "CENTER_CROP",
       "splashFullScreen": false,

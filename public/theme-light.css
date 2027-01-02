@@ -19,7 +19,7 @@
   --tx:#EEF1FA;--t2:#98A2BF;--t3:#6B7599;--ac:#8097FF;--ac2:#5068F0;--acs:rgba(106,133,255,.14);
   --gold:#E4BE7A;--golds:rgba(228,190,122,.14);--ok:#34D399;--oks:rgba(52,211,153,.14);--er:#F87171;--ers:rgba(248,113,113,.13);
   --glass:linear-gradient(160deg,rgba(32,44,88,.72),rgba(15,22,48,.78));--grad:linear-gradient(135deg,#93A6FF,#5068F0 65%,#6D4DF0);color:var(--tx)}
-:root[data-theme="light"] #splash{background:radial-gradient(500px 400px at 50% 40%,rgba(128,151,255,.25),transparent 70%),#060A15}
+:root[data-theme="light"] #splash{background:radial-gradient(520px 420px at 50% 38%,rgba(255,255,255,.16),transparent 70%),linear-gradient(160deg,#7666FC,#5E72FD)}
 
 /* Fondo y cabecera */
 :root[data-theme="light"] body::before{background:radial-gradient(620px 360px at 92% -60px,rgba(111,131,255,.24),transparent 70%),radial-gradient(520px 380px at -12% 18%,rgba(167,139,250,.16),transparent 70%),radial-gradient(500px 300px at 50% 110%,rgba(56,189,248,.10),transparent 70%)}

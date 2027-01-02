@@ -70,7 +70,7 @@ header{background:rgba(6,10,21,.62);border-bottom:1px solid rgba(128,151,255,.16
 .toast{border-radius:18px;box-shadow:0 20px 40px -12px #000}
 .auth-hero h1{font-weight:800;letter-spacing:-.035em}
 .auth-card{border-radius:28px}
-#splash{background:radial-gradient(500px 400px at 50% 40%,rgba(128,151,255,.25),transparent 70%),var(--bg)}
+#splash{background:radial-gradient(520px 420px at 50% 38%,rgba(255,255,255,.16),transparent 70%),linear-gradient(160deg,#7666FC,#5E72FD)}
 .thumbs .th{border-radius:16px;box-shadow:0 10px 20px -10px #000}
 .bar{background:rgba(255,255,255,.08)}.bar>i{background:var(--grad)}
 @media(prefers-reduced-motion:reduce){.cta::after,.drop .dic,.empty .eic{animation:none}}
