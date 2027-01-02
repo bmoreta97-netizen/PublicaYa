@@ -84,17 +84,37 @@ button.dw-r:active,label.dw-r:active{background:rgba(128,151,255,.1)}
 .ov.pro-up .pro-mid{flex:1 0 auto;display:flex;align-items:center}
 .ov.pro-up .pro-mid .perks{width:100%;margin:8px 0}
 .ov.pro-up .pro-hero{padding:0}
-.ov.pro-up .pro-crown{width:52px;height:52px;border-radius:18px;box-shadow:0 0 0 6px rgba(228,190,122,.12),0 12px 26px -8px rgba(228,190,122,.8)}
-.ov.pro-up .pro-crown svg{width:26px;height:26px}
-.ov.pro-up .pro-hero .m-title{font-size:22px;margin-top:10px}
-.ov.pro-up .pro-price{margin-top:2px;font-size:13px}
-.ov.pro-up #cyc{margin-top:14px!important;gap:8px}
-.ov.pro-up #cyc .btn{min-height:56px!important;padding:8px 14px}
-.ov.pro-up #cyc small{font-size:11.5px;line-height:1.3}
+.ov.pro-up .pro-crown{width:60px;height:60px;border-radius:20px;box-shadow:0 0 0 6px rgba(228,190,122,.14),0 14px 28px -8px rgba(228,190,122,.85)}
+.ov.pro-up .pro-crown svg{width:30px;height:30px}
+.ov.pro-up .pro-hero .m-title{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.1;margin-top:12px;color:var(--tx)}
+.ov.pro-up .pro-price{margin-top:4px;font-size:14.5px;color:var(--t2)}
+.ov.pro-up #cyc{margin-top:16px!important;gap:10px}
+.ov.pro-up #cyc .btn{min-height:76px!important;padding:12px 16px;border-width:1.5px}
+.ov.pro-up #cyc .btn b{font-size:18px}
+.ov.pro-up #cyc .btn>span:last-child b{font-size:22px!important;font-weight:800}
+.ov.pro-up #cyc small{font-size:12.5px;line-height:1.35;color:var(--t2)}
 .ov.pro-up .tip{margin-top:10px!important}
-.ov.pro-up .perks{gap:6px}
-.ov.pro-up .perks li{font-size:13px;line-height:1.35;padding:2px 0;gap:9px}
-.ov.pro-up .perks li svg{width:20px;height:20px;padding:3px;margin-top:0}
-.ov.pro-up p.text-xs{margin-bottom:6px!important;font-size:11.5px;line-height:1.4}
-.ov.pro-up .cta,.ov.pro-up .btn.w-full{min-height:48px!important}
-.ov.pro-up .cta.gold{margin-bottom:8px!important}
+.ov.pro-up .perks{gap:10px}
+.ov.pro-up .perks li{font-size:14.5px;line-height:1.4;padding:1px 0;gap:11px;color:var(--tx)}
+.ov.pro-up .perks li svg{width:24px;height:24px;padding:4px;margin-top:0;stroke-width:3!important;border:1.5px solid rgba(241,210,143,.65);background:rgba(228,190,122,.22)!important;stroke:#F1D28F!important}
+.ov.pro-up p.text-xs{margin-bottom:6px!important;font-size:12.5px;line-height:1.45;color:var(--t2)}
+.ov.pro-up .cta,.ov.pro-up .btn.w-full{min-height:54px!important}
+.ov.pro-up .cta.gold{margin-bottom:8px!important;font-size:18px;font-weight:800}
+.ov.pro-up .btn.w-full{font-size:16px;font-weight:600;color:var(--tx);border:1.5px solid var(--bd2)}
+/* modo OSCURO: texto blanco y tonos dorados luminosos */
+:root[data-theme="dark"] .ov.pro-up .pro-hero .m-title{color:#fff}
+:root[data-theme="dark"] .ov.pro-up #cyc .btn>span:last-child b{color:#F1D28F!important}
+/* modo CLARO: contraste alto (texto casi negro, descripciones gris oscuro, bordes suaves, checks ámbar oscuro con borde) */
+:root[data-theme="light"] .ov.pro-up{--tx:#111827;--t2:#374151;--t3:#4B5563;--bd:#E2E8F0;--bd2:#CBD5E1}
+:root[data-theme="light"] .ov.pro-up .pro-hero .m-title{color:#111827}
+:root[data-theme="light"] .ov.pro-up #cyc .btn{background:#fff;border:1.5px solid #E2E8F0;box-shadow:0 1px 3px rgba(15,23,42,.08);color:#111827}
+:root[data-theme="light"] .ov.pro-up #cyc .btn b{color:#111827}
+:root[data-theme="light"] .ov.pro-up #cyc .btn>span:last-child b{color:#92400E!important}
+:root[data-theme="light"] .ov.pro-up #cyc small,:root[data-theme="light"] .ov.pro-up #cyc small.t3{color:#4B5563}
+:root[data-theme="light"] .ov.pro-up .perks li{color:#111827}
+:root[data-theme="light"] .ov.pro-up .perks li svg{stroke:#92400E!important;background:#FEF3C7!important;border:1.5px solid #B45309}
+:root[data-theme="light"] .ov.pro-up p.text-xs{color:#4B5563}
+:root[data-theme="light"] .ov.pro-up .btn.w-full{background:#fff;border:1.5px solid #CBD5E1;color:#111827}
+:root[data-theme="light"] .ov.pro-up .pro-x{background:#fff;border:1px solid #E2E8F0;color:#111827}
+/* onboarding: la intro es SIEMPRE oscura; en modo claro los círculos de las redes no deben quedar blancos (logos blancos de TikTok / X invisibles) */
+:root[data-theme="light"] #intro .ico,:root[data-theme="light"] #intro .stage .ico{background:var(--bx);border:1px solid var(--bd2);box-shadow:0 8px 22px -8px rgba(0,0,0,.7)}
